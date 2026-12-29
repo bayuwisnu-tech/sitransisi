@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,6 +18,9 @@ import {
   BookOpen,
   Save,
   Search,
+  ChevronDown,
+  ChevronUp,
+  X,
 } from 'lucide-react';
 import type {
   BidangId,
@@ -229,9 +232,32 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
     initialSpj?.fotoKegiatan || []
   );
 
-  // Live employee search & scope filter (search across ALL Dishub pegawai imported by Admin Utama!)
+  // Live employee search & vertical autocomplete dropdown
   const [pegawaiQuery, setPegawaiQuery] = useState('');
   const [pegawaiScope, setPegawaiScope] = useState<'all' | 'bidang'>('all');
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [showManualAdd, setShowManualAdd] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (ev: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(ev.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const moveSelectedPegawai = (idx: number, dir: -1 | 1) => {
+    const nextIdx = idx + dir;
+    if (nextIdx < 0 || nextIdx >= selectedPegawai.length) return;
+    setSelectedPegawai((prev) => {
+      const copy = [...prev];
+      [copy[idx], copy[nextIdx]] = [copy[nextIdx], copy[idx]];
+      return copy;
+    });
+  };
 
   const availablePegawai = useMemo(() => {
     const q = pegawaiQuery.trim().toLowerCase();
@@ -709,176 +735,333 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                 </span>
               </div>
 
-              {/* Live Search Pegawai from Admin Utama Directory */}
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="relative flex-1 min-w-[220px]">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={pegawaiQuery}
-                    onChange={(e) => setPegawaiQuery(e.target.value)}
-                    placeholder="Cari nama, NIP, pangkat, atau jabatan pegawai..."
-                    className="w-full pl-11 pr-4 py-2.5 rounded-full bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-sm font-semibold text-[#1E293B]"
-                  />
-                </div>
-                <div className="flex items-center gap-1 bg-[#F4F8FD] p-1 rounded-full">
-                  <button
-                    type="button"
-                    onClick={() => setPegawaiScope('all')}
-                    className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
-                      pegawaiScope === 'all'
-                        ? 'bg-[#4FB6F8] text-white'
-                        : 'text-slate-500 hover:text-[#1E293B]'
-                    }`}
-                  >
-                    Semua Pegawai ({master.pegawai.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPegawaiScope('bidang')}
-                    className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
-                      pegawaiScope === 'bidang'
-                        ? 'bg-[#4FB6F8] text-white'
-                        : 'text-slate-500 hover:text-[#1E293B]'
-                    }`}
-                  >
-                    {currentBidangName}
-                  </button>
-                </div>
-              </div>
-
-              {availablePegawai.length > 0 ? (
-                <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1">
-                  {availablePegawai.map((p) => {
-                    const checked = selectedPegawai.some(
-                      (sp) => sp.id === p.id || sp.nama.toLowerCase() === p.nama.toLowerCase()
-                    );
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => toggleMasterPegawai(p)}
-                        className={`soft-pill px-3.5 py-2 rounded-2xl text-left text-xs font-bold flex items-center gap-2 cursor-pointer ${
-                          checked
-                            ? 'bg-[#4FB6F8] text-white shadow-[0_6px_14px_rgba(79,182,248,0.28)]'
-                            : 'bg-[#F4F8FD] text-slate-700 hover:bg-[#EAF6FF] hover:text-[#1C7ED6]'
-                        }`}
-                      >
-                        {checked && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
-                        <div>
-                          <div>{p.nama}</div>
-                          <div
-                            className={`text-[10px] font-medium ${
-                              checked ? 'text-white/85' : 'text-slate-400'
-                            }`}
-                          >
-                            {p.jabatan} {p.nip !== '-' ? `• ${p.nip}` : ''}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="text-xs text-slate-400 italic py-2">
-                  Tidak ada pegawai yang cocok dengan pencarian &ldquo;{pegawaiQuery}&rdquo;. Anda dapat menambahkannya manual di bawah.
-                </div>
-              )}
-
-              <div className="p-4 rounded-2xl bg-[#F8FBFF] border border-slate-100 space-y-3">
-                <div className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
-                  <UserPlus className="w-4 h-4 text-[#4FB6F8]" />
-                  Ketik nama pegawai baru secara langsung:
-                </div>
-                <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-                  <input
-                    type="text"
-                    value={quickNama}
-                    onChange={(e) => setQuickNama(e.target.value)}
-                    placeholder="Nama Lengkap & Gelar (Wajib)"
-                    className="lg:col-span-2 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold"
-                  />
-                  <input
-                    type="text"
-                    value={quickNip}
-                    onChange={(e) => setQuickNip(e.target.value)}
-                    placeholder="NIP (opsional)"
-                    className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold"
-                  />
-                  <input
-                    type="text"
-                    value={quickPangkat}
-                    onChange={(e) => setQuickPangkat(e.target.value)}
-                    placeholder="Pangkat / Golongan"
-                    className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold"
-                  />
-                  <input
-                    type="text"
-                    value={quickJabatan}
-                    onChange={(e) => setQuickJabatan(e.target.value)}
-                    placeholder="Jabatan"
-                    className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold"
-                  />
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-3">
+              {/* 1. NAMA PEGAWAI — Vertical Autocomplete Dropdown List ke Bawah */}
+              <div className="space-y-3" ref={dropdownRef}>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="relative flex-1 min-w-[240px]">
+                    <Search className="w-4 h-4 text-[#4FB6F8] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
-                      value={quickTglLahir}
-                      onChange={(e) => setQuickTglLahir(e.target.value)}
-                      placeholder="Tanggal Lahir (opsional, untuk Pengikut SPD)"
-                      className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium w-72"
+                      value={pegawaiQuery}
+                      onFocus={() => setDropdownOpen(true)}
+                      onChange={(e) => {
+                        setPegawaiQuery(e.target.value);
+                        setDropdownOpen(true);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && dropdownOpen && availablePegawai.length > 0) {
+                          e.preventDefault();
+                          toggleMasterPegawai(availablePegawai[0]);
+                          setPegawaiQuery('');
+                        }
+                      }}
+                      placeholder="Ketik nama / NIP / jabatan pegawai untuk mencari, lalu klik nama..."
+                      className="w-full pl-11 pr-20 py-3 rounded-2xl bg-[#F4F8FD] border-2 border-transparent focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-sm font-semibold text-[#1E293B] transition"
                     />
-                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={saveToMaster}
-                        onChange={(e) => setSaveToMaster(e.target.checked)}
-                        className="rounded accent-[#4FB6F8]"
-                      />
-                      Simpan ke daftar pegawai {currentBidangName}
-                    </label>
+                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                      {pegawaiQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setPegawaiQuery('')}
+                          className="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+                          title="Bersihkan pencarian"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setDropdownOpen((v) => !v)}
+                        className="p-1.5 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-[#4FB6F8] cursor-pointer"
+                        title={dropdownOpen ? 'Tutup daftar' : 'Tampilkan semua daftar nama'}
+                      >
+                        {dropdownOpen ? (
+                          <ChevronUp className="w-4 h-4" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
                   </div>
+
+                  {/* Scope filter */}
+                  <div className="flex items-center gap-1 bg-[#F4F8FD] p-1 rounded-full">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPegawaiScope('all');
+                        setDropdownOpen(true);
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
+                        pegawaiScope === 'all'
+                          ? 'bg-[#4FB6F8] text-white'
+                          : 'text-slate-500 hover:text-[#1E293B]'
+                      }`}
+                    >
+                      Semua ({master.pegawai.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPegawaiScope('bidang');
+                        setDropdownOpen(true);
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
+                        pegawaiScope === 'bidang'
+                          ? 'bg-[#4FB6F8] text-white'
+                          : 'text-slate-500 hover:text-[#1E293B]'
+                      }`}
+                    >
+                      {currentBidangName}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Vertical Dropdown List ke Bawah (muncul saat mengetik atau diklik) */}
+                {dropdownOpen && (
+                  <div className="rounded-2xl bg-white border border-slate-200 shadow-[0_12px_32px_rgba(30,64,115,0.12)] overflow-hidden">
+                    <div className="px-4 py-2 bg-[#F8FBFF] border-b border-slate-100 flex items-center justify-between text-[11px] font-bold text-slate-400">
+                      <span>
+                        {pegawaiQuery
+                          ? `Hasil pencarian "${pegawaiQuery}" (${availablePegawai.length} ditemukan)`
+                          : `Daftar Pegawai (${availablePegawai.length}) — Klik nama untuk memilih`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDropdownOpen(false)}
+                        className="text-[#4FB6F8] hover:underline cursor-pointer"
+                      >
+                        Selesai
+                      </button>
+                    </div>
+
+                    {availablePegawai.length > 0 ? (
+                      <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+                        {availablePegawai.map((p) => {
+                          const checked = selectedPegawai.some(
+                            (sp) =>
+                              sp.id === p.id || sp.nama.toLowerCase() === p.nama.toLowerCase()
+                          );
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => {
+                                toggleMasterPegawai(p);
+                                if (!checked) setPegawaiQuery('');
+                              }}
+                              className={`w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 transition cursor-pointer ${
+                                checked
+                                  ? 'bg-[#EAF6FF] text-[#0F172A]'
+                                  : 'bg-white hover:bg-[#F8FBFF] text-[#1E293B]'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="font-bold text-xs sm:text-sm leading-snug truncate">
+                                  {p.nama}
+                                </div>
+                                <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                                  {p.jabatan}
+                                  {p.pangkat && p.pangkat !== '-' ? ` • ${p.pangkat}` : ''}
+                                  {p.nip && p.nip !== '-' ? ` • NIP. ${p.nip}` : ''}
+                                </div>
+                              </div>
+                              <span
+                                className={`shrink-0 px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 ${
+                                  checked
+                                    ? 'bg-[#4FB6F8] text-white'
+                                    : 'bg-[#F4F8FD] text-[#1C7ED6]'
+                                }`}
+                              >
+                                {checked ? (
+                                  <>
+                                    <CheckCircle2 className="w-3.5 h-3.5" /> Terpilih
+                                  </>
+                                ) : (
+                                  <>
+                                    <Plus className="w-3.5 h-3.5" /> Pilih
+                                  </>
+                                )}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="p-4 text-center space-y-2">
+                        <div className="text-xs text-slate-400">
+                          Nama &ldquo;<strong>{pegawaiQuery}</strong>&rdquo; belum terdaftar di database pegawai.
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuickNama(pegawaiQuery);
+                            setShowManualAdd(true);
+                            setDropdownOpen(false);
+                          }}
+                          className="soft-pill inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#53D3D1] text-white font-bold text-xs cursor-pointer"
+                        >
+                          <UserPlus className="w-3.5 h-3.5" /> Tambah &ldquo;{pegawaiQuery}&rdquo; secara manual
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Toggle Button for Manual Entry (keeps screen uncluttered!) */}
+                <div className="flex items-center justify-between pt-0.5">
                   <button
                     type="button"
-                    onClick={handleQuickAddPegawai}
-                    disabled={!quickNama.trim()}
-                    className="soft-pill px-4 py-2 rounded-full bg-[#53D3D1] hover:bg-[#3FC2BF] text-white font-bold text-xs disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                    onClick={() => setShowManualAdd((v) => !v)}
+                    className="text-xs font-bold text-[#4FB6F8] hover:text-[#1C7ED6] flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Plus className="w-4 h-4" /> Tambah Pegawai
+                    <UserPlus className="w-3.5 h-3.5" />
+                    {showManualAdd
+                      ? 'Sembunyikan Form Tambah Manual'
+                      : '+ Pegawai belum ada di daftar? Tambah manual di sini'}
                   </button>
                 </div>
-              </div>
 
-              {selectedPegawai.length > 0 && (
-                <div className="space-y-2">
-                  {selectedPegawai.map((p, idx) => (
-                    <div
-                      key={`${p.id}-${idx}`}
-                      className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-[#F4F8FD] text-xs"
-                    >
-                      <div>
-                        <span className="font-bold text-[#1E293B]">
-                          {idx + 1}. {p.nama}
-                        </span>
-                        <span className="text-slate-500 ml-2">
-                          NIP: {p.nip} • {p.pangkat} • {p.jabatan}
-                        </span>
-                        <span className="ml-2 px-2 py-0.5 rounded-full bg-white text-[10px] font-bold text-[#4FB6F8]">
-                          {idx === 0 ? 'Utama' : 'Pengikut'}
-                        </span>
+                {showManualAdd && (
+                  <div className="p-4 rounded-2xl bg-[#F8FBFF] border border-slate-100 space-y-3">
+                    <div className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
+                      <UserPlus className="w-4 h-4 text-[#4FB6F8]" />
+                      Tambah pegawai baru secara manual:
+                    </div>
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                      <input
+                        type="text"
+                        value={quickNama}
+                        onChange={(e) => setQuickNama(e.target.value)}
+                        placeholder="Nama Lengkap & Gelar (Wajib)"
+                        className="lg:col-span-2 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold"
+                      />
+                      <input
+                        type="text"
+                        value={quickNip}
+                        onChange={(e) => setQuickNip(e.target.value)}
+                        placeholder="NIP (opsional)"
+                        className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold"
+                      />
+                      <input
+                        type="text"
+                        value={quickPangkat}
+                        onChange={(e) => setQuickPangkat(e.target.value)}
+                        placeholder="Pangkat / Golongan"
+                        className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold"
+                      />
+                      <input
+                        type="text"
+                        value={quickJabatan}
+                        onChange={(e) => setQuickJabatan(e.target.value)}
+                        placeholder="Jabatan"
+                        className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <input
+                          type="text"
+                          value={quickTglLahir}
+                          onChange={(e) => setQuickTglLahir(e.target.value)}
+                          placeholder="Tanggal Lahir (opsional, untuk Pengikut SPD)"
+                          className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium w-72"
+                        />
+                        <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={saveToMaster}
+                            onChange={(e) => setSaveToMaster(e.target.checked)}
+                            className="rounded accent-[#4FB6F8]"
+                          />
+                          Simpan ke daftar pegawai {currentBidangName}
+                        </label>
                       </div>
                       <button
                         type="button"
-                        onClick={() =>
-                          setSelectedPegawai((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        className="text-slate-400 hover:text-rose-500 p-1 rounded-lg cursor-pointer"
+                        onClick={handleQuickAddPegawai}
+                        disabled={!quickNama.trim()}
+                        className="soft-pill px-4 py-2 rounded-full bg-[#53D3D1] hover:bg-[#3FC2BF] text-white font-bold text-xs disabled:opacity-40 cursor-pointer flex items-center gap-1"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Plus className="w-4 h-4" /> Tambah Pegawai
                       </button>
                     </div>
-                  ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Daftar Pegawai Terpilih (List Vertikal Rapi ke Bawah) */}
+              {selectedPegawai.length > 0 && (
+                <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Pegawai Masuk Surat Tugas ({selectedPegawai.length} orang):
+                  </div>
+                  <div className="rounded-2xl border border-slate-100 divide-y divide-slate-100 overflow-hidden bg-[#F8FBFF]">
+                    {selectedPegawai.map((p, idx) => (
+                      <div
+                        key={`${p.id}-${idx}`}
+                        className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-6 h-6 rounded-full bg-[#4FB6F8] text-white font-extrabold text-[11px] flex items-center justify-center shrink-0">
+                            {idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-[#1E293B] truncate">{p.nama}</span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  idx === 0
+                                    ? 'bg-[#EAF6FF] text-[#1C7ED6]'
+                                    : 'bg-white text-slate-500 border border-slate-200'
+                                }`}
+                              >
+                                {idx === 0 ? 'Pelaksana Utama' : 'Pengikut'}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                              NIP. {p.nip} • {p.pangkat} • {p.jabatan}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          {selectedPegawai.length > 1 && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => moveSelectedPegawai(idx, -1)}
+                                className="p-1 rounded-lg text-slate-400 hover:bg-white hover:text-[#1E293B] disabled:opacity-30 cursor-pointer"
+                                title="Geser ke atas"
+                              >
+                                <ChevronUp className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === selectedPegawai.length - 1}
+                                onClick={() => moveSelectedPegawai(idx, 1)}
+                                className="p-1 rounded-lg text-slate-400 hover:bg-white hover:text-[#1E293B] disabled:opacity-30 cursor-pointer"
+                                title="Geser ke bawah"
+                              >
+                                <ChevronDown className="w-4 h-4" />
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedPegawai((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500 cursor-pointer"
+                            title="Hapus dari Surat Tugas"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

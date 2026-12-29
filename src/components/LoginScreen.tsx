@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Lock, User, ShieldCheck, ArrowRight, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
 import { api } from '../utils/api';
 import type { UserSession } from '../types';
-import { LoginIllustration } from './Mascot';
 
 interface LoginScreenProps {
   onLoginSuccess: (user: UserSession) => void;
@@ -83,8 +82,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       {/* Left Clean Onboarding Panel (Inspired by reference's airy white + blush illustration) */}
       <div className="lg:col-span-6 bg-white p-8 sm:p-12 lg:p-16 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-100">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[#4FB6F8] text-white font-extrabold flex items-center justify-center shadow-[0_8px_20px_rgba(79,182,248,0.35)]">
-            SI
+          <div className="w-11 h-11 rounded-2xl bg-white border border-slate-100 p-1 flex items-center justify-center shadow-[0_6px_18px_rgba(15,23,42,0.08)] shrink-0">
+            <img
+              src="/logo-sitransisi-mark.png"
+              alt="Logo SITRANSISI"
+              className="w-full h-full object-contain"
+            />
           </div>
           <div>
             <div className="font-extrabold text-lg text-[#1E293B] leading-tight">SITRANSISI</div>
@@ -94,12 +97,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           </div>
         </div>
 
-        <div className="my-10 flex flex-col items-center text-center max-w-md mx-auto">
-          <LoginIllustration className="w-56 h-56 sm:w-64 sm:h-64" />
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1E293B] mt-4">
-            Sistem Informasi Transparansi Administrasi
-          </h1>
-          <p className="text-sm text-slate-500 mt-3 leading-relaxed">
+        <div className="my-8 flex flex-col items-center text-center max-w-md mx-auto">
+          <img
+            src="/logo-sitransisi.png"
+            alt="SITRANSISI — Sistem Informasi Transparansi Administrasi"
+            className="w-60 sm:w-72 h-auto object-contain drop-shadow-[0_10px_24px_rgba(15,23,42,0.08)]"
+          />
+          <p className="text-sm text-slate-500 mt-5 leading-relaxed">
             Buat 7 berkas resmi SPJ SPPD (Surat Tugas, Blangko SPD, Tanda Terima, Rincian Biaya,
             Surat Pernyataan, Laporan Hasil, &amp; Foto Kegiatan) hanya dengan sekali input.
           </p>

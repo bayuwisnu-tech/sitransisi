@@ -25,7 +25,7 @@ import type { BidangId, MasterData, SpjRecord, UserSession } from './types';
 import { api } from './utils/api';
 import { formatHariTanggalID, formatRupiah, hitungTotalBiaya } from './utils/format';
 import { LoginScreen } from './components/LoginScreen';
-import { HeroBannerIllustration, LoginIllustration, UserAvatar } from './components/Mascot';
+import { HeroBannerIllustration, UserAvatar } from './components/Mascot';
 import { SpjFormModal } from './components/SpjFormModal';
 import { SpjDocuments } from './components/SpjDocuments';
 import { MasterDataView } from './components/MasterDataView';
@@ -160,8 +160,12 @@ export default function App() {
     return (
       <div className="min-h-screen bg-[#F4F8FD] flex items-center justify-center p-6">
         <div className="text-center">
-          <LoginIllustration className="w-40 h-40 mx-auto" />
-          <div className="font-bold text-base text-[#1E293B] mt-2">Menyiapkan SITRANSISI...</div>
+          <img
+            src="/logo-sitransisi.png"
+            alt="Logo SITRANSISI"
+            className="w-44 h-auto mx-auto object-contain animate-pulse"
+          />
+          <div className="font-bold text-sm text-slate-500 mt-4">Menyiapkan SITRANSISI...</div>
         </div>
       </div>
     );
@@ -258,9 +262,14 @@ export default function App() {
                 setSelectedSpj(null);
                 setView('beranda');
               }}
-              className="w-10 h-10 rounded-2xl bg-[#4FB6F8] text-white font-extrabold flex items-center justify-center shadow-[0_6px_16px_rgba(79,182,248,0.35)] cursor-pointer shrink-0"
+              className="w-11 h-11 rounded-2xl bg-white border border-slate-100 p-1 flex items-center justify-center shadow-[0_4px_14px_rgba(15,23,42,0.08)] hover:scale-105 transition cursor-pointer shrink-0"
+              title="Beranda SITRANSISI"
             >
-              SI
+              <img
+                src="/logo-sitransisi-mark.png"
+                alt="Logo SITRANSISI"
+                className="w-full h-full object-contain"
+              />
             </div>
             <div className="min-w-0">
               <div className="text-[11px] font-medium text-slate-400 leading-none">
@@ -616,7 +625,11 @@ export default function App() {
             {/* SPJ Card Grid (Clean white cards with soft colored accent & progress bar) */}
             {filteredSpj.length === 0 ? (
               <div className="soft-card rounded-3xl p-10 text-center space-y-3">
-                <LoginIllustration className="w-40 h-40 mx-auto" />
+                <img
+                  src="/logo-sitransisi.png"
+                  alt="Logo SITRANSISI"
+                  className="w-40 h-auto mx-auto object-contain"
+                />
                 <div className="font-extrabold text-lg text-[#1E293B]">
                   Belum ada data SPJ SPPD
                 </div>

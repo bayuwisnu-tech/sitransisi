@@ -40,6 +40,7 @@ import {
   formatRupiah,
   hitungLamaHari,
   hitungTotalBiaya,
+  sortPegawaiByHierarchy,
   terbilangRupiah,
   todayISO,
 } from '../utils/format';
@@ -261,7 +262,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
 
   const availablePegawai = useMemo(() => {
     const q = pegawaiQuery.trim().toLowerCase();
-    return master.pegawai.filter((p) => {
+    const filtered = master.pegawai.filter((p) => {
       if (pegawaiScope === 'bidang' && p.bidangId && p.bidangId !== bidangId) return false;
       if (!q) return true;
       return (
@@ -271,6 +272,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
         p.jabatan.toLowerCase().includes(q)
       );
     });
+    return sortPegawaiByHierarchy(filtered);
   }, [master.pegawai, pegawaiScope, bidangId, pegawaiQuery]);
 
   const biayaPreview = useMemo(() => {
@@ -314,7 +316,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
           (p) => p.id !== peg.id && p.nama.toLowerCase() !== peg.nama.toLowerCase()
         );
       }
-      return [...prev, peg];
+      return sortPegawaiByHierarchy([...prev, peg]);
     });
   };
 
@@ -346,7 +348,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
         // fallback keep local in SPJ
       }
     }
-    setSelectedPegawai((prev) => [...prev, newPeg]);
+    setSelectedPegawai((prev) => sortPegawaiByHierarchy([...prev, newPeg]));
     setQuickNama('');
     setQuickNip('');
     setQuickPangkat('');
@@ -993,8 +995,19 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
               {/* Daftar Pegawai Terpilih (List Vertikal Rapi ke Bawah) */}
               {selectedPegawai.length > 0 && (
                 <div className="space-y-1.5 pt-2 border-t border-slate-100">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Pegawai Masuk Surat Tugas ({selectedPegawai.length} orang):
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Pegawai Masuk Surat Tugas ({selectedPegawai.length} orang — Otomatis Urut Pejabat &amp; Golongan Tertinggi):
+                    </div>
+                    {selectedPegawai.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPegawai((prev) => sortPegawaiByHierarchy(prev))}
+                        className="text-[11px] font-bold text-[#4FB6F8] hover:underline cursor-pointer"
+                      >
+                        Urutkan Ulang Otomatis
+                      </button>
+                    )}
                   </div>
                   <div className="rounded-2xl border border-slate-100 divide-y divide-slate-100 overflow-hidden bg-[#F8FBFF]">
                     {selectedPegawai.map((p, idx) => (

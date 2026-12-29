@@ -1,4 +1,4 @@
-import type { RincianBiaya, SpjRecord } from '../types';
+import type { Pegawai, RincianBiaya, SpjRecord } from '../types';
 
 const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const BULAN_ID = [
@@ -167,4 +167,111 @@ export function todayISO(): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+/**
+ * Skor tingkat jabatan struktural/fungsional ASN (lebih tinggi = pejabat lebih tinggi).
+ * Pejabat struktural selalu diprioritaskan di atas fungsional & pelaksana.
+ */
+export function getJabatanScore(jabatanRaw?: string): number {
+  const j = String(jabatanRaw || '').toLowerCase().trim();
+  if (!j || j === '-') return 10;
+
+  // Pejabat Struktural Tertinggi -> Terendah
+  if (/\bkepala\s+dinas\b|\bkadis\b/.test(j)) return 100;
+  if (/\bsekretaris\s+dinas\b|\bsekdis\b|\bsekretaris\b/.test(j) && !j.includes('staf')) return 90;
+  if (/\bkepala\s+bidang\b|\bkabid\b/.test(j)) return 80;
+  if (/\bkepala\s+upt|\bkaupt/.test(j)) return 70;
+  if (/\bkasubag\b|\bkepala\s+sub\b|\bkasi\b|\bkepala\s+seksi\b|\bkasubbid\b/.test(j)) return 60;
+
+  // Jabatan Fungsional Tertinggi -> Terendah
+  if (/\bahli\s+utama\b/.test(j)) return 52;
+  if (/\bahli\s+madya\b/.test(j)) return 48;
+  if (/\bahli\s+muda\b|\bpenyelia\b/.test(j)) return 44;
+  if (/\bahli\s+pertama\b|\bmahir\b|\bterampil\b/.test(j)) return 38;
+  if (/\banalis\b|\bpenguji\b|\bpengawas\b|\bpranata\b|\bpengelola\b|\bpenelaah\b/.test(j)) return 34;
+
+  // Pelaksana / Staf
+  if (/\bpelaksana\b|\bstaf\b|\bpengadministrasi\b|\bpetugas\b|\boperator\b/.test(j)) return 20;
+
+  return 25;
+}
+
+/**
+ * Skor golongan kepangkatan ASN Indonesia (IV/e = 17 tertinggi s.d. I/a = 1 terendah).
+ */
+export function getGolonganScore(pangkatRaw?: string): number {
+  const p = String(pangkatRaw || '').toLowerCase().trim();
+  if (!p || p === '-') return 0;
+
+  // 1. Cek kode golongan eksplisit misal (IV/a), III/d, II/c, I/b
+  const golMatch = p.match(/\b(iv|iii|ii|i)\s*\/\s*([a-e])\b/i);
+  if (golMatch) {
+    const romanMap: Record<string, number> = { iv: 12, iii: 8, ii: 4, i: 0 };
+    const letterMap: Record<string, number> = { a: 1, b: 2, c: 3, d: 4, e: 5 };
+    const base = romanMap[golMatch[1].toLowerCase()] ?? 0;
+    const sub = letterMap[golMatch[2].toLowerCase()] ?? 0;
+    return base + sub; // IV/e = 17, IV/a = 13, III/d = 12, III/a = 9, II/a = 5, I/a = 1
+  }
+
+  // 2. Fallback cek nama pangkat PNS jika kode golongan tidak ditulis
+  if (p.includes('pembina utama madya')) return 16;
+  if (p.includes('pembina utama muda')) return 15;
+  if (p.includes('pembina utama')) return 17;
+  if (p.includes('pembina tk')) return 14;
+  if (p.includes('pembina')) return 13;
+  if (p.includes('penata tk')) return 12;
+  if (p.includes('penata muda tk')) return 10;
+  if (p.includes('penata muda')) return 9;
+  if (p.includes('penata')) return 11;
+  if (p.includes('pengatur tk')) return 8;
+  if (p.includes('pengatur muda tk')) return 6;
+  if (p.includes('pengatur muda')) return 5;
+  if (p.includes('pengatur')) return 7;
+  if (p.includes('juru tk')) return 4;
+  if (p.includes('juru muda tk')) return 2;
+  if (p.includes('juru muda')) return 1;
+  if (p.includes('juru')) return 3;
+
+  // 3. Fallback Golongan PPPK (misal: Golongan IX, Golongan VII)
+  const pppkMatch = p.match(/golongan\s+(xvii|xvi|xv|xiv|xiii|xii|xi|x|ix|viii|vii|vi|v|iv|iii|ii|i)\b/i);
+  if (pppkMatch) {
+    const pppkMap: Record<string, number> = {
+      xvii: 17, xvi: 16, xv: 15, xiv: 14, xiii: 13, xii: 12, xi: 11, x: 10,
+      ix: 9, viii: 8, vii: 7, vi: 6, v: 5, iv: 4, iii: 3, ii: 2, i: 1,
+    };
+    return pppkMap[pppkMatch[1].toLowerCase()] ?? 0;
+  }
+
+  return 0;
+}
+
+/**
+ * Mengurutkan pegawai otomatis dari:
+ * 1. Pejabat Struktural / Jabatan Tertinggi ke Terendah
+ * 2. Golongan Kepangkatan Tertinggi (IV/e) ke Terendah (I/a)
+ * 3. Senioritas NIP (lebih senior didahulukan)
+ * 4. Alfabet Nama
+ */
+export function sortPegawaiByHierarchy<T extends Pick<Pegawai, 'nama' | 'nip' | 'pangkat' | 'jabatan'>>(
+  list: T[]
+): T[] {
+  return [...list].sort((a, b) => {
+    const jabDiff = getJabatanScore(b.jabatan) - getJabatanScore(a.jabatan);
+    if (jabDiff !== 0) return jabDiff;
+
+    const golDiff = getGolonganScore(b.pangkat) - getGolonganScore(a.pangkat);
+    if (golDiff !== 0) return golDiff;
+
+    // Senioritas berdasarkan NIP (angka lebih kecil = lahir / angkatan lebih senior)
+    const nipA = String(a.nip || '').replace(/\D/g, '');
+    const nipB = String(b.nip || '').replace(/\D/g, '');
+    if (nipA.length >= 8 && nipB.length >= 8 && nipA !== nipB) {
+      return nipA.localeCompare(nipB);
+    }
+    if (nipA.length >= 8 && nipB.length < 8) return -1;
+    if (nipB.length >= 8 && nipA.length < 8) return 1;
+
+    return a.nama.localeCompare(b.nama, 'id');
+  });
 }

@@ -27,6 +27,7 @@ import type {
   UserSession,
 } from '../types';
 import { api } from '../utils/api';
+import { sortPegawaiByHierarchy } from '../utils/format';
 import {
   downloadPegawaiTemplateXlsx,
   parsePegawaiFromFile,
@@ -101,7 +102,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
 
   const filteredPegawai = useMemo(() => {
     const q = pegawaiSearch.trim().toLowerCase();
-    return master.pegawai.filter((p) => {
+    const filtered = master.pegawai.filter((p) => {
       if (pegawaiBidangFilter !== 'all' && p.bidangId !== pegawaiBidangFilter) return false;
       if (!q) return true;
       return (
@@ -111,6 +112,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
         p.jabatan.toLowerCase().includes(q)
       );
     });
+    return sortPegawaiByHierarchy(filtered);
   }, [master.pegawai, pegawaiSearch, pegawaiBidangFilter]);
 
   const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {

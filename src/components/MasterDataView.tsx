@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   UserPlus,
   Trash2,
@@ -9,15 +9,30 @@ import {
   Lock,
   BookOpen,
   Plus,
+  FileSpreadsheet,
+  Upload,
+  Download,
+  Search,
+  Edit3,
+  X,
+  Sparkles,
+  ClipboardPaste,
 } from 'lucide-react';
 import type {
   BidangId,
   InstansiConfig,
   MasterData,
+  Pegawai,
   PejabatPenandatangan,
   UserSession,
 } from '../types';
 import { api } from '../utils/api';
+import {
+  downloadPegawaiTemplateXlsx,
+  parsePegawaiFromFile,
+  parsePegawaiFromText,
+  type ParsedPegawaiRow,
+} from '../utils/docImport';
 
 interface MasterDataViewProps {
   user: UserSession;
@@ -26,9 +41,14 @@ interface MasterDataViewProps {
 }
 
 export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, onRefresh }) => {
-  const isAdmin = user.role === 'admin_sekretariat';
-  const [subTab, setSubTab] = useState<'dasar' | 'pegawai' | 'pejabat' | 'instansi'>('dasar');
+  const isSuperAdmin = user.role === 'super_admin';
+  const canEditMaster = isSuperAdmin || user.role === 'admin_sekretariat';
+
+  const [subTab, setSubTab] = useState<'pegawai' | 'pejabat' | 'dasar' | 'instansi'>(
+    isSuperAdmin ? 'pegawai' : 'dasar'
+  );
   const [toast, setToast] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   // Dasar Surat per Bidang state
   const [dasarBidangId, setDasarBidangId] = useState<BidangId>(user.bidangId);
@@ -41,31 +61,119 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
     setDasarItems(master.dasarSuratPerBidang?.[dasarBidangId] || []);
   }, [dasarBidangId, master.dasarSuratPerBidang]);
 
-  // Add pegawai state
+  // Pegawai Search & Filter
+  const [pegawaiSearch, setPegawaiSearch] = useState('');
+  const [pegawaiBidangFilter, setPegawaiBidangFilter] = useState<string>('all');
+
+  // Add / Edit Single Pegawai state
   const [nama, setNama] = useState('');
   const [nip, setNip] = useState('');
   const [pangkat, setPangkat] = useState('');
   const [jabatan, setJabatan] = useState('');
   const [tanggalLahir, setTanggalLahir] = useState('');
   const [bidangId, setBidangId] = useState<BidangId>(user.bidangId);
+  const [editingPegawai, setEditingPegawai] = useState<Pegawai | null>(null);
 
-  // Pejabat & Instansi editable states (Sekretariat only)
+  // Document Importer (Excel / Word / CSV / Paste Text)
+  const [importDefaultBidang, setImportDefaultBidang] = useState<BidangId>('lalulintas');
+  const [parsedPreview, setParsedPreview] = useState<ParsedPegawaiRow[]>([]);
+  const [parsingDoc, setParsingDoc] = useState(false);
+  const [showPasteBox, setShowPasteBox] = useState(false);
+  const [pasteText, setPasteText] = useState('');
+
+  // Pejabat & Instansi editable states
   const [pejabatForm, setPejabatForm] = useState<PejabatPenandatangan[]>(
     master.pejabatPenandatangan
   );
   const [instansiForm, setInstansiForm] = useState<InstansiConfig>(master.instansi);
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    setPejabatForm(master.pejabatPenandatangan);
+    setInstansiForm(master.instansi);
+  }, [master.pejabatPenandatangan, master.instansi]);
+
   const notify = (msg: string) => {
+    setErrorMsg('');
     setToast(msg);
-    setTimeout(() => setToast(''), 3000);
+    setTimeout(() => setToast(''), 3500);
+  };
+
+  const filteredPegawai = useMemo(() => {
+    const q = pegawaiSearch.trim().toLowerCase();
+    return master.pegawai.filter((p) => {
+      if (pegawaiBidangFilter !== 'all' && p.bidangId !== pegawaiBidangFilter) return false;
+      if (!q) return true;
+      return (
+        p.nama.toLowerCase().includes(q) ||
+        p.nip.toLowerCase().includes(q) ||
+        p.pangkat.toLowerCase().includes(q) ||
+        p.jabatan.toLowerCase().includes(q)
+      );
+    });
+  }, [master.pegawai, pegawaiSearch, pegawaiBidangFilter]);
+
+  const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setParsingDoc(true);
+    setErrorMsg('');
+    try {
+      const rows = await parsePegawaiFromFile(file, importDefaultBidang);
+      if (rows.length === 0) {
+        setErrorMsg(
+          'Tidak ditemukan data pegawai pada file tersebut. Pastikan kolom Nama / NIP / Pangkat / Jabatan terbaca, atau gunakan Template Excel.'
+        );
+      } else {
+        setParsedPreview(rows);
+        notify(`Berhasil membaca ${rows.length} pegawai dari "${file.name}". Periksa lalu klik Simpan.`);
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal membaca dokumen.');
+    } finally {
+      setParsingDoc(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleParsePastedText = () => {
+    if (!pasteText.trim()) return;
+    const rows = parsePegawaiFromText(pasteText, importDefaultBidang);
+    if (rows.length === 0) {
+      setErrorMsg(
+        'Belum bisa mendeteksi format pegawai dari teks tersebut. Gunakan format "Nama : ..." / "NIP : ..." atau tabel dari Excel.'
+      );
+    } else {
+      setParsedPreview(rows);
+      setShowPasteBox(false);
+      setPasteText('');
+      notify(`Berhasil meng-generate ${rows.length} data pegawai dari teks!`);
+    }
+  };
+
+  const handleCommitBulkImport = async () => {
+    if (parsedPreview.length === 0) return;
+    setSaving(true);
+    setErrorMsg('');
+    try {
+      const res = await api.bulkAddPegawai(parsedPreview, importDefaultBidang);
+      setParsedPreview([]);
+      onRefresh();
+      notify(
+        `Sukses! ${res.addedCount} pegawai baru ditambahkan & ${res.updatedCount} diperbarui. Sekarang semua bidang tinggal cari nama saat buat SPT!`
+      );
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal menyimpan data import.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSaveDasar = async (itemsToSave: string[]) => {
     const cleaned = itemsToSave.map((x) => x.trim()).filter(Boolean);
     setSaving(true);
     try {
-      await api.saveDasarSurat(isAdmin ? dasarBidangId : user.bidangId, cleaned);
+      await api.saveDasarSurat(canEditMaster ? dasarBidangId : user.bidangId, cleaned);
       setDasarItems(cleaned);
       onRefresh();
       notify('Dasar Surat bidang berhasil disimpan untuk surat berikutnya!');
@@ -85,7 +193,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
         pangkat,
         jabatan,
         tanggalLahir,
-        bidangId: isAdmin ? bidangId : user.bidangId,
+        bidangId: canEditMaster ? bidangId : user.bidangId,
       });
       setNama('');
       setNip('');
@@ -93,7 +201,23 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
       setJabatan('');
       setTanggalLahir('');
       onRefresh();
-      notify('Pegawai berhasil ditambahkan.');
+      notify('Pegawai berhasil ditambahkan ke database.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUpdatePegawai = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPegawai) return;
+    setSaving(true);
+    try {
+      await api.updatePegawai(editingPegawai.id, editingPegawai);
+      setEditingPegawai(null);
+      onRefresh();
+      notify('Data pegawai berhasil diperbarui.');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal memperbarui pegawai.');
     } finally {
       setSaving(false);
     }
@@ -111,7 +235,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
     try {
       await api.updatePejabat(pejabatForm);
       onRefresh();
-      notify('Data Pejabat Penandatangan berhasil disimpan.');
+      notify('Data Pejabat Penandatangan (Sekda, Asisten Ekbang, Kepala Dishub, Bupati) berhasil diperbarui!');
     } finally {
       setSaving(false);
     }
@@ -122,91 +246,746 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
     try {
       await api.updateInstansi(instansiForm);
       onRefresh();
-      notify('Pengaturan Kop Surat & Instansi berhasil disimpan.');
+      notify('Pengaturan Kop Surat, PPK & Bendahara berhasil disimpan.');
     } finally {
       setSaving(false);
     }
   };
 
+  const inputCls =
+    'w-full px-4 py-2.5 rounded-2xl bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-sm font-semibold text-[#1E293B] disabled:opacity-65 transition';
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span className="inline-block px-3 py-1 rounded-full bg-[#EAF6FF] text-[#1C7ED6] text-[11px] font-bold mb-1.5">
+            {isSuperAdmin ? 'Panel Admin Utama' : 'Data Master & Dasar Surat'}
+          </span>
+          <h2 className="text-xl sm:text-2xl font-extrabold text-[#1E293B]">
+            {isSuperAdmin
+              ? 'Kelola Data Pegawai (Generate Dokumen) & Pejabat TTD'
+              : 'Data Master & Dasar Surat Bidang'}
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+            {isSuperAdmin
+              ? 'Import otomatis pegawai dari Excel/Word agar seluruh bidang cukup mencari nama saat membuat SPT, serta ubah Pejabat Penandatangan ST kapan saja.'
+              : 'Kelola dasar surat otomatis per bidang dan lihat daftar pegawai serta pejabat penandatangan.'}
+          </p>
+        </div>
+      </div>
+
       {toast && (
-        <div className="p-3.5 rounded-2xl bg-[#EEFAF4] border-2 border-[#3AB879] text-[#146B40] font-bold text-sm flex items-center gap-2">
-          <CheckCircle2 className="w-5 h-5" /> {toast}
+        <div className="p-4 rounded-2xl bg-[#EBFBF9] border border-[#53D3D1]/40 text-[#0F8B8D] font-bold text-sm flex items-center gap-2">
+          <CheckCircle2 className="w-5 h-5 shrink-0" /> {toast}
         </div>
       )}
 
-      {/* Sub-tabs */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setSubTab('dasar')}
-          className={`tactile-card px-4 py-2 rounded-2xl font-display font-bold text-sm border-b-4 cursor-pointer flex items-center gap-2 ${
-            subTab === 'dasar'
-              ? 'bg-[#F26444] text-white border-[#B83D20]'
-              : 'bg-white text-[#1B2A4A]/70 border-[#E2DFD5]'
-          }`}
-        >
-          <BookOpen className="w-4 h-4" /> Dasar Surat Bidang ({dasarItems.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('pegawai')}
-          className={`tactile-card px-4 py-2 rounded-2xl font-display font-bold text-sm border-b-4 cursor-pointer flex items-center gap-2 ${
-            subTab === 'pegawai'
-              ? 'bg-[#FFD147] text-[#1B2A4A] border-[#D9A300]'
-              : 'bg-white text-[#1B2A4A]/70 border-[#E2DFD5]'
-          }`}
-        >
-          <UserPlus className="w-4 h-4" /> Data Pegawai ({master.pegawai.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('pejabat')}
-          className={`tactile-card px-4 py-2 rounded-2xl font-display font-bold text-sm border-b-4 cursor-pointer flex items-center gap-2 ${
-            subTab === 'pejabat'
-              ? 'bg-[#7378DF] text-white border-[#4D52B8]'
-              : 'bg-white text-[#1B2A4A]/70 border-[#E2DFD5]'
-          }`}
-        >
-          <UserCheck className="w-4 h-4" /> Pejabat Penandatangan ST
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('instansi')}
-          className={`tactile-card px-4 py-2 rounded-2xl font-display font-bold text-sm border-b-4 cursor-pointer flex items-center gap-2 ${
-            subTab === 'instansi'
-              ? 'bg-[#1E5AA8] text-white border-[#123D78]'
-              : 'bg-white text-[#1B2A4A]/70 border-[#E2DFD5]'
-          }`}
-        >
-          <Building2 className="w-4 h-4" /> Kop Surat, PPK &amp; Bendahara
-        </button>
+      {errorMsg && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 font-bold text-sm">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* Circular-icon Sub-tabs */}
+      <div className="flex flex-wrap gap-2.5">
+        {[
+          {
+            id: 'pegawai',
+            label: `Data Pegawai & Generate Dokumen (${master.pegawai.length})`,
+            icon: UserPlus,
+            color: '#4FB6F8',
+          },
+          {
+            id: 'pejabat',
+            label: 'Pejabat TTD (Sekda, Asisten, Kadishub)',
+            icon: UserCheck,
+            color: '#7482D6',
+          },
+          {
+            id: 'dasar',
+            label: `Dasar Surat (${dasarItems.length})`,
+            icon: BookOpen,
+            color: '#F6B744',
+          },
+          { id: 'instansi', label: 'Kop Surat, PPK & Bendahara', icon: Building2, color: '#53D3D1' },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = subTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSubTab(tab.id as any)}
+              className={`soft-pill pl-1.5 pr-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 cursor-pointer ${
+                active
+                  ? 'bg-[#4FB6F8] text-white shadow-[0_8px_20px_rgba(79,182,248,0.3)]'
+                  : 'bg-white text-slate-600 shadow-[0_4px_12px_rgba(30,64,115,0.04)] hover:bg-slate-50'
+              }`}
+            >
+              <span
+                className="w-7 h-7 rounded-full flex items-center justify-center"
+                style={{
+                  backgroundColor: active ? '#FFFFFF' : tab.color,
+                  color: active ? '#4FB6F8' : '#FFFFFF',
+                }}
+              >
+                <Icon className="w-3.5 h-3.5" />
+              </span>
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* DASAR SURAT PER BIDANG */}
+      {/* ============================================================== */}
+      {/* TAB PEGAWAI + GENERATE OTOMATIS DARI DOKUMEN (ADMIN UTAMA)     */}
+      {/* ============================================================== */}
+      {subTab === 'pegawai' && (
+        <div className="space-y-5">
+          {/* DOCUMENT GENERATOR CARD (Admin Utama) */}
+          {isSuperAdmin ? (
+            <div className="soft-card rounded-3xl p-6 space-y-4 border border-[#4FB6F8]/25">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-[#EAF6FF] text-[#4FB6F8] flex items-center justify-center shrink-0">
+                    <FileSpreadsheet className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-extrabold text-base text-[#1E293B]">
+                        Generate Data Pegawai Otomatis dari Dokumen
+                      </h3>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#EBFBF9] text-[#0F8B8D] text-[10px] font-bold">
+                        EXCEL / WORD / CSV
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Upload file DUK, daftar pegawai Excel (<code>.xlsx</code>/<code>.xls</code>/<code>.csv</code>),
+                      atau dokumen Word (<code>.docx</code>) — Nama, NIP, Pangkat/Golongan, dan Jabatan akan
+                      diekstrak otomatis tanpa input manual satu per satu!
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={downloadPegawaiTemplateXlsx}
+                    className="soft-pill px-3.5 py-2 rounded-full bg-[#F4F8FD] hover:bg-[#EAF6FF] text-[#1C7ED6] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Unduh Template Excel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPasteBox((v) => !v)}
+                    className="soft-pill px-3.5 py-2 rounded-full bg-[#FFF7E6] hover:bg-[#F6B744] text-[#C27803] hover:text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <ClipboardPaste className="w-3.5 h-3.5" /> Paste dari PDF/Word
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-12 gap-3 items-center">
+                <div className="sm:col-span-4">
+                  <label className="block text-[11px] font-bold text-slate-400 mb-1">
+                    Bidang Default (jika tidak tertulis di dokumen)
+                  </label>
+                  <select
+                    value={importDefaultBidang}
+                    onChange={(e) => setImportDefaultBidang(e.target.value as BidangId)}
+                    className={inputCls}
+                  >
+                    {master.bidangList.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.nama}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-8">
+                  <label className="flex items-center justify-center gap-3 p-4 rounded-2xl border-2 border-dashed border-[#4FB6F8]/50 hover:border-[#4FB6F8] bg-[#F8FBFF] cursor-pointer transition">
+                    <Upload className="w-5 h-5 text-[#4FB6F8]" />
+                    <div className="text-left">
+                      <div className="font-bold text-sm text-[#1E293B]">
+                        {parsingDoc
+                          ? 'Sedang Membaca & Mengekstrak Dokumen...'
+                          : 'Pilih File Dokumen (.xlsx, .xls, .csv, .docx, .txt)'}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Mendukung tabel DUK, Excel Tanda Terima, maupun dokumen Surat Tugas Word
+                      </div>
+                    </div>
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls,.csv,.docx,.txt"
+                      disabled={parsingDoc}
+                      onChange={handleFileImport}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {showPasteBox && (
+                <div className="p-4 rounded-2xl bg-[#F4F8FD] space-y-2.5">
+                  <label className="block text-xs font-bold text-slate-600">
+                    Tempel teks daftar pegawai dari PDF / Word / Excel (format tabel atau Nama / NIP / Pangkat / Jabatan):
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={pasteText}
+                    onChange={(e) => setPasteText(e.target.value)}
+                    placeholder={`Contoh:\n1. Nama : BAYU WISNU SETIAWAN, MM\nPangkat/Golongan : Penata Muda Tk. I (III/b)\nNIP : 19971111 202102 1 001\nJabatan : Kasubag Perencanaan`}
+                    className="w-full p-3.5 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-none focus:border-[#4FB6F8]"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowPasteBox(false)}
+                      className="px-4 py-2 rounded-full text-xs font-bold text-slate-500 cursor-pointer"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleParsePastedText}
+                      className="soft-pill px-5 py-2 rounded-full bg-[#4FB6F8] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" /> Generate dari Teks
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* PREVIEW TABLE BEFORE SAVING */}
+              {parsedPreview.length > 0 && (
+                <div className="p-4 rounded-2xl bg-[#F8FBFF] border border-[#4FB6F8]/30 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-extrabold text-sm text-[#1E293B]">
+                      Hasil Ekstraksi Dokumen ({parsedPreview.length} Pegawai) — Bisa Diedit Sebelum Disimpan:
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setParsedPreview([])}
+                        className="px-3.5 py-1.5 rounded-full bg-white text-slate-500 text-xs font-bold cursor-pointer"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={handleCommitBulkImport}
+                        className="soft-pill px-5 py-2 rounded-full bg-[#53D3D1] hover:bg-[#3FC2BF] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        {saving ? 'Menyimpan...' : `Simpan ${parsedPreview.length} Pegawai ke Database`}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="text-left text-slate-400 border-b border-slate-200">
+                          <th className="py-2 pr-2">Nama</th>
+                          <th className="py-2 pr-2">NIP</th>
+                          <th className="py-2 pr-2">Pangkat/Golongan</th>
+                          <th className="py-2 pr-2">Jabatan</th>
+                          <th className="py-2 pr-2">Bidang</th>
+                          <th className="py-2 w-8" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {parsedPreview.map((row, idx) => (
+                          <tr key={idx}>
+                            <td className="py-1.5 pr-2">
+                              <input
+                                type="text"
+                                value={row.nama}
+                                onChange={(e) =>
+                                  setParsedPreview((prev) =>
+                                    prev.map((r, i) => (i === idx ? { ...r, nama: e.target.value } : r))
+                                  )
+                                }
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold"
+                              />
+                            </td>
+                            <td className="py-1.5 pr-2">
+                              <input
+                                type="text"
+                                value={row.nip}
+                                onChange={(e) =>
+                                  setParsedPreview((prev) =>
+                                    prev.map((r, i) => (i === idx ? { ...r, nip: e.target.value } : r))
+                                  )
+                                }
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
+                              />
+                            </td>
+                            <td className="py-1.5 pr-2">
+                              <input
+                                type="text"
+                                value={row.pangkat}
+                                onChange={(e) =>
+                                  setParsedPreview((prev) =>
+                                    prev.map((r, i) => (i === idx ? { ...r, pangkat: e.target.value } : r))
+                                  )
+                                }
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
+                              />
+                            </td>
+                            <td className="py-1.5 pr-2">
+                              <input
+                                type="text"
+                                value={row.jabatan}
+                                onChange={(e) =>
+                                  setParsedPreview((prev) =>
+                                    prev.map((r, i) => (i === idx ? { ...r, jabatan: e.target.value } : r))
+                                  )
+                                }
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
+                              />
+                            </td>
+                            <td className="py-1.5 pr-2">
+                              <select
+                                value={row.bidangId}
+                                onChange={(e) =>
+                                  setParsedPreview((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, bidangId: e.target.value as BidangId } : r
+                                    )
+                                  )
+                                }
+                                className="px-2 py-1.5 rounded-lg bg-white border border-slate-200 font-semibold"
+                              >
+                                {master.bidangList.map((b) => (
+                                  <option key={b.id} value={b.id}>
+                                    {b.singkatan}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                            <td className="py-1.5 text-center">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setParsedPreview((prev) => prev.filter((_, i) => i !== idx))
+                                }
+                                className="text-rose-400 hover:text-rose-600 cursor-pointer"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="p-4 rounded-2xl bg-[#EAF6FF] text-xs font-bold text-[#1C7ED6] flex items-center gap-2">
+              <Lock className="w-4 h-4 shrink-0" />
+              Generate massal pegawai dari dokumen Excel/Word dikelola oleh akun <strong>Admin Utama</strong> (@admin). Seluruh pegawai di bawah ini otomatis muncul di pencarian saat Anda membuat Surat Tugas!
+            </div>
+          )}
+
+          {/* Manual Single Add Form (collapsible or compact) */}
+          <form onSubmit={handleAddPegawai} className="soft-card rounded-3xl p-6 space-y-4">
+            <div className="font-extrabold text-base text-[#1E293B]">
+              Tambah Pegawai Manual {canEditMaster ? '(Semua Bidang)' : `(${user.bidangNama})`}
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <input
+                type="text"
+                required
+                value={nama}
+                onChange={(e) => setNama(e.target.value)}
+                placeholder="Nama Lengkap & Gelar"
+                className={inputCls}
+              />
+              <input
+                type="text"
+                value={nip}
+                onChange={(e) => setNip(e.target.value)}
+                placeholder="NIP"
+                className={inputCls}
+              />
+              <input
+                type="text"
+                value={pangkat}
+                onChange={(e) => setPangkat(e.target.value)}
+                placeholder="Pangkat / Golongan"
+                className={inputCls}
+              />
+              <input
+                type="text"
+                value={jabatan}
+                onChange={(e) => setJabatan(e.target.value)}
+                placeholder="Jabatan"
+                className={inputCls}
+              />
+              <input
+                type="text"
+                value={tanggalLahir}
+                onChange={(e) => setTanggalLahir(e.target.value)}
+                placeholder="Tanggal Lahir (opsional)"
+                className={inputCls}
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {canEditMaster ? (
+                <select
+                  value={bidangId}
+                  onChange={(e) => setBidangId(e.target.value as BidangId)}
+                  className="px-4 py-2 rounded-full bg-[#F4F8FD] text-xs font-bold text-[#1E293B]"
+                >
+                  {master.bidangList.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.nama}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="text-xs font-semibold text-slate-400">
+                  Otomatis masuk ke {user.bidangNama}
+                </span>
+              )}
+              <button
+                type="submit"
+                disabled={saving}
+                className="soft-pill px-5 py-2.5 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs shadow-[0_6px_16px_rgba(79,182,248,0.28)] cursor-pointer"
+              >
+                + Simpan Pegawai
+              </button>
+            </div>
+          </form>
+
+          {/* Search & Filter Directory */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="relative flex-1 min-w-[240px] max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={pegawaiSearch}
+                onChange={(e) => setPegawaiSearch(e.target.value)}
+                placeholder="Cari nama, NIP, pangkat, atau jabatan pegawai..."
+                className="w-full pl-11 pr-4 py-2.5 rounded-full bg-white shadow-sm border border-slate-100 text-xs sm:text-sm font-medium focus:outline-none focus:border-[#4FB6F8]"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPegawaiBidangFilter('all')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                  pegawaiBidangFilter === 'all'
+                    ? 'bg-[#1E293B] text-white'
+                    : 'bg-white text-slate-500'
+                }`}
+              >
+                Semua ({master.pegawai.length})
+              </button>
+              {master.bidangList.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => setPegawaiBidangFilter(b.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                    pegawaiBidangFilter === b.id
+                      ? 'bg-[#4FB6F8] text-white'
+                      : 'bg-white text-slate-500'
+                  }`}
+                >
+                  {b.singkatan}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Inline Edit Card */}
+          {editingPegawai && (
+            <form
+              onSubmit={handleUpdatePegawai}
+              className="soft-card rounded-3xl p-5 border-2 border-[#4FB6F8] space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <div className="font-extrabold text-sm text-[#1E293B]">
+                  Edit Data Pegawai: {editingPegawai.nama}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingPegawai(null)}
+                  className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  required
+                  value={editingPegawai.nama}
+                  onChange={(e) => setEditingPegawai({ ...editingPegawai, nama: e.target.value })}
+                  placeholder="Nama"
+                  className={inputCls}
+                />
+                <input
+                  type="text"
+                  value={editingPegawai.nip}
+                  onChange={(e) => setEditingPegawai({ ...editingPegawai, nip: e.target.value })}
+                  placeholder="NIP"
+                  className={inputCls}
+                />
+                <input
+                  type="text"
+                  value={editingPegawai.pangkat}
+                  onChange={(e) =>
+                    setEditingPegawai({ ...editingPegawai, pangkat: e.target.value })
+                  }
+                  placeholder="Pangkat / Golongan"
+                  className={inputCls}
+                />
+                <input
+                  type="text"
+                  value={editingPegawai.jabatan}
+                  onChange={(e) =>
+                    setEditingPegawai({ ...editingPegawai, jabatan: e.target.value })
+                  }
+                  placeholder="Jabatan"
+                  className={inputCls}
+                />
+                <input
+                  type="text"
+                  value={editingPegawai.tanggalLahir || ''}
+                  onChange={(e) =>
+                    setEditingPegawai({ ...editingPegawai, tanggalLahir: e.target.value })
+                  }
+                  placeholder="Tanggal Lahir"
+                  className={inputCls}
+                />
+                <select
+                  value={editingPegawai.bidangId || 'sekretariat'}
+                  onChange={(e) =>
+                    setEditingPegawai({
+                      ...editingPegawai,
+                      bidangId: e.target.value as BidangId,
+                    })
+                  }
+                  className={inputCls}
+                >
+                  {master.bidangList.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.nama}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingPegawai(null)}
+                  className="px-4 py-2 rounded-full text-xs font-bold text-slate-500 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="soft-pill px-5 py-2 rounded-full bg-[#4FB6F8] text-white font-bold text-xs cursor-pointer"
+                >
+                  Simpan Perubahan
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Employee Cards */}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {filteredPegawai.map((p) => {
+              const b = master.bidangList.find((x) => x.id === p.bidangId);
+              return (
+                <div
+                  key={p.id}
+                  className="soft-card rounded-3xl p-4 flex items-start justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-[#1E293B]">{p.nama}</div>
+                    <div className="text-xs text-slate-500 mt-0.5">NIP. {p.nip}</div>
+                    <div className="text-xs text-slate-500">
+                      {p.pangkat} • {p.jabatan}
+                    </div>
+                    {p.tanggalLahir && p.tanggalLahir !== '-' && (
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        Tgl Lahir: {p.tanggalLahir}
+                      </div>
+                    )}
+                    {b && (
+                      <span className="inline-block mt-2 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#EAF6FF] text-[#1C7ED6]">
+                        {b.nama}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-1.5 shrink-0">
+                    {canEditMaster && (
+                      <button
+                        type="button"
+                        onClick={() => setEditingPegawai(p)}
+                        className="w-8 h-8 rounded-full bg-[#F4F8FD] text-slate-500 hover:bg-[#EAF6FF] hover:text-[#1C7ED6] flex items-center justify-center cursor-pointer"
+                        title="Edit Pegawai"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {(canEditMaster || p.bidangId === user.bidangId) && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePegawai(p.id)}
+                        className="w-8 h-8 rounded-full bg-[#F4F8FD] text-slate-400 hover:bg-rose-50 hover:text-rose-500 flex items-center justify-center cursor-pointer"
+                        title="Hapus Pegawai"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* TAB PEJABAT PENANDATANGAN ST (SEKDA, ASISTEN, KADISHUB, BUPATI) */}
+      {/* ============================================================== */}
+      {subTab === 'pejabat' && (
+        <div className="space-y-4">
+          {!canEditMaster ? (
+            <div className="p-4 rounded-2xl bg-[#EAF6FF] text-xs font-bold text-[#1C7ED6] flex items-center gap-2">
+              <Lock className="w-4 h-4" /> Mode Lihat Saja — Perubahan Nama, NIP &amp; Pangkat/Golongan Pejabat TTD dilakukan oleh <strong>Admin Utama</strong> (@admin).
+            </div>
+          ) : (
+            <div className="p-4 rounded-2xl bg-[#EBFBF9] text-xs font-bold text-[#0F8B8D]">
+              Anda login sebagai {user.bidangNama}. Ubah Nama, NIP, Pangkat/Golongan, dan Jabatan Resmi untuk Sekretaris Daerah, Asisten Ekonomi &amp; Pembangunan, Kepala Dinas Perhubungan Kab. Lampung Selatan, maupun Bupati di bawah ini.
+            </div>
+          )}
+
+          <div className="grid sm:grid-cols-2 gap-4">
+            {pejabatForm.map((pj, idx) => (
+              <div key={pj.id} className="soft-card p-5 rounded-3xl space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-sm text-[#1E293B]">{pj.jabatanLabel}</span>
+                  {pj.useSrikandi && (
+                    <span className="bg-[#FFF7E6] text-[#C27803] text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                      VIA SRIKANDI
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-400">Nama Lengkap &amp; Gelar Pejabat</label>
+                  <input
+                    type="text"
+                    disabled={!canEditMaster}
+                    value={pj.nama}
+                    onChange={(e) =>
+                      setPejabatForm((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, nama: e.target.value } : x))
+                      )
+                    }
+                    className={`mt-1 ${inputCls}`}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-400">Pangkat / Golongan</label>
+                    <input
+                      type="text"
+                      disabled={!canEditMaster}
+                      value={pj.pangkat}
+                      onChange={(e) =>
+                        setPejabatForm((prev) =>
+                          prev.map((x, i) => (i === idx ? { ...x, pangkat: e.target.value } : x))
+                        )
+                      }
+                      className={`mt-1 ${inputCls}`}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-400">NIP</label>
+                    <input
+                      type="text"
+                      disabled={!canEditMaster}
+                      value={pj.nip}
+                      onChange={(e) =>
+                        setPejabatForm((prev) =>
+                          prev.map((x, i) => (i === idx ? { ...x, nip: e.target.value } : x))
+                        )
+                      }
+                      className={`mt-1 ${inputCls}`}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-400">
+                    Jabatan Resmi Tercetak di Surat
+                  </label>
+                  <textarea
+                    rows={2}
+                    disabled={!canEditMaster}
+                    value={pj.jabatanResmi}
+                    onChange={(e) =>
+                      setPejabatForm((prev) =>
+                        prev.map((x, i) =>
+                          i === idx ? { ...x, jabatanResmi: e.target.value } : x
+                        )
+                      )
+                    }
+                    className={`mt-1 ${inputCls}`}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {canEditMaster && (
+            <button
+              type="button"
+              onClick={handleSavePejabat}
+              disabled={saving}
+              className="soft-pill px-6 py-3 rounded-full bg-[#7482D6] hover:bg-[#5E6CC5] text-white font-bold text-xs shadow-[0_8px_20px_rgba(116,130,214,0.3)] cursor-pointer flex items-center gap-2"
+            >
+              <Save className="w-4 h-4" /> Simpan Perubahan Pejabat TTD
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* TAB DASAR SURAT PER BIDANG                                     */}
+      {/* ============================================================== */}
       {subTab === 'dasar' && (
-        <div className="p-5 sm:p-6 rounded-3xl bg-[#FFF4EE] border-2 border-[#F26444]/50 space-y-4">
+        <div className="soft-card rounded-3xl p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="font-display font-bold text-lg text-[#1B2A4A]">
+              <h3 className="font-extrabold text-base text-[#1E293B]">
                 Daftar Dasar Surat Standar per Bidang
               </h3>
-              <p className="text-xs text-[#1B2A4A]/70 mt-0.5">
-                Cukup input satu kali — otomatis muncul pada setiap Surat Tugas berikutnya. Anda bebas menambah atau mengurangi kapan saja.
+              <p className="text-xs text-slate-400 mt-0.5">
+                Cukup input satu kali — otomatis muncul pada setiap Surat Tugas berikutnya. Bisa ditambah atau dikurangi kapan saja.
               </p>
             </div>
-            {isAdmin && (
+            {canEditMaster && (
               <div className="flex flex-wrap gap-1.5">
                 {master.bidangList.map((b) => (
                   <button
                     key={b.id}
                     type="button"
                     onClick={() => setDasarBidangId(b.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
                       dasarBidangId === b.id
-                        ? 'bg-[#F26444] text-white border-[#B83D20]'
-                        : 'bg-white text-[#1B2A4A] border-[#1B2A4A]/15'
+                        ? 'bg-[#4FB6F8] text-white'
+                        : 'bg-[#F4F8FD] text-slate-600 hover:bg-slate-100'
                     }`}
                   >
                     {b.singkatan}
@@ -218,8 +997,8 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
 
           <div className="space-y-2.5">
             {dasarItems.map((item, idx) => (
-              <div key={idx} className="flex items-start gap-2">
-                <span className="mt-2.5 w-7 h-7 rounded-xl bg-[#F26444] text-white font-extrabold text-xs flex items-center justify-center shrink-0">
+              <div key={idx} className="flex items-start gap-2.5">
+                <span className="mt-2.5 w-7 h-7 rounded-full bg-[#FFF7E6] text-[#C27803] font-extrabold text-xs flex items-center justify-center shrink-0">
                   {idx + 1}
                 </span>
                 <textarea
@@ -230,12 +1009,12 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                       prev.map((v, i) => (i === idx ? e.target.value : v))
                     )
                   }
-                  className="flex-1 px-3.5 py-2 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-medium"
+                  className={inputCls}
                 />
                 <button
                   type="button"
                   onClick={() => handleSaveDasar(dasarItems.filter((_, i) => i !== idx))}
-                  className="mt-1.5 p-2 rounded-xl bg-white border border-[#F26444]/30 text-[#F26444] hover:bg-[#FFE5DF] cursor-pointer"
+                  className="mt-2 p-2 rounded-full bg-[#F4F8FD] text-slate-400 hover:bg-rose-50 hover:text-rose-500 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -243,13 +1022,13 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
             ))}
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex flex-col sm:flex-row gap-2.5">
             <input
               type="text"
               value={newDasar}
               onChange={(e) => setNewDasar(e.target.value)}
               placeholder="Tambah poin dasar surat baru (misal: DPA / Perda / Surat Undangan)..."
-              className="flex-1 px-4 py-2.5 rounded-xl bg-white border-2 border-[#F26444]/40 text-sm font-semibold"
+              className={`flex-1 ${inputCls}`}
             />
             <button
               type="button"
@@ -259,7 +1038,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                 setNewDasar('');
                 handleSaveDasar(next);
               }}
-              className="tactile-card px-4 py-2.5 rounded-xl bg-[#3AB879] text-white font-display font-bold text-sm border-b-4 border-[#228B56] cursor-pointer flex items-center justify-center gap-1.5"
+              className="soft-pill px-5 py-2.5 rounded-full bg-[#53D3D1] hover:bg-[#3FC2BF] text-white font-bold text-xs cursor-pointer flex items-center justify-center gap-1.5"
             >
               <Plus className="w-4 h-4" /> Tambah &amp; Simpan
             </button>
@@ -267,7 +1046,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
               type="button"
               disabled={saving}
               onClick={() => handleSaveDasar(dasarItems)}
-              className="tactile-card px-4 py-2.5 rounded-xl bg-[#F26444] text-white font-display font-bold text-sm border-b-4 border-[#B83D20] cursor-pointer flex items-center justify-center gap-1.5"
+              className="soft-pill px-5 py-2.5 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs cursor-pointer flex items-center justify-center gap-1.5"
             >
               <Save className="w-4 h-4" /> Simpan Perubahan
             </button>
@@ -275,303 +1054,86 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
         </div>
       )}
 
-      {/* PEGAWAI */}
-      {subTab === 'pegawai' && (
-        <div className="space-y-4">
-          <form
-            onSubmit={handleAddPegawai}
-            className="p-5 rounded-3xl bg-[#FEF9EA] border-2 border-[#FFD147] space-y-3"
-          >
-            <div className="font-display font-bold text-base text-[#1B2A4A]">
-              Tambah Pegawai {isAdmin ? '(Semua Bidang)' : `(${user.bidangNama})`}
-            </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-              <input
-                type="text"
-                required
-                value={nama}
-                onChange={(e) => setNama(e.target.value)}
-                placeholder="Nama Lengkap & Gelar"
-                className="px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-semibold"
-              />
-              <input
-                type="text"
-                value={nip}
-                onChange={(e) => setNip(e.target.value)}
-                placeholder="NIP"
-                className="px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-semibold"
-              />
-              <input
-                type="text"
-                value={pangkat}
-                onChange={(e) => setPangkat(e.target.value)}
-                placeholder="Pangkat / Golongan"
-                className="px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-semibold"
-              />
-              <input
-                type="text"
-                value={jabatan}
-                onChange={(e) => setJabatan(e.target.value)}
-                placeholder="Jabatan"
-                className="px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-semibold"
-              />
-              <input
-                type="text"
-                value={tanggalLahir}
-                onChange={(e) => setTanggalLahir(e.target.value)}
-                placeholder="Tanggal Lahir (opsional)"
-                className="px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-semibold"
-              />
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {isAdmin ? (
-                <select
-                  value={bidangId}
-                  onChange={(e) => setBidangId(e.target.value as BidangId)}
-                  className="px-3.5 py-2 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-xs font-bold"
-                >
-                  {master.bidangList.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.nama}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span className="text-xs font-bold text-[#1B2A4A]/65">
-                  Otomatis masuk ke {user.bidangNama}
-                </span>
-              )}
-              <button
-                type="submit"
-                disabled={saving}
-                className="tactile-card px-5 py-2 rounded-xl bg-[#3AB879] text-white font-display font-bold text-sm border-b-4 border-[#228B56] cursor-pointer"
-              >
-                + Simpan Pegawai
-              </button>
-            </div>
-          </form>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {master.pegawai.map((p) => {
-              const b = master.bidangList.find((x) => x.id === p.bidangId);
-              return (
-                <div
-                  key={p.id}
-                  className="p-4 rounded-2xl bg-white border-2 border-[#1B2A4A]/12 flex items-start justify-between gap-3"
-                >
-                  <div>
-                    <div className="font-display font-bold text-sm text-[#1B2A4A]">{p.nama}</div>
-                    <div className="text-xs text-[#1B2A4A]/70 mt-0.5">NIP. {p.nip}</div>
-                    <div className="text-xs text-[#1B2A4A]/70">
-                      {p.pangkat} • {p.jabatan}
-                    </div>
-                    {p.tanggalLahir && p.tanggalLahir !== '-' && (
-                      <div className="text-[11px] text-[#1B2A4A]/55">Tgl Lahir: {p.tanggalLahir}</div>
-                    )}
-                    {b && (
-                      <span
-                        className="inline-block mt-2 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full"
-                        style={{
-                          backgroundColor: b.color,
-                          color: b.id === 'lalulintas' ? '#1B2A4A' : '#FFFFFF',
-                        }}
-                      >
-                        {b.nama}
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeletePegawai(p.id)}
-                    className="p-2 rounded-xl text-[#F26444] hover:bg-[#FFE5DF] cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* PEJABAT PENANDATANGAN */}
-      {subTab === 'pejabat' && (
-        <div className="space-y-4">
-          {!isAdmin && (
-            <div className="p-3.5 rounded-2xl bg-[#EEF7FF] border-2 border-[#57B8FF] text-xs font-bold text-[#1E5AA8] flex items-center gap-2">
-              <Lock className="w-4 h-4" /> Mode Lihat Saja — Pengubahan nama/NIP Pejabat Penandatangan hanya dapat dilakukan oleh akun Sekretariat.
-            </div>
-          )}
-          <div className="grid sm:grid-cols-2 gap-4">
-            {pejabatForm.map((pj, idx) => (
-              <div
-                key={pj.id}
-                className="p-4 rounded-3xl bg-white border-2 border-[#1B2A4A]/15 space-y-2.5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-display font-bold text-sm text-[#1B2A4A]">
-                    {pj.jabatanLabel}
-                  </span>
-                  {pj.useSrikandi && (
-                    <span className="bg-[#F26444] text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">
-                      VIA SRIKANDI
-                    </span>
-                  )}
-                </div>
-                <div>
-                  <label className="text-[11px] font-bold text-[#1B2A4A]/65">Nama Pejabat</label>
-                  <input
-                    type="text"
-                    disabled={!isAdmin}
-                    value={pj.nama}
-                    onChange={(e) =>
-                      setPejabatForm((prev) =>
-                        prev.map((x, i) => (i === idx ? { ...x, nama: e.target.value } : x))
-                      )
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-[#1B2A4A]/20 text-xs font-bold disabled:bg-slate-50"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[11px] font-bold text-[#1B2A4A]/65">Pangkat / Gol</label>
-                    <input
-                      type="text"
-                      disabled={!isAdmin}
-                      value={pj.pangkat}
-                      onChange={(e) =>
-                        setPejabatForm((prev) =>
-                          prev.map((x, i) => (i === idx ? { ...x, pangkat: e.target.value } : x))
-                        )
-                      }
-                      className="w-full px-3 py-2 rounded-xl border border-[#1B2A4A]/20 text-xs font-semibold disabled:bg-slate-50"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-bold text-[#1B2A4A]/65">NIP</label>
-                    <input
-                      type="text"
-                      disabled={!isAdmin}
-                      value={pj.nip}
-                      onChange={(e) =>
-                        setPejabatForm((prev) =>
-                          prev.map((x, i) => (i === idx ? { ...x, nip: e.target.value } : x))
-                        )
-                      }
-                      className="w-full px-3 py-2 rounded-xl border border-[#1B2A4A]/20 text-xs font-semibold disabled:bg-slate-50"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="text-[11px] font-bold text-[#1B2A4A]/65">
-                    Jabatan Resmi di Surat
-                  </label>
-                  <textarea
-                    rows={2}
-                    disabled={!isAdmin}
-                    value={pj.jabatanResmi}
-                    onChange={(e) =>
-                      setPejabatForm((prev) =>
-                        prev.map((x, i) =>
-                          i === idx ? { ...x, jabatanResmi: e.target.value } : x
-                        )
-                      )
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-[#1B2A4A]/20 text-xs font-semibold disabled:bg-slate-50"
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={handleSavePejabat}
-              disabled={saving}
-              className="tactile-card px-5 py-2.5 rounded-2xl bg-[#7378DF] text-white font-display font-bold text-sm border-b-4 border-[#4D52B8] cursor-pointer flex items-center gap-2"
-            >
-              <Save className="w-4 h-4" /> Simpan Perubahan Pejabat
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* INSTANSI & KOP SURAT */}
+      {/* ============================================================== */}
+      {/* TAB INSTANSI, PPK & BENDAHARA                                  */}
+      {/* ============================================================== */}
       {subTab === 'instansi' && (
         <div className="space-y-4">
-          {!isAdmin && (
-            <div className="p-3.5 rounded-2xl bg-[#EEF7FF] border-2 border-[#57B8FF] text-xs font-bold text-[#1E5AA8] flex items-center gap-2">
-              <Lock className="w-4 h-4" /> Mode Lihat Saja — Pengaturan Kop Surat, PPK &amp; Bendahara dikelola oleh Sekretariat.
+          {!canEditMaster && (
+            <div className="p-4 rounded-2xl bg-[#EAF6FF] text-xs font-bold text-[#1C7ED6] flex items-center gap-2">
+              <Lock className="w-4 h-4" /> Mode Lihat Saja — Pengaturan Kop Surat, PPK &amp; Bendahara dikelola oleh Admin Utama.
             </div>
           )}
-          <div className="p-5 rounded-3xl bg-white border-2 border-[#1B2A4A]/15 grid sm:grid-cols-2 gap-3">
+          <div className="soft-card p-6 rounded-3xl grid sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-bold text-[#1B2A4A]/70">Nama Pemerintah Kabupaten</label>
+              <label className="text-xs font-bold text-slate-500">Nama Pemerintah Kabupaten</label>
               <input
                 type="text"
-                disabled={!isAdmin}
+                disabled={!canEditMaster}
                 value={instansiForm.kabupaten}
                 onChange={(e) => setInstansiForm({ ...instansiForm, kabupaten: e.target.value })}
-                className="w-full mt-1 px-3.5 py-2 rounded-xl border border-[#1B2A4A]/20 text-sm font-bold disabled:bg-slate-50"
+                className={`mt-1 ${inputCls}`}
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-[#1B2A4A]/70">Nama Dinas</label>
+              <label className="text-xs font-bold text-slate-500">Nama Dinas</label>
               <input
                 type="text"
-                disabled={!isAdmin}
+                disabled={!canEditMaster}
                 value={instansiForm.dinas}
                 onChange={(e) => setInstansiForm({ ...instansiForm, dinas: e.target.value })}
-                className="w-full mt-1 px-3.5 py-2 rounded-xl border border-[#1B2A4A]/20 text-sm font-bold disabled:bg-slate-50"
+                className={`mt-1 ${inputCls}`}
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-[#1B2A4A]/70">Alamat Kop Dinas Perhubungan</label>
+              <label className="text-xs font-bold text-slate-500">Alamat Kop Dinas Perhubungan</label>
               <input
                 type="text"
-                disabled={!isAdmin}
+                disabled={!canEditMaster}
                 value={instansiForm.alamat}
                 onChange={(e) => setInstansiForm({ ...instansiForm, alamat: e.target.value })}
-                className="w-full mt-1 px-3.5 py-2 rounded-xl border border-[#1B2A4A]/20 text-sm font-semibold disabled:bg-slate-50"
+                className={`mt-1 ${inputCls}`}
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-[#1B2A4A]/70">Alamat Kop Sekretariat Daerah</label>
+              <label className="text-xs font-bold text-slate-500">Alamat Kop Sekretariat Daerah</label>
               <input
                 type="text"
-                disabled={!isAdmin}
+                disabled={!canEditMaster}
                 value={instansiForm.alamatSetda}
                 onChange={(e) => setInstansiForm({ ...instansiForm, alamatSetda: e.target.value })}
-                className="w-full mt-1 px-3.5 py-2 rounded-xl border border-[#1B2A4A]/20 text-sm font-semibold disabled:bg-slate-50"
+                className={`mt-1 ${inputCls}`}
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-[#1B2A4A]/70">Kota Kedudukan (Tempat TTD)</label>
+              <label className="text-xs font-bold text-slate-500">Kota Kedudukan (Tempat TTD)</label>
               <input
                 type="text"
-                disabled={!isAdmin}
+                disabled={!canEditMaster}
                 value={instansiForm.kotaKedudukan}
-                onChange={(e) => setInstansiForm({ ...instansiForm, kotaKedudukan: e.target.value })}
-                className="w-full mt-1 px-3.5 py-2 rounded-xl border border-[#1B2A4A]/20 text-sm font-semibold disabled:bg-slate-50"
+                onChange={(e) =>
+                  setInstansiForm({ ...instansiForm, kotaKedudukan: e.target.value })
+                }
+                className={`mt-1 ${inputCls}`}
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-[#1B2A4A]/70">URL Aplikasi SRIKANDI</label>
+              <label className="text-xs font-bold text-slate-500">URL Aplikasi SRIKANDI</label>
               <input
                 type="text"
-                disabled={!isAdmin}
+                disabled={!canEditMaster}
                 value={instansiForm.srikandiUrl}
                 onChange={(e) => setInstansiForm({ ...instansiForm, srikandiUrl: e.target.value })}
-                className="w-full mt-1 px-3.5 py-2 rounded-xl border border-[#1B2A4A]/20 text-sm font-semibold disabled:bg-slate-50"
+                className={`mt-1 ${inputCls}`}
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-[#1B2A4A]/70">
+              <label className="text-xs font-bold text-slate-500">
                 Pejabat Penatausahaan Keuangan (PPK)
               </label>
               <input
                 type="text"
-                disabled={!isAdmin}
+                disabled={!canEditMaster}
                 value={instansiForm.ppkKeuangan?.nama || ''}
                 onChange={(e) =>
                   setInstansiForm({
@@ -579,16 +1141,16 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                     ppkKeuangan: { ...instansiForm.ppkKeuangan, nama: e.target.value },
                   })
                 }
-                className="w-full mt-1 px-3.5 py-2 rounded-xl border border-[#1B2A4A]/20 text-sm font-semibold disabled:bg-slate-50"
+                className={`mt-1 ${inputCls}`}
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-[#1B2A4A]/70">
+              <label className="text-xs font-bold text-slate-500">
                 NIP Pejabat Penatausahaan Keuangan
               </label>
               <input
                 type="text"
-                disabled={!isAdmin}
+                disabled={!canEditMaster}
                 value={instansiForm.ppkKeuangan?.nip || ''}
                 onChange={(e) =>
                   setInstansiForm({
@@ -596,14 +1158,14 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                     ppkKeuangan: { ...instansiForm.ppkKeuangan, nip: e.target.value },
                   })
                 }
-                className="w-full mt-1 px-3.5 py-2 rounded-xl border border-[#1B2A4A]/20 text-sm font-semibold disabled:bg-slate-50"
+                className={`mt-1 ${inputCls}`}
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-[#1B2A4A]/70">Bendahara Pengeluaran</label>
+              <label className="text-xs font-bold text-slate-500">Bendahara Pengeluaran</label>
               <input
                 type="text"
-                disabled={!isAdmin}
+                disabled={!canEditMaster}
                 value={instansiForm.bendahara.nama}
                 onChange={(e) =>
                   setInstansiForm({
@@ -611,14 +1173,14 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                     bendahara: { ...instansiForm.bendahara, nama: e.target.value },
                   })
                 }
-                className="w-full mt-1 px-3.5 py-2 rounded-xl border border-[#1B2A4A]/20 text-sm font-semibold disabled:bg-slate-50"
+                className={`mt-1 ${inputCls}`}
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-[#1B2A4A]/70">NIP Bendahara Pengeluaran</label>
+              <label className="text-xs font-bold text-slate-500">NIP Bendahara Pengeluaran</label>
               <input
                 type="text"
-                disabled={!isAdmin}
+                disabled={!canEditMaster}
                 value={instansiForm.bendahara.nip}
                 onChange={(e) =>
                   setInstansiForm({
@@ -626,16 +1188,16 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                     bendahara: { ...instansiForm.bendahara, nip: e.target.value },
                   })
                 }
-                className="w-full mt-1 px-3.5 py-2 rounded-xl border border-[#1B2A4A]/20 text-sm font-semibold disabled:bg-slate-50"
+                className={`mt-1 ${inputCls}`}
               />
             </div>
           </div>
-          {isAdmin && (
+          {canEditMaster && (
             <button
               type="button"
               onClick={handleSaveInstansi}
               disabled={saving}
-              className="tactile-card px-5 py-2.5 rounded-2xl bg-[#1E5AA8] text-white font-display font-bold text-sm border-b-4 border-[#123D78] cursor-pointer flex items-center gap-2"
+              className="soft-pill px-6 py-3 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs shadow-[0_8px_20px_rgba(79,182,248,0.3)] cursor-pointer flex items-center gap-2"
             >
               <Save className="w-4 h-4" /> Simpan Pengaturan Instansi
             </button>

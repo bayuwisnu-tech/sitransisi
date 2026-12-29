@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  PlusCircle,
+  Plus,
   LogOut,
   FileText,
   FolderOpen,
@@ -13,21 +13,25 @@ import {
   Clock,
   ExternalLink,
   Search,
-  Sparkles,
+  Home,
   Users,
   ShieldCheck,
   Calendar,
+  SlidersHorizontal,
+  Sparkles,
+  Camera,
 } from 'lucide-react';
 import type { BidangId, MasterData, SpjRecord, UserSession } from './types';
 import { api } from './utils/api';
 import { formatHariTanggalID, formatRupiah, hitungTotalBiaya } from './utils/format';
 import { LoginScreen } from './components/LoginScreen';
-import { Mascot } from './components/Mascot';
+import { HeroBannerIllustration, LoginIllustration, UserAvatar } from './components/Mascot';
 import { SpjFormModal } from './components/SpjFormModal';
 import { SpjDocuments } from './components/SpjDocuments';
 import { MasterDataView } from './components/MasterDataView';
 
 type MainView = 'beranda' | 'arsip' | 'master' | 'form' | 'dokumen';
+type StatusFilter = 'all' | 'proses' | 'terverifikasi' | 'srikandi';
 
 export default function App() {
   const [user, setUser] = useState<UserSession | null>(null);
@@ -41,6 +45,7 @@ export default function App() {
   const [editingSpj, setEditingSpj] = useState<SpjRecord | null>(null);
 
   const [filterBidang, setFilterBidang] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const loadAppData = useCallback(async (bidangFilter?: string) => {
@@ -69,7 +74,8 @@ export default function App() {
 
   useEffect(() => {
     if (user) {
-      loadAppData(user.role === 'admin_sekretariat' ? filterBidang : undefined);
+      const elevated = user.role === 'super_admin' || user.role === 'admin_sekretariat';
+      loadAppData(elevated ? filterBidang : undefined);
     }
   }, [user, filterBidang, loadAppData]);
 
@@ -113,8 +119,22 @@ export default function App() {
 
   const filteredSpj = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return spjList;
     return spjList.filter((s) => {
+      if (statusFilter === 'terverifikasi' && s.statusVerifikasi !== 'terverifikasi') return false;
+      if (
+        statusFilter === 'srikandi' &&
+        !(s.penandatanganId === 'bupati' && s.srikandiStatus !== 'selesai_tte')
+      ) {
+        return false;
+      }
+      if (
+        statusFilter === 'proses' &&
+        (s.statusVerifikasi === 'terverifikasi' ||
+          (s.penandatanganId === 'bupati' && s.srikandiStatus !== 'selesai_tte'))
+      ) {
+        return false;
+      }
+      if (!q) return true;
       const names = s.pegawai.map((p) => p.nama.toLowerCase()).join(' ');
       return (
         s.peruntukan.toLowerCase().includes(q) ||
@@ -124,7 +144,7 @@ export default function App() {
         names.includes(q)
       );
     });
-  }, [spjList, searchQuery]);
+  }, [spjList, searchQuery, statusFilter]);
 
   const stats = useMemo(() => {
     const total = spjList.length;
@@ -138,35 +158,43 @@ export default function App() {
 
   if (checkingAuth) {
     return (
-      <div className="min-h-screen bg-[#FFFDF7] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#F4F8FD] flex items-center justify-center p-6">
         <div className="text-center">
-          <Mascot bubbleText="Memuat..." size="md" />
-          <div className="font-display font-bold text-lg text-[#1B2A4A] mt-2">
-            Menyiapkan SITRANSISI...
-          </div>
+          <LoginIllustration className="w-40 h-40 mx-auto" />
+          <div className="font-bold text-base text-[#1E293B] mt-2">Menyiapkan SITRANSISI...</div>
         </div>
       </div>
     );
   }
 
   if (!user) {
-    return <LoginScreen onLoginSuccess={(u) => setUser(u)} />;
+    return (
+      <LoginScreen
+        onLoginSuccess={(u) => {
+          setUser(u);
+          setView(u.role === 'super_admin' ? 'master' : 'beranda');
+        }}
+      />
+    );
   }
 
-  const isAdmin = user.role === 'admin_sekretariat';
+  const isSuperAdmin = user.role === 'super_admin';
+  const isAdmin = isSuperAdmin || user.role === 'admin_sekretariat';
 
-  const getBidangBadge = (bidangId: BidangId) => {
-    const b = master?.bidangList.find((x) => x.id === bidangId);
-    if (!b) return null;
+  const getBidangPill = (bidangId: BidangId) => {
+    const styles: Record<BidangId, { bg: string; text: string; label: string }> = {
+      lalulintas: { bg: '#FFF7E6', text: '#C27803', label: 'Bidang Lalu Lintas' },
+      angkutan: { bg: '#F0F2FD', text: '#5562B8', label: 'Bidang Angkutan' },
+      tspk: { bg: '#EBFBF9', text: '#0F8B8D', label: 'Bidang TSPK' },
+      sekretariat: { bg: '#EAF6FF', text: '#1C7ED6', label: 'Sekretariat' },
+    };
+    const st = styles[bidangId] || styles.sekretariat;
     return (
       <span
-        className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1"
-        style={{
-          backgroundColor: b.color,
-          color: b.id === 'lalulintas' ? '#1B2A4A' : '#FFFFFF',
-        }}
+        className="text-[11px] font-bold px-3 py-1 rounded-full"
+        style={{ backgroundColor: st.bg, color: st.text }}
       >
-        {b.nama}
+        {st.label}
       </span>
     );
   };
@@ -175,155 +203,146 @@ export default function App() {
     return master?.pejabatPenandatangan.find((p) => p.id === id)?.jabatanLabel || id;
   };
 
-  const getStatusChip = (spj: SpjRecord) => {
-    if (spj.penandatanganId === 'bupati' && spj.srikandiStatus !== 'selesai_tte') {
-      return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#FFE5DF] text-[#9E280E] border border-[#F26444]">
-          <AlertTriangle className="w-3 h-3" /> Urus ke SRIKANDI (Bupati)
-        </span>
-      );
+  const getCompletionMeta = (spj: SpjRecord) => {
+    const hasFoto = (spj.fotoKegiatan?.length || 0) > 0;
+    const isSrikandiPending =
+      spj.penandatanganId === 'bupati' && spj.srikandiStatus !== 'selesai_tte';
+    if (isSrikandiPending) {
+      return {
+        pct: hasFoto ? 85 : 70,
+        label: 'Menunggu SRIKANDI (TTD Bupati)',
+        accent: '#F6B744',
+        softBg: '#FFF8EB',
+        textColor: '#B4690E',
+        cardGradient: 'from-[#F6B744] to-[#F3A529]',
+      };
     }
     if (spj.statusVerifikasi === 'terverifikasi') {
-      return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#E3F7ED] text-[#146B40] border border-[#3AB879]">
-          <CheckCircle2 className="w-3 h-3" /> Terverifikasi
-        </span>
-      );
+      return {
+        pct: 100,
+        label: 'Terverifikasi • 7/7 Berkas Lengkap',
+        accent: '#53D3D1',
+        softBg: '#EBFBF9',
+        textColor: '#0F8B8D',
+        cardGradient: 'from-[#53D3D1] to-[#36C2BF]',
+      };
     }
-    if (spj.statusVerifikasi === 'revisi') {
-      return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#FFF3CD] text-[#855800] border border-[#FFD147]">
-          <Clock className="w-3 h-3" /> Perlu Revisi
-        </span>
-      );
-    }
-    return (
-      <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#EEF7FF] text-[#1E5AA8] border border-[#57B8FF]">
-        <Clock className="w-3 h-3" /> Siap Cetak / Proses
-      </span>
-    );
+    return {
+      pct: hasFoto ? 100 : 86,
+      label: hasFoto ? '7/7 Berkas Siap Cetak' : '6/7 Berkas (Foto Opsional)',
+      accent: '#7482D6',
+      softBg: '#F1F3FD',
+      textColor: '#5260B8',
+      cardGradient: 'from-[#7482D6] to-[#6170CB]',
+    };
   };
 
+  const avatarColor =
+    user.bidangId === 'lalulintas'
+      ? '#F6B744'
+      : user.bidangId === 'angkutan'
+        ? '#7482D6'
+        : user.bidangId === 'tspk'
+          ? '#53D3D1'
+          : '#4FB6F8';
+
   return (
-    <div className="min-h-screen w-full bg-[#FFFDF7] text-[#1B2A4A] flex flex-col print:bg-white">
-      {/* Full-Width Header (No constraining outer frame!) */}
-      <header className="no-print w-full bg-[#FEF9EA] border-b-2 border-[#1B2A4A]/10 px-4 sm:px-8 lg:px-10 py-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className="font-display font-bold text-xs px-3 py-1 rounded-full border-b-2 border-black/20"
-                  style={{
-                    backgroundColor: user.color,
-                    color: user.bidangId === 'lalulintas' ? '#1B2A4A' : '#FFFFFF',
-                  }}
-                >
-                  {user.bidangNama}
-                </span>
-                {isAdmin && (
-                  <span className="inline-flex items-center gap-1 bg-[#1B2A4A] text-[#FFD147] font-display font-bold text-[11px] px-2.5 py-1 rounded-full">
-                    <ShieldCheck className="w-3.5 h-3.5" /> Koordinator Transparansi
-                  </span>
-                )}
-              </div>
-              <h1
-                onClick={() => setView('beranda')}
-                className="font-display text-2xl sm:text-3xl font-bold text-[#1B2A4A] mt-1 leading-none cursor-pointer"
-              >
-                SITRANSISI
-              </h1>
-              <p className="text-xs sm:text-sm font-semibold text-[#1B2A4A]/70 mt-0.5">
-                Sistem Informasi Transparansi Administrasi • Dinas Perhubungan Kabupaten Lampung Selatan
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 ml-auto">
-            <div className="hidden sm:block">
-              <Mascot bubbleText={`Halo, ${user.bidangKode}!`} size="sm" />
-            </div>
-            <div className="text-right hidden md:block">
-              <div className="text-xs font-extrabold text-[#1B2A4A]">{user.nama}</div>
-              <div className="text-[11px] font-semibold text-[#1B2A4A]/60">@{user.username}</div>
-            </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="tactile-card px-3.5 py-2.5 rounded-2xl bg-white hover:bg-[#FFE5DF] text-[#1B2A4A] font-display font-bold text-xs border-2 border-b-4 border-[#1B2A4A]/20 flex items-center gap-1.5 cursor-pointer"
-            >
-              <LogOut className="w-4 h-4 text-[#F26444]" />
-              Keluar
-            </button>
-          </div>
-        </div>
-
-        {/* Navigation Bar */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
+    <div className="min-h-screen w-full bg-[#F4F8FD] text-[#1E293B] flex flex-col pb-24 md:pb-10 print:bg-white print:pb-0">
+      {/* Clean Full-Width Sticky Header (No outer frame!) */}
+      <header className="no-print sticky top-0 z-30 w-full bg-white/95 backdrop-blur-md border-b border-slate-100/90 px-4 sm:px-8 lg:px-10 py-3.5">
+        <div className="flex items-center justify-between gap-4">
+          {/* Left Greeting matching "Hello, Alonzo Lee 👋" */}
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div
               onClick={() => {
                 setSelectedSpj(null);
                 setView('beranda');
               }}
-              className={`tactile-card px-5 py-2.5 rounded-2xl font-display font-bold text-sm border-b-4 cursor-pointer flex items-center gap-2 ${
-                view === 'beranda'
-                  ? 'bg-[#F26444] text-white border-[#B83D20]'
-                  : 'bg-white text-[#1B2A4A]/75 border-[#E2DFD5] hover:bg-[#FFF4D6]'
-              }`}
+              className="w-10 h-10 rounded-2xl bg-[#4FB6F8] text-white font-extrabold flex items-center justify-center shadow-[0_6px_16px_rgba(79,182,248,0.35)] cursor-pointer shrink-0"
             >
-              <Sparkles className="w-4 h-4" /> Beranda
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedSpj(null);
-                setView('arsip');
-              }}
-              className={`tactile-card px-5 py-2.5 rounded-2xl font-display font-bold text-sm border-b-4 cursor-pointer flex items-center gap-2 ${
-                view === 'arsip'
-                  ? 'bg-[#FFD147] text-[#1B2A4A] border-[#D9A300]'
-                  : 'bg-white text-[#1B2A4A]/75 border-[#E2DFD5] hover:bg-[#FFF4D6]'
-              }`}
-            >
-              <FolderOpen className="w-4 h-4" /> Arsip SPJ ({spjList.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedSpj(null);
-                setView('master');
-              }}
-              className={`tactile-card px-5 py-2.5 rounded-2xl font-display font-bold text-sm border-b-4 cursor-pointer flex items-center gap-2 ${
-                view === 'master'
-                  ? 'bg-[#3AB879] text-white border-[#228B56]'
-                  : 'bg-white text-[#1B2A4A]/75 border-[#E2DFD5] hover:bg-[#FFF4D6]'
-              }`}
-            >
-              <Database className="w-4 h-4" /> Data Master &amp; Dasar Surat
-            </button>
+              SI
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium text-slate-400 leading-none">
+                SITRANSISI • Halo,
+              </div>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <h1
+                  onClick={() => {
+                    setSelectedSpj(null);
+                    setView('beranda');
+                  }}
+                  className="font-extrabold text-base sm:text-lg text-[#1E293B] truncate cursor-pointer"
+                >
+                  {user.bidangNama}
+                </h1>
+                <span aria-hidden="true">👋</span>
+                {isAdmin && (
+                  <span className="hidden sm:inline-flex items-center gap-1 bg-[#EAF6FF] text-[#1C7ED6] text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                    <ShieldCheck className="w-3 h-3" /> {isSuperAdmin ? 'Admin Utama' : 'Koordinator'}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={openCreatePage}
-            className={`tactile-card px-5 py-2.5 rounded-2xl font-display font-bold text-sm border-b-4 flex items-center gap-2 cursor-pointer ${
-              view === 'form' && !editingSpj
-                ? 'bg-[#1B2A4A] text-[#FFD147] border-black'
-                : 'bg-[#1E5AA8] hover:bg-[#174C91] text-white border-[#113568]'
-            }`}
-          >
-            <PlusCircle className="w-5 h-5 text-[#FFD147]" />
-            Buat SPJ SPPD Baru
-          </button>
+          {/* Center Desktop Navigation Pills */}
+          <nav className="hidden md:flex items-center gap-1.5 bg-[#F4F8FD] p-1.5 rounded-full">
+            {[
+              { id: 'beranda', label: 'Beranda', icon: Home },
+              { id: 'arsip', label: `Arsip SPJ (${spjList.length})`, icon: FolderOpen },
+              { id: 'master', label: 'Data Master', icon: Database },
+            ].map((item) => {
+              const Icon = item.icon;
+              const active = view === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedSpj(null);
+                    setView(item.id as MainView);
+                  }}
+                  className={`soft-pill px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                    active
+                      ? 'bg-[#4FB6F8] text-white shadow-[0_6px_16px_rgba(79,182,248,0.35)]'
+                      : 'text-slate-500 hover:text-[#1E293B]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right Action + Avatar + Logout */}
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={openCreatePage}
+              className="soft-pill hidden sm:inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs shadow-[0_8px_20px_rgba(79,182,248,0.32)] cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Buat SPJ Baru
+            </button>
+            <UserAvatar kode={user.bidangKode} color={avatarColor} />
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-10 h-10 rounded-full bg-[#F4F8FD] hover:bg-rose-50 text-slate-500 hover:text-rose-500 flex items-center justify-center transition cursor-pointer"
+              title="Keluar / Ganti Bidang"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Full-Width Main Content */}
+      {/* Main Content Area (Full Width, Airy Spacing) */}
       <main className="flex-1 w-full px-4 sm:px-8 lg:px-10 py-6 print:p-0">
         {!master || loadingData ? (
-          <div className="py-16 text-center font-display font-bold text-[#1B2A4A]/60">
+          <div className="py-20 text-center text-sm font-semibold text-slate-400">
             Memuat data administrasi SPJ...
           </div>
         ) : view === 'form' ? (
@@ -372,251 +391,346 @@ export default function App() {
           />
         ) : (
           <div className="space-y-6">
+            {/* Hero Banner + Stat Cards (Beranda) */}
             {view === 'beranda' && (
-              <>
-                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <button
-                    type="button"
-                    onClick={openCreatePage}
-                    className="tactile-card text-left p-5 rounded-3xl bg-[#FFD147] border-b-[6px] border-[#D9A300] text-[#1B2A4A] cursor-pointer flex flex-col justify-between min-h-[144px]"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="w-11 h-11 rounded-2xl bg-white/75 flex items-center justify-center">
-                        <PlusCircle className="w-6 h-6 text-[#1B2A4A]" />
-                      </span>
-                      <span className="text-[11px] font-extrabold bg-[#1B2A4A] text-[#FFD147] px-2.5 py-1 rounded-full">
-                        CEPAT
-                      </span>
-                    </div>
-                    <div className="mt-3">
-                      <div className="font-display font-bold text-xl leading-tight">
-                        Buat SPJ SPPD
-                      </div>
-                      <div className="text-xs font-bold opacity-80 mt-1">
-                        Input nama, dasar, TTD, hari/jam &amp; peruntukan → 7 berkas jadi!
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setView('arsip')}
-                    className="tactile-card text-left p-5 rounded-3xl bg-[#7378DF] border-b-[6px] border-[#4D52B8] text-white cursor-pointer flex flex-col justify-between min-h-[144px]"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center">
-                        <FileText className="w-6 h-6" />
-                      </span>
-                      <span className="font-display text-3xl font-bold">{stats.total}</span>
-                    </div>
-                    <div className="mt-3">
-                      <div className="font-display font-bold text-lg leading-tight">
-                        Total Berkas SPJ
-                      </div>
-                      <div className="text-xs opacity-90 mt-1">
-                        Anggaran: {formatRupiah(stats.totalDana)}
-                      </div>
-                    </div>
-                  </button>
-
-                  <div className="p-5 rounded-3xl bg-[#3AB879] border-b-[6px] border-[#228B56] text-white flex flex-col justify-between min-h-[144px]">
-                    <div className="flex items-center justify-between">
-                      <span className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center">
-                        <CheckCircle2 className="w-6 h-6" />
-                      </span>
-                      <span className="font-display text-3xl font-bold">{stats.verified}</span>
-                    </div>
-                    <div className="mt-3">
-                      <div className="font-display font-bold text-lg leading-tight">
-                        SPJ Terverifikasi
-                      </div>
-                      <div className="text-xs opacity-90 mt-1">
-                        7 Dokumen lengkap &amp; sesuai format resmi
-                      </div>
-                    </div>
+              <div className="grid lg:grid-cols-12 gap-5">
+                {/* Sky Blue Hero Banner matching "Find a course you want to learn! [Check Now]" */}
+                <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#4FB6F8] to-[#349FE8] text-white p-6 sm:p-7 shadow-[0_14px_34px_rgba(79,182,248,0.28)] flex items-center justify-between gap-4 overflow-hidden relative">
+                  <div className="space-y-3 z-10 max-w-sm">
+                    <span className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-xs text-white text-[11px] font-bold px-3 py-1 rounded-full">
+                      <Sparkles className="w-3.5 h-3.5" /> 1× Input → 7 Berkas Resmi A4
+                    </span>
+                    <h2 className="text-xl sm:text-2xl font-extrabold leading-snug">
+                      Buat SPJ SPPD Lebih Cepat &amp; Rapi!
+                    </h2>
+                    <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
+                      Dasar surat otomatis tersimpan per bidang. Pilih penandatangan (termasuk alur
+                      SRIKANDI Bupati) dan langsung cetak 7 berkas.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={openCreatePage}
+                      className="soft-pill inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-[#1E293B] font-bold text-xs sm:text-sm shadow-sm hover:bg-slate-50 cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4 text-[#4FB6F8]" />
+                      Buat SPJ Sekarang
+                    </button>
                   </div>
+                  <HeroBannerIllustration className="hidden sm:block w-44 h-36 shrink-0" />
+                </div>
 
-                  <div className="p-5 rounded-3xl bg-[#1E5AA8] border-b-[6px] border-[#123D78] text-white flex flex-col justify-between min-h-[144px]">
+                {/* 3 Colorful Pastel Stat Cards matching reference palette */}
+                <div className="lg:col-span-6 grid sm:grid-cols-3 gap-4">
+                  {/* Periwinkle Card */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter('all');
+                      setView('arsip');
+                    }}
+                    className="soft-pill text-left rounded-3xl bg-gradient-to-br from-[#7482D6] to-[#6170CB] text-white p-5 shadow-[0_12px_28px_rgba(116,130,214,0.25)] flex flex-col justify-between min-h-[156px] cursor-pointer"
+                  >
                     <div className="flex items-center justify-between">
-                      <span className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center">
-                        <AlertTriangle className="w-6 h-6 text-[#FFD147]" />
+                      <span className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center">
+                        <FileText className="w-5 h-5" />
                       </span>
-                      <span className="font-display text-3xl font-bold">
-                        {stats.srikandiPending}
-                      </span>
+                      <span className="text-3xl font-extrabold">{stats.total}</span>
                     </div>
-                    <div className="mt-3">
-                      <div className="font-display font-bold text-lg leading-tight">
-                        Antrean SRIKANDI
+                    <div className="mt-4">
+                      <div className="font-bold text-base">Total SPJ</div>
+                      <div className="text-xs text-white/85 mt-0.5">
+                        {formatRupiah(stats.totalDana)}
                       </div>
-                      <div className="text-xs opacity-90 mt-1 flex items-center justify-between gap-2">
-                        <span>ST TTD Bupati</span>
+                    </div>
+                  </button>
+
+                  {/* Aqua / Mint Card */}
+                  <button
+                    type="button"
+                    onClick={() => setStatusFilter('terverifikasi')}
+                    className="soft-pill text-left rounded-3xl bg-gradient-to-br from-[#53D3D1] to-[#36C2BF] text-white p-5 shadow-[0_12px_28px_rgba(83,211,209,0.25)] flex flex-col justify-between min-h-[156px] cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center">
+                        <CheckCircle2 className="w-5 h-5" />
+                      </span>
+                      <span className="text-3xl font-extrabold">{stats.verified}</span>
+                    </div>
+                    <div className="mt-4">
+                      <div className="font-bold text-base">Terverifikasi</div>
+                      <div className="text-xs text-white/85 mt-0.5">7 berkas siap arsip</div>
+                    </div>
+                  </button>
+
+                  {/* Warm Amber Card */}
+                  <div className="rounded-3xl bg-gradient-to-br from-[#F6B744] to-[#F0A422] text-white p-5 shadow-[0_12px_28px_rgba(246,183,68,0.25)] flex flex-col justify-between min-h-[156px]">
+                    <div className="flex items-center justify-between">
+                      <span className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center">
+                        <AlertTriangle className="w-5 h-5" />
+                      </span>
+                      <span className="text-3xl font-extrabold">{stats.srikandiPending}</span>
+                    </div>
+                    <div className="mt-4">
+                      <div className="font-bold text-base">Antrean SRIKANDI</div>
+                      <div className="flex items-center justify-between gap-2 mt-1">
+                        <span className="text-xs text-white/90">TTD Bupati</span>
                         <a
                           href={master.instansi.srikandiUrl || 'https://srikandi.arsip.go.id'}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 bg-[#FFD147] text-[#1B2A4A] font-bold px-2 py-0.5 rounded-lg text-[10px]"
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white text-[#C27803] text-[10px] font-bold"
                         >
-                          Buka <ExternalLink className="w-3 h-3" />
+                          Buka <ExternalLink className="w-2.5 h-2.5" />
                         </a>
                       </div>
                     </div>
                   </div>
                 </div>
-
-                {/* 7 Auto-Generated Documents Strip */}
-                <div className="p-4 sm:p-5 rounded-3xl bg-[#FEF9EA] border-2 border-[#1B2A4A]/10">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <div className="font-display font-bold text-base text-[#1B2A4A]">
-                      1× Input Langsung Menghasilkan 7 Dokumen Resmi SPJ SPPD Pemkab Lampung Selatan:
-                    </div>
-                    <span className="text-xs font-bold text-[#1B2A4A]/60">
-                      Siap Cetak A4 / Simpan PDF
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {[
-                      '1. Surat Tugas (ST)',
-                      '2. Blangko SPD (Lembar I & II)',
-                      '3. Tanda Terima Biaya SPPD',
-                      '4. Rincian Biaya & SPPD Rampung',
-                      '5. Lampiran (Surat Pernyataan)',
-                      '6. Laporan Hasil Perjalanan Dinas',
-                      '7. Foto Kegiatan SPPD',
-                    ].map((doc) => (
-                      <span
-                        key={doc}
-                        className="px-3 py-1.5 rounded-xl bg-white border-2 border-[#1B2A4A]/12 text-xs font-extrabold text-[#1B2A4A]"
-                      >
-                        {doc}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </>
+              </div>
             )}
 
-            {/* Search & Sekretariat Bidang Filter */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="relative flex-1 min-w-[240px] max-w-lg">
-                <Search className="w-4 h-4 text-[#1B2A4A]/45 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari nama pegawai, peruntukan, tujuan, atau nomor..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-semibold focus:border-[#1E5AA8] focus:outline-none"
-                />
+            {/* Search Pill Bar + Circular-Icon Category Pills (Signature look from reference!) */}
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="relative flex-1 min-w-[240px]">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari nama pegawai, peruntukan, lokasi tujuan, atau nomor SPPD..."
+                    className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white shadow-[0_6px_20px_rgba(30,64,115,0.05)] border border-slate-100 focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-sm font-medium text-[#1E293B]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={openCreatePage}
+                  className="soft-pill h-[50px] px-5 rounded-2xl bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-sm shadow-[0_8px_20px_rgba(79,182,248,0.3)] flex items-center gap-2 cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-4 h-4 sm:hidden" />
+                  <Plus className="w-4 h-4 hidden sm:block" />
+                  <span>Buat SPJ SPPD</span>
+                </button>
               </div>
 
-              {isAdmin && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setFilterBidang('all')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 cursor-pointer ${
-                      filterBidang === 'all'
-                        ? 'bg-[#1B2A4A] text-white border-[#1B2A4A]'
-                        : 'bg-white text-[#1B2A4A] border-[#1B2A4A]/15'
-                    }`}
-                  >
-                    Semua Bidang
-                  </button>
-                  {master.bidangList.map((b) => (
+              {/* Category Filter Pills with Circular Colored Icons */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {[
+                    {
+                      id: 'all',
+                      label: 'Semua SPJ',
+                      icon: FileText,
+                      color: '#4FB6F8',
+                    },
+                    {
+                      id: 'proses',
+                      label: 'Sedang Proses',
+                      icon: Clock,
+                      color: '#F6B744',
+                    },
+                    {
+                      id: 'terverifikasi',
+                      label: 'Terverifikasi',
+                      icon: CheckCircle2,
+                      color: '#53D3D1',
+                    },
+                    {
+                      id: 'srikandi',
+                      label: 'SRIKANDI Bupati',
+                      icon: AlertTriangle,
+                      color: '#7482D6',
+                    },
+                  ].map((pill) => {
+                    const Icon = pill.icon;
+                    const active = statusFilter === pill.id;
+                    return (
+                      <button
+                        key={pill.id}
+                        type="button"
+                        onClick={() => setStatusFilter(pill.id as StatusFilter)}
+                        className={`soft-pill pl-1.5 pr-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 cursor-pointer ${
+                          active
+                            ? 'bg-[#4FB6F8] text-white shadow-[0_8px_20px_rgba(79,182,248,0.3)]'
+                            : 'bg-white text-slate-600 shadow-[0_4px_14px_rgba(30,64,115,0.04)] hover:bg-slate-50'
+                        }`}
+                      >
+                        <span
+                          className="w-7 h-7 rounded-full flex items-center justify-center"
+                          style={{
+                            backgroundColor: active ? '#FFFFFF' : pill.color,
+                            color: active ? '#4FB6F8' : '#FFFFFF',
+                          }}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                        </span>
+                        {pill.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Bidang filter for Sekretariat */}
+                {isAdmin && (
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
-                      key={b.id}
                       type="button"
-                      onClick={() => setFilterBidang(b.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 cursor-pointer ${
-                        filterBidang === b.id
-                          ? 'bg-[#1E5AA8] text-white border-[#1B2A4A]'
-                          : 'bg-white text-[#1B2A4A] border-[#1B2A4A]/15'
+                      onClick={() => setFilterBidang('all')}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
+                        filterBidang === 'all'
+                          ? 'bg-[#1E293B] text-white'
+                          : 'bg-white text-slate-500 hover:bg-slate-100'
                       }`}
                     >
-                      {b.singkatan}
+                      Semua Bidang
                     </button>
-                  ))}
-                </div>
-              )}
+                    {master.bidangList.map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => setFilterBidang(b.id)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
+                          filterBidang === b.id
+                            ? 'bg-[#4FB6F8] text-white'
+                            : 'bg-white text-slate-500 hover:bg-slate-100'
+                        }`}
+                      >
+                        {b.singkatan}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* SPJ List */}
+            {/* Section Title */}
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-extrabold text-[#1E293B]">
+                {view === 'arsip' ? 'Arsip Seluruh SPJ SPPD' : 'Daftar SPJ SPPD Terbaru'}
+              </h3>
+              <span className="text-xs font-semibold text-slate-400">
+                Menampilkan {filteredSpj.length} berkas
+              </span>
+            </div>
+
+            {/* SPJ Card Grid (Clean white cards with soft colored accent & progress bar) */}
             {filteredSpj.length === 0 ? (
-              <div className="p-10 rounded-3xl bg-[#FEF9EA] border-2 border-dashed border-[#1B2A4A]/20 text-center space-y-3">
-                <Mascot bubbleText="Belum ada SPJ!" size="md" />
-                <div className="font-display font-bold text-lg text-[#1B2A4A]">
-                  Belum ada data SPJ SPPD untuk ditampilkan
+              <div className="soft-card rounded-3xl p-10 text-center space-y-3">
+                <LoginIllustration className="w-40 h-40 mx-auto" />
+                <div className="font-extrabold text-lg text-[#1E293B]">
+                  Belum ada data SPJ SPPD
                 </div>
-                <p className="text-sm text-[#1B2A4A]/65 max-w-md mx-auto">
-                  Klik tombol di bawah untuk membuat SPJ SPPD pertama Anda dengan cepat.
+                <p className="text-sm text-slate-500 max-w-md mx-auto">
+                  Klik tombol di bawah untuk membuat SPJ SPPD baru. Cukup 1× input untuk
+                  menghasilkan 7 dokumen resmi siap cetak.
                 </p>
                 <button
                   type="button"
                   onClick={openCreatePage}
-                  className="tactile-card inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#F26444] text-white font-display font-bold text-sm border-b-4 border-[#B83D20] cursor-pointer"
+                  className="soft-pill inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#4FB6F8] text-white font-bold text-sm shadow-[0_10px_24px_rgba(79,182,248,0.35)] cursor-pointer"
                 >
-                  <PlusCircle className="w-4 h-4" /> Buat SPJ SPPD Sekarang
+                  <Plus className="w-4 h-4" /> Buat SPJ SPPD Sekarang
                 </button>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="grid md:grid-cols-2 gap-4">
                 {filteredSpj.map((spj) => {
                   const totalBiaya = hitungTotalBiaya(spj).grandTotal;
+                  const meta = getCompletionMeta(spj);
                   return (
                     <div
                       key={spj.id}
-                      className="p-4 sm:p-5 rounded-3xl bg-white border-2 border-b-4 border-[#1B2A4A]/15 hover:border-[#1E5AA8]/50 transition flex flex-col md:flex-row md:items-center justify-between gap-4"
+                      className="soft-card soft-card-hover rounded-3xl p-5 flex flex-col justify-between gap-4 border border-slate-100/80"
                     >
-                      <div className="space-y-1.5 min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {getBidangBadge(spj.bidangId)}
-                          {getStatusChip(spj)}
-                          <span className="text-[11px] font-bold text-[#1B2A4A]/55">
+                      <div className="space-y-3">
+                        {/* Top row: Bidang pill + Status pill */}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {getBidangPill(spj.bidangId)}
+                            <span
+                              className="text-[11px] font-bold px-3 py-1 rounded-full"
+                              style={{ backgroundColor: meta.softBg, color: meta.textColor }}
+                            >
+                              {meta.label}
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-semibold text-slate-400">
                             {spj.nomorSPPD}
                           </span>
                         </div>
-                        <h3 className="font-display font-bold text-base sm:text-lg text-[#1B2A4A] leading-snug">
+
+                        {/* Title */}
+                        <h4
+                          onClick={() => openDocumentPage(spj)}
+                          className="font-extrabold text-base text-[#1E293B] leading-snug hover:text-[#4FB6F8] transition cursor-pointer line-clamp-2"
+                        >
                           {spj.peruntukan}
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#1B2A4A]/75 font-semibold">
-                          <span className="inline-flex items-center gap-1">
-                            <Users className="w-3.5 h-3.5 text-[#7378DF]" />
-                            {spj.pegawai.map((p) => p.nama).join(', ')}
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <Calendar className="w-3.5 h-3.5 text-[#3AB879]" />
-                            {formatHariTanggalID(spj.tanggalBerangkat)} • {spj.jamPelaksanaan}
-                          </span>
+                        </h4>
+
+                        {/* Metadata rows */}
+                        <div className="space-y-1.5 text-xs text-slate-500">
+                          <div className="flex items-center gap-2">
+                            <Users className="w-3.5 h-3.5 text-[#7482D6] shrink-0" />
+                            <span className="truncate font-semibold text-slate-700">
+                              {spj.pegawai.map((p) => p.nama).join(', ')}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                            <span className="inline-flex items-center gap-1.5">
+                              <Calendar className="w-3.5 h-3.5 text-[#53D3D1]" />
+                              {formatHariTanggalID(spj.tanggalBerangkat)} • {spj.jamPelaksanaan}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <Camera className="w-3.5 h-3.5 text-[#F6B744]" />
+                              {spj.fotoKegiatan?.length || 0} Foto
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-400">
+                            <span>
+                              TTD ST:{' '}
+                              <strong className="text-slate-600">
+                                {getPenandatanganLabel(spj.penandatanganId)}
+                              </strong>
+                            </span>
+                            <span>
+                              Tujuan: <strong className="text-slate-600">{spj.tempatTujuan}</strong>
+                            </span>
+                            <span>
+                              Biaya:{' '}
+                              <strong className="text-[#1C7ED6]">{formatRupiah(totalBiaya)}</strong>
+                            </span>
+                          </div>
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#1B2A4A]/65">
-                          <span>
-                            TTD ST: <strong>{getPenandatanganLabel(spj.penandatanganId)}</strong>
-                          </span>
-                          <span>
-                            Tujuan: <strong>{spj.tempatTujuan}</strong>
-                          </span>
-                          <span>
-                            Total SPPD:{' '}
-                            <strong className="text-[#1E5AA8]">{formatRupiah(totalBiaya)}</strong>
-                          </span>
-                          <span>
-                            Foto: <strong>{spj.fotoKegiatan?.length || 0}</strong>
-                          </span>
+
+                        {/* Progress Bar (matching mockup's "Completed 70%" bar) */}
+                        <div className="pt-1">
+                          <div className="flex items-center justify-between text-[11px] font-bold mb-1">
+                            <span className="text-slate-400">Kelengkapan Berkas</span>
+                            <span style={{ color: meta.textColor }}>{meta.pct}%</span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full bg-gradient-to-r ${meta.cardGradient}`}
+                              style={{ width: `${meta.pct}%` }}
+                            />
+                          </div>
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {/* Card Footer Actions */}
+                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                         <button
                           type="button"
                           onClick={() => openDocumentPage(spj)}
-                          className="tactile-card px-4 py-2.5 rounded-2xl bg-[#FFD147] hover:bg-[#F5C531] text-[#1B2A4A] font-display font-bold text-xs sm:text-sm border-b-4 border-[#D9A300] flex items-center gap-1.5 cursor-pointer"
+                          className="soft-pill flex-1 py-2.5 px-4 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs shadow-[0_6px_16px_rgba(79,182,248,0.28)] flex items-center justify-center gap-1.5 cursor-pointer"
                         >
-                          <Printer className="w-4 h-4" /> Buka &amp; Cetak 7 Berkas
+                          <Printer className="w-3.5 h-3.5" />
+                          Buka &amp; Cetak 7 Berkas
                         </button>
                         <button
                           type="button"
                           onClick={() => openEditPage(spj)}
-                          className="p-2.5 rounded-2xl bg-[#EEF7FF] text-[#1E5AA8] hover:bg-[#DCEEFF] cursor-pointer"
+                          className="w-9 h-9 rounded-full bg-[#F4F8FD] hover:bg-[#EAF6FF] text-slate-600 hover:text-[#1C7ED6] flex items-center justify-center transition cursor-pointer"
                           title="Edit SPJ"
                         >
                           <Edit3 className="w-4 h-4" />
@@ -624,7 +738,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => handleDeleteSpj(spj)}
-                          className="p-2.5 rounded-2xl bg-[#FFE5DF] text-[#F26444] hover:bg-[#FFD2C7] cursor-pointer"
+                          className="w-9 h-9 rounded-full bg-[#F4F8FD] hover:bg-rose-50 text-slate-500 hover:text-rose-500 flex items-center justify-center transition cursor-pointer"
                           title="Hapus SPJ"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -638,6 +752,34 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Mobile Floating Bottom Navigation Bar (exact signature from uploaded mockup!) */}
+      <nav className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-100 px-3 py-2.5 flex items-center justify-around shadow-[0_-6px_24px_rgba(30,64,115,0.06)]">
+        {[
+          { id: 'beranda', label: 'Beranda', icon: Home, onClick: () => { setSelectedSpj(null); setView('beranda'); } },
+          { id: 'arsip', label: 'Arsip', icon: FolderOpen, onClick: () => { setSelectedSpj(null); setView('arsip'); } },
+          { id: 'form', label: 'Buat SPJ', icon: Plus, onClick: openCreatePage },
+          { id: 'master', label: 'Master', icon: Database, onClick: () => { setSelectedSpj(null); setView('master'); } },
+        ].map((nav) => {
+          const Icon = nav.icon;
+          const active = view === nav.id;
+          return (
+            <button
+              key={nav.id}
+              type="button"
+              onClick={nav.onClick}
+              className={`soft-pill px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                active
+                  ? 'bg-[#4FB6F8] text-white shadow-[0_6px_16px_rgba(79,182,248,0.35)]'
+                  : 'text-slate-400'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              {active && <span>{nav.label}</span>}
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

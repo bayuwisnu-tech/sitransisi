@@ -196,6 +196,14 @@ function createInitialDb() {
     ],
     users: [
       {
+        id: 'u-super',
+        username: 'admin',
+        passwordHash: hashPassword('admin123'),
+        nama: 'Admin Utama SITRANSISI',
+        bidangId: 'sekretariat',
+        role: 'super_admin',
+      },
+      {
         id: 'u-ll',
         username: 'lalulintas',
         passwordHash: defaultPass,
@@ -503,6 +511,19 @@ function loadDb() {
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    if (!parsed.users?.some((u) => u.role === 'super_admin')) {
+      parsed.users = [
+        {
+          id: 'u-super',
+          username: 'admin',
+          passwordHash: hashPassword('admin123'),
+          nama: 'Admin Utama SITRANSISI',
+          bidangId: 'sekretariat',
+          role: 'super_admin',
+        },
+        ...(parsed.users || []),
+      ];
+    }
     if (!parsed.dasarSuratPerBidang) {
       parsed.dasarSuratPerBidang = {
         lalulintas: [...DEFAULT_DASAR_SURAT],
@@ -603,15 +624,16 @@ function getSessionUser(req, db) {
   const user = db.users.find((u) => u.id === payload.userId);
   if (!user) return null;
   const bidang = BIDANG_LIST.find((b) => b.id === user.bidangId) || BIDANG_LIST[0];
+  const isSuper = user.role === 'super_admin';
   return {
     id: user.id,
     username: user.username,
     nama: user.nama,
     bidangId: user.bidangId,
-    bidangNama: bidang.nama,
-    bidangKode: bidang.kode,
+    bidangNama: isSuper ? 'Admin Utama' : bidang.nama,
+    bidangKode: isSuper ? 'ADM' : bidang.kode,
     role: user.role,
-    color: bidang.color,
+    color: isSuper ? '#4FB6F8' : bidang.color,
   };
 }
 
@@ -672,15 +694,16 @@ export async function handleApiRequest(req, res) {
         { userId: user.id, bidangId: user.bidangId, role: user.role, exp: Date.now() + 7 * 24 * 3600 * 1000 },
         SIGNING_SECRET
       );
+      const isSuper = user.role === 'super_admin';
       const sessionUser = {
         id: user.id,
         username: user.username,
         nama: user.nama,
         bidangId: user.bidangId,
-        bidangNama: bidang.nama,
-        bidangKode: bidang.kode,
+        bidangNama: isSuper ? 'Admin Utama' : bidang.nama,
+        bidangKode: isSuper ? 'ADM' : bidang.kode,
         role: user.role,
-        color: bidang.color,
+        color: isSuper ? '#4FB6F8' : bidang.color,
       };
       sendJson(
         res,
@@ -724,29 +747,26 @@ export async function handleApiRequest(req, res) {
   }
 
   if (pathname === '/api/master' && method === 'GET') {
-    const isAdmin = sessionUser.role === 'admin_sekretariat';
-    const pegawai = isAdmin
-      ? db.pegawai
-      : db.pegawai.filter((p) => p.bidangId === sessionUser.bidangId);
+    // Return all pegawai so any bidang creating an SPT can search all Dishub personnel
     sendJson(res, 200, {
       bidangList: BIDANG_LIST,
       instansi: db.instansi,
       pejabatPenandatangan: db.pejabatPenandatangan,
-      pegawai,
+      pegawai: db.pegawai,
       dasarSuratPerBidang: db.dasarSuratPerBidang,
       allPegawaiCount: db.pegawai.length,
     });
     return true;
   }
 
-  // Save persistent Dasar Surat per Bidang (accessible by each bidang for their own bidang, or Sekretariat for any bidang)
+  // Save persistent Dasar Surat per Bidang
   if (pathname === '/api/master/dasar-surat' && method === 'PUT') {
     try {
       const body = await readBody(req);
+      const canChooseBidang =
+        sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
       const targetBidang =
-        sessionUser.role === 'admin_sekretariat' && body.bidangId
-          ? body.bidangId
-          : sessionUser.bidangId;
+        canChooseBidang && body.bidangId ? body.bidangId : sessionUser.bidangId;
       const items = Array.isArray(body.items)
         ? body.items.map((x) => String(x || '').trim()).filter(Boolean)
         : [];
@@ -764,6 +784,74 @@ export async function handleApiRequest(req, res) {
     }
   }
 
+  // Bulk import pegawai from document (Admin Utama)
+  if (pathname === '/api/master/pegawai/bulk' && method === 'POST') {
+    if (sessionUser.role !== 'super_admin') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat import/generate massal pegawai.' });
+      return true;
+    }
+    try {
+      const body = await readBody(req);
+      const list = Array.isArray(body.pegawai) ? body.pegawai : [];
+      if (list.length === 0) {
+        sendJson(res, 400, { error: 'Daftar pegawai kosong.' });
+        return true;
+      }
+      const added = [];
+      let updatedCount = 0;
+      for (const raw of list) {
+        const nama = String(raw.nama || '').trim();
+        if (!nama) continue;
+        const nip = String(raw.nip || '-').trim() || '-';
+        const pangkat = String(raw.pangkat || '-').trim() || '-';
+        const jabatan = String(raw.jabatan || 'Pelaksana').trim() || 'Pelaksana';
+        const tanggalLahir = String(raw.tanggalLahir || '-').trim() || '-';
+        const bidangId = raw.bidangId || body.defaultBidangId || 'sekretariat';
+
+        const existingIdx = db.pegawai.findIndex(
+          (p) =>
+            (nip !== '-' && p.nip.replace(/\s+/g, '') === nip.replace(/\s+/g, '')) ||
+            p.nama.toLowerCase() === nama.toLowerCase()
+        );
+        if (existingIdx > -1) {
+          db.pegawai[existingIdx] = {
+            ...db.pegawai[existingIdx],
+            nama,
+            nip: nip !== '-' ? nip : db.pegawai[existingIdx].nip,
+            pangkat: pangkat !== '-' ? pangkat : db.pegawai[existingIdx].pangkat,
+            jabatan: jabatan !== 'Pelaksana' ? jabatan : db.pegawai[existingIdx].jabatan,
+            tanggalLahir:
+              tanggalLahir !== '-' ? tanggalLahir : db.pegawai[existingIdx].tanggalLahir || '-',
+            bidangId,
+          };
+          updatedCount++;
+        } else {
+          const item = {
+            id: `peg-${crypto.randomUUID().slice(0, 8)}`,
+            nama,
+            nip,
+            pangkat,
+            jabatan,
+            tanggalLahir,
+            bidangId,
+          };
+          db.pegawai.push(item);
+          added.push(item);
+        }
+      }
+      saveDb(db);
+      sendJson(res, 201, {
+        addedCount: added.length,
+        updatedCount,
+        pegawai: db.pegawai,
+      });
+      return true;
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return true;
+    }
+  }
+
   if (pathname === '/api/master/pegawai' && method === 'POST') {
     try {
       const body = await readBody(req);
@@ -772,8 +860,10 @@ export async function handleApiRequest(req, res) {
         sendJson(res, 400, { error: 'Nama pegawai wajib diisi.' });
         return true;
       }
+      const canChooseBidang =
+        sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
       const targetBidang =
-        sessionUser.role === 'admin_sekretariat' && body.bidangId ? body.bidangId : sessionUser.bidangId;
+        canChooseBidang && body.bidangId ? body.bidangId : sessionUser.bidangId;
       const item = {
         id: `peg-${crypto.randomUUID().slice(0, 8)}`,
         nama,
@@ -793,6 +883,37 @@ export async function handleApiRequest(req, res) {
     }
   }
 
+  if (pathname.startsWith('/api/master/pegawai/') && method === 'PUT') {
+    if (sessionUser.role !== 'super_admin' && sessionUser.role !== 'admin_sekretariat') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat mengubah data pegawai.' });
+      return true;
+    }
+    const id = pathname.replace('/api/master/pegawai/', '');
+    const idx = db.pegawai.findIndex((p) => p.id === id);
+    if (idx === -1) {
+      sendJson(res, 404, { error: 'Pegawai tidak ditemukan.' });
+      return true;
+    }
+    try {
+      const body = await readBody(req);
+      db.pegawai[idx] = {
+        ...db.pegawai[idx],
+        nama: String(body.nama ?? db.pegawai[idx].nama).trim(),
+        nip: String(body.nip ?? db.pegawai[idx].nip).trim() || '-',
+        pangkat: String(body.pangkat ?? db.pegawai[idx].pangkat).trim() || '-',
+        jabatan: String(body.jabatan ?? db.pegawai[idx].jabatan).trim() || 'Pelaksana',
+        tanggalLahir: String(body.tanggalLahir ?? db.pegawai[idx].tanggalLahir ?? '-').trim() || '-',
+        bidangId: body.bidangId || db.pegawai[idx].bidangId,
+      };
+      saveDb(db);
+      sendJson(res, 200, { pegawai: db.pegawai[idx] });
+      return true;
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return true;
+    }
+  }
+
   if (pathname.startsWith('/api/master/pegawai/') && method === 'DELETE') {
     const id = pathname.replace('/api/master/pegawai/', '');
     const idx = db.pegawai.findIndex((p) => p.id === id);
@@ -800,7 +921,9 @@ export async function handleApiRequest(req, res) {
       sendJson(res, 404, { error: 'Pegawai tidak ditemukan.' });
       return true;
     }
-    if (sessionUser.role !== 'admin_sekretariat' && db.pegawai[idx].bidangId !== sessionUser.bidangId) {
+    const isElevated =
+      sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
+    if (!isElevated && db.pegawai[idx].bidangId !== sessionUser.bidangId) {
       sendJson(res, 403, { error: 'Anda hanya dapat menghapus pegawai bidang Anda sendiri.' });
       return true;
     }
@@ -811,8 +934,8 @@ export async function handleApiRequest(req, res) {
   }
 
   if (pathname === '/api/master/instansi' && method === 'PUT') {
-    if (sessionUser.role !== 'admin_sekretariat') {
-      sendJson(res, 403, { error: 'Hanya Sekretariat yang dapat mengubah pengaturan instansi & kop surat.' });
+    if (sessionUser.role !== 'super_admin' && sessionUser.role !== 'admin_sekretariat') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat mengubah pengaturan instansi & kop surat.' });
       return true;
     }
     try {
@@ -828,8 +951,8 @@ export async function handleApiRequest(req, res) {
   }
 
   if (pathname === '/api/master/pejabat' && method === 'PUT') {
-    if (sessionUser.role !== 'admin_sekretariat') {
-      sendJson(res, 403, { error: 'Hanya Sekretariat yang dapat mengubah data pejabat penandatangan.' });
+    if (sessionUser.role !== 'super_admin' && sessionUser.role !== 'admin_sekretariat') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat mengubah data pejabat penandatangan.' });
       return true;
     }
     try {
@@ -873,7 +996,8 @@ export async function handleApiRequest(req, res) {
   }
 
   if (pathname === '/api/spj' && method === 'GET') {
-    const isAdmin = sessionUser.role === 'admin_sekretariat';
+    const isAdmin =
+      sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
     const filterBidang = urlObj.searchParams.get('bidangId');
     let list = db.spjList;
     if (!isAdmin) {
@@ -889,8 +1013,9 @@ export async function handleApiRequest(req, res) {
   if (pathname === '/api/spj' && method === 'POST') {
     try {
       const body = await readBody(req);
-      const targetBidang =
-        sessionUser.role === 'admin_sekretariat' && body.bidangId ? body.bidangId : sessionUser.bidangId;
+      const isAdmin =
+        sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
+      const targetBidang = isAdmin && body.bidangId ? body.bidangId : sessionUser.bidangId;
       const bidangObj = BIDANG_LIST.find((b) => b.id === targetBidang) || BIDANG_LIST[0];
       const isBupati = body.penandatanganId === 'bupati';
       const tanggalSurat = body.tanggalSurat || new Date().toISOString().slice(0, 10);
@@ -994,7 +1119,8 @@ export async function handleApiRequest(req, res) {
       return true;
     }
     const existing = db.spjList[idx];
-    const isAdmin = sessionUser.role === 'admin_sekretariat';
+    const isAdmin =
+      sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
     if (!isAdmin && existing.bidangId !== sessionUser.bidangId) {
       sendJson(res, 403, { error: 'Akses ditolak. Anda hanya dapat mengubah SPJ bidang Anda sendiri.' });
       return true;
@@ -1042,7 +1168,8 @@ export async function handleApiRequest(req, res) {
       return true;
     }
     const existing = db.spjList[idx];
-    const isAdmin = sessionUser.role === 'admin_sekretariat';
+    const isAdmin =
+      sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
     if (!isAdmin && existing.bidangId !== sessionUser.bidangId) {
       sendJson(res, 403, { error: 'Akses ditolak. Anda hanya dapat menghapus SPJ bidang Anda sendiri.' });
       return true;

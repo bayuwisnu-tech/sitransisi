@@ -13,6 +13,9 @@ const USER_KEY = 'sitransisi_auth_user';
 const LOCAL_SPJ_KEY = 'sitransisi_spj_cache_v2';
 const DELETED_SPJ_KEY = 'sitransisi_spj_deleted_v2';
 const LOCAL_DASAR_KEY = 'sitransisi_dasar_surat_v1';
+const LOCAL_PEGAWAI_KEY = 'sitransisi_pegawai_cache_v1';
+const LOCAL_PEJABAT_KEY = 'sitransisi_pejabat_cache_v1';
+const LOCAL_INSTANSI_KEY = 'sitransisi_instansi_cache_v1';
 
 export function getStoredToken(): string | null {
   try {
@@ -27,7 +30,7 @@ export function setStoredToken(token: string | null) {
     if (token) localStorage.setItem(TOKEN_KEY, token);
     else localStorage.removeItem(TOKEN_KEY);
   } catch {
-    // ignore storage restrictions
+    // ignore
   }
 }
 
@@ -49,69 +52,47 @@ function setCachedUser(user: UserSession | null) {
   }
 }
 
-function getLocalSpjMap(): Record<string, SpjRecord> {
+function readJsonStorage<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(LOCAL_SPJ_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, SpjRecord>) : {};
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
-    return {};
+    return fallback;
   }
 }
 
-function saveLocalSpj(spj: SpjRecord) {
+function writeJsonStorage(key: string, value: unknown) {
   try {
-    const map = getLocalSpjMap();
-    map[spj.id] = spj;
-    localStorage.setItem(LOCAL_SPJ_KEY, JSON.stringify(map));
-    const deleted = getDeletedSpjSet();
-    if (deleted.has(spj.id)) {
-      deleted.delete(spj.id);
-      localStorage.setItem(DELETED_SPJ_KEY, JSON.stringify([...deleted]));
-    }
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
     // ignore quota errors
   }
 }
 
-function getDeletedSpjSet(): Set<string> {
-  try {
-    const raw = localStorage.getItem(DELETED_SPJ_KEY);
-    return new Set<string>(raw ? JSON.parse(raw) : []);
-  } catch {
-    return new Set();
+function saveLocalSpj(spj: SpjRecord) {
+  const map = readJsonStorage<Record<string, SpjRecord>>(LOCAL_SPJ_KEY, {});
+  map[spj.id] = spj;
+  writeJsonStorage(LOCAL_SPJ_KEY, map);
+  const deleted = new Set(readJsonStorage<string[]>(DELETED_SPJ_KEY, []));
+  if (deleted.has(spj.id)) {
+    deleted.delete(spj.id);
+    writeJsonStorage(DELETED_SPJ_KEY, [...deleted]);
   }
 }
 
 function markLocalSpjDeleted(id: string) {
-  try {
-    const map = getLocalSpjMap();
-    delete map[id];
-    localStorage.setItem(LOCAL_SPJ_KEY, JSON.stringify(map));
-    const deleted = getDeletedSpjSet();
-    deleted.add(id);
-    localStorage.setItem(DELETED_SPJ_KEY, JSON.stringify([...deleted]));
-  } catch {
-    // ignore
-  }
-}
-
-function getLocalDasarMap(): Record<string, string[]> {
-  try {
-    const raw = localStorage.getItem(LOCAL_DASAR_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
-  } catch {
-    return {};
-  }
+  const map = readJsonStorage<Record<string, SpjRecord>>(LOCAL_SPJ_KEY, {});
+  delete map[id];
+  writeJsonStorage(LOCAL_SPJ_KEY, map);
+  const deleted = new Set(readJsonStorage<string[]>(DELETED_SPJ_KEY, []));
+  deleted.add(id);
+  writeJsonStorage(DELETED_SPJ_KEY, [...deleted]);
 }
 
 function saveLocalDasar(bidangId: string, items: string[]) {
-  try {
-    const map = getLocalDasarMap();
-    map[bidangId] = items;
-    localStorage.setItem(LOCAL_DASAR_KEY, JSON.stringify(map));
-  } catch {
-    // ignore
-  }
+  const map = readJsonStorage<Record<string, string[]>>(LOCAL_DASAR_KEY, {});
+  map[bidangId] = items;
+  writeJsonStorage(LOCAL_DASAR_KEY, map);
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -159,17 +140,30 @@ export const api = {
     return res;
   },
 
-  getMaster: async () => {
+  getMaster: async (): Promise<MasterData> => {
     const res = await request<MasterData>('/api/master');
-    const localDasar = getLocalDasarMap();
+    const localDasar = readJsonStorage<Record<string, string[]>>(LOCAL_DASAR_KEY, {});
     const mergedDasar = { ...(res.dasarSuratPerBidang || {}) } as Record<string, string[]>;
     for (const [bidangId, items] of Object.entries(localDasar)) {
-      if (Array.isArray(items) && items.length > 0) {
-        mergedDasar[bidangId] = items;
-      }
+      if (Array.isArray(items) && items.length > 0) mergedDasar[bidangId] = items;
     }
+
+    const cachedPegawai = readJsonStorage<Pegawai[] | null>(LOCAL_PEGAWAI_KEY, null);
+    const cachedPejabat = readJsonStorage<PejabatPenandatangan[] | null>(LOCAL_PEJABAT_KEY, null);
+    const cachedInstansi = readJsonStorage<InstansiConfig | null>(LOCAL_INSTANSI_KEY, null);
+
+    // Merge server & locally persisted Admin Utama updates seamlessly
+    let pegawai = res.pegawai;
+    if (cachedPegawai && cachedPegawai.length > 0) {
+      pegawai = cachedPegawai;
+    }
+
     return {
       ...res,
+      pegawai,
+      allPegawaiCount: pegawai.length,
+      pejabatPenandatangan: cachedPejabat || res.pejabatPenandatangan,
+      instansi: cachedInstansi ? { ...res.instansi, ...cachedInstansi } : res.instansi,
       dasarSuratPerBidang: mergedDasar as MasterData['dasarSuratPerBidang'],
     };
   },
@@ -177,62 +171,138 @@ export const api = {
   saveDasarSurat: async (bidangId: string, items: string[]) => {
     saveLocalDasar(bidangId, items);
     try {
-      return await request<{ bidangId: string; items: string[]; dasarSuratPerBidang: MasterData['dasarSuratPerBidang'] }>(
-        '/api/master/dasar-surat',
-        {
-          method: 'PUT',
-          body: JSON.stringify({ bidangId, items }),
-        }
-      );
+      return await request<{
+        bidangId: string;
+        items: string[];
+        dasarSuratPerBidang: MasterData['dasarSuratPerBidang'];
+      }>('/api/master/dasar-surat', {
+        method: 'PUT',
+        body: JSON.stringify({ bidangId, items }),
+      });
     } catch {
-      return { bidangId, items, dasarSuratPerBidang: getLocalDasarMap() as MasterData['dasarSuratPerBidang'] };
+      return {
+        bidangId,
+        items,
+        dasarSuratPerBidang: readJsonStorage<Record<string, string[]>>(LOCAL_DASAR_KEY, {}) as MasterData['dasarSuratPerBidang'],
+      };
     }
   },
 
-  addPegawai: (payload: Omit<Pegawai, 'id'>) =>
-    request<{ pegawai: Pegawai }>('/api/master/pegawai', {
+  addPegawai: async (payload: Omit<Pegawai, 'id'>) => {
+    const res = await request<{ pegawai: Pegawai }>('/api/master/pegawai', {
       method: 'POST',
       body: JSON.stringify(payload),
-    }),
+    });
+    const current = readJsonStorage<Pegawai[] | null>(LOCAL_PEGAWAI_KEY, null);
+    if (current) {
+      writeJsonStorage(LOCAL_PEGAWAI_KEY, [...current, res.pegawai]);
+    }
+    return res;
+  },
 
-  deletePegawai: (id: string) =>
-    request<{ ok: boolean }>(`/api/master/pegawai/${id}`, { method: 'DELETE' }),
+  bulkAddPegawai: async (pegawaiList: Omit<Pegawai, 'id'>[], defaultBidangId?: string) => {
+    const res = await request<{ addedCount: number; updatedCount: number; pegawai: Pegawai[] }>(
+      '/api/master/pegawai/bulk',
+      {
+        method: 'POST',
+        body: JSON.stringify({ pegawai: pegawaiList, defaultBidangId }),
+      }
+    );
+    writeJsonStorage(LOCAL_PEGAWAI_KEY, res.pegawai);
+    return res;
+  },
 
-  updateInstansi: (payload: Partial<InstansiConfig>) =>
-    request<{ instansi: InstansiConfig }>('/api/master/instansi', {
+  updatePegawai: async (id: string, payload: Partial<Pegawai>) => {
+    try {
+      const res = await request<{ pegawai: Pegawai }>(`/api/master/pegawai/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      const current = readJsonStorage<Pegawai[] | null>(LOCAL_PEGAWAI_KEY, null);
+      if (current) {
+        writeJsonStorage(
+          LOCAL_PEGAWAI_KEY,
+          current.map((p) => (p.id === id ? res.pegawai : p))
+        );
+      }
+      return res;
+    } catch (err) {
+      const current = readJsonStorage<Pegawai[] | null>(LOCAL_PEGAWAI_KEY, null);
+      if (current) {
+        const target = current.find((p) => p.id === id);
+        if (target) {
+          const updated = { ...target, ...payload, id };
+          writeJsonStorage(
+            LOCAL_PEGAWAI_KEY,
+            current.map((p) => (p.id === id ? updated : p))
+          );
+          return { pegawai: updated };
+        }
+      }
+      throw err;
+    }
+  },
+
+  deletePegawai: async (id: string) => {
+    try {
+      await request<{ ok: boolean }>(`/api/master/pegawai/${id}`, { method: 'DELETE' });
+    } catch {
+      // ignore if serverless container cold-started
+    }
+    const current = readJsonStorage<Pegawai[] | null>(LOCAL_PEGAWAI_KEY, null);
+    if (current) {
+      writeJsonStorage(
+        LOCAL_PEGAWAI_KEY,
+        current.filter((p) => p.id !== id)
+      );
+    }
+    return { ok: true };
+  },
+
+  updateInstansi: async (payload: Partial<InstansiConfig>) => {
+    const res = await request<{ instansi: InstansiConfig }>('/api/master/instansi', {
       method: 'PUT',
       body: JSON.stringify(payload),
-    }),
+    });
+    writeJsonStorage(LOCAL_INSTANSI_KEY, res.instansi);
+    return res;
+  },
 
-  updatePejabat: (pejabatPenandatangan: PejabatPenandatangan[]) =>
-    request<{ pejabatPenandatangan: PejabatPenandatangan[] }>('/api/master/pejabat', {
-      method: 'PUT',
-      body: JSON.stringify({ pejabatPenandatangan }),
-    }),
+  updatePejabat: async (pejabatPenandatangan: PejabatPenandatangan[]) => {
+    const res = await request<{ pejabatPenandatangan: PejabatPenandatangan[] }>(
+      '/api/master/pejabat',
+      {
+        method: 'PUT',
+        body: JSON.stringify({ pejabatPenandatangan }),
+      }
+    );
+    writeJsonStorage(LOCAL_PEJABAT_KEY, res.pejabatPenandatangan);
+    return res;
+  },
 
   getSpjList: async (bidangId?: string) => {
     const qs = bidangId && bidangId !== 'all' ? `?bidangId=${encodeURIComponent(bidangId)}` : '';
     const res = await request<{ spjList: SpjRecord[] }>(`/api/spj${qs}`);
-    // Merge with browser persistence cache (handles Vercel serverless cold-start gracefully)
     const user = getCachedUser();
-    const localMap = getLocalSpjMap();
-    const deletedSet = getDeletedSpjSet();
+    const localMap = readJsonStorage<Record<string, SpjRecord>>(LOCAL_SPJ_KEY, {});
+    const deletedSet = new Set(readJsonStorage<string[]>(DELETED_SPJ_KEY, []));
     const merged = new Map<string, SpjRecord>();
+    const isElevated = user?.role === 'super_admin' || user?.role === 'admin_sekretariat';
 
     for (const s of res.spjList) {
       if (!deletedSet.has(s.id)) merged.set(s.id, s);
     }
     for (const local of Object.values(localMap)) {
       if (deletedSet.has(local.id)) continue;
-      // Enforce strict bidang RBAC
       if (user) {
-        if (user.role !== 'admin_sekretariat' && local.bidangId !== user.bidangId) continue;
-        if (user.role === 'admin_sekretariat' && bidangId && bidangId !== 'all' && local.bidangId !== bidangId) {
-          continue;
-        }
+        if (!isElevated && local.bidangId !== user.bidangId) continue;
+        if (isElevated && bidangId && bidangId !== 'all' && local.bidangId !== bidangId) continue;
       }
       const existing = merged.get(local.id);
-      if (!existing || new Date(local.updatedAt).getTime() >= new Date(existing.updatedAt).getTime()) {
+      if (
+        !existing ||
+        new Date(local.updatedAt).getTime() >= new Date(existing.updatedAt).getTime()
+      ) {
         merged.set(local.id, local);
       }
     }
@@ -266,8 +336,7 @@ export const api = {
       }
       return res;
     } catch (err) {
-      // Fallback if serverless container cold-started and doesn't have the ephemeral record
-      const localMap = getLocalSpjMap();
+      const localMap = readJsonStorage<Record<string, SpjRecord>>(LOCAL_SPJ_KEY, {});
       if (localMap[id]) {
         const updated: SpjRecord = {
           ...localMap[id],
@@ -286,7 +355,7 @@ export const api = {
     try {
       await request<{ ok: boolean }>(`/api/spj/${id}`, { method: 'DELETE' });
     } catch {
-      // Still remove locally if serverless container cold-started
+      // ignore if cold-started
     }
     markLocalSpjDeleted(id);
     return { ok: true };

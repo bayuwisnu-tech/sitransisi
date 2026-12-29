@@ -1,49 +1,53 @@
 import React, { useState } from 'react';
-import { Lock, User, ShieldCheck, ArrowRight, Eye, EyeOff, Sparkles } from 'lucide-react';
+import { Lock, User, ShieldCheck, ArrowRight, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
 import { api } from '../utils/api';
 import type { UserSession } from '../types';
-import { Mascot, SkyBackdropDecor } from './Mascot';
+import { LoginIllustration } from './Mascot';
 
 interface LoginScreenProps {
   onLoginSuccess: (user: UserSession) => void;
 }
+
+const ADMIN_UTAMA_ACCOUNT = {
+  username: 'admin',
+  password: 'admin123',
+  label: 'Admin Utama',
+  kode: 'ADM',
+  desc: 'Generate Pegawai dari Dokumen (Excel/Word) & Ubah Pejabat TTD',
+};
 
 const BIDANG_ACCOUNTS = [
   {
     username: 'lalulintas',
     label: 'Bidang Lalu Lintas',
     kode: 'LL',
-    desc: 'Akses khusus SPJ & Pegawai Bidang Lalu Lintas',
-    bg: 'bg-[#FFD147]',
-    border: 'border-[#D9A300]',
-    text: 'text-[#1B2A4A]',
+    desc: 'SPJ & Pegawai Bidang Lalu Lintas',
+    dot: '#F6B744',
+    softBg: '#FFF7E6',
   },
   {
     username: 'angkutan',
     label: 'Bidang Angkutan',
     kode: 'ANG',
-    desc: 'Akses khusus SPJ & Pegawai Bidang Angkutan',
-    bg: 'bg-[#7378DF]',
-    border: 'border-[#4D52B8]',
-    text: 'text-white',
+    desc: 'SPJ & Pegawai Bidang Angkutan',
+    dot: '#7482D6',
+    softBg: '#F0F2FD',
   },
   {
     username: 'tspk',
     label: 'Bidang TSPK',
     kode: 'TSPK',
-    desc: 'Akses khusus SPJ & Pegawai Bidang TSPK',
-    bg: 'bg-[#3AB879]',
-    border: 'border-[#228B56]',
-    text: 'text-white',
+    desc: 'SPJ & Pegawai Bidang TSPK',
+    dot: '#53D3D1',
+    softBg: '#EBFBF9',
   },
   {
     username: 'sekretariat',
     label: 'Sekretariat',
     kode: 'SEK',
-    desc: 'SPJ Sekretariat + Koordinator Verifikasi & Master Data',
-    bg: 'bg-[#1E5AA8]',
-    border: 'border-[#123D78]',
-    text: 'text-white',
+    desc: 'SPJ Sekretariat + Koordinator & Master Data',
+    dot: '#4FB6F8',
+    softBg: '#EAF6FF',
   },
 ];
 
@@ -68,154 +72,212 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     }
   };
 
-  const quickFill = (uname: string) => {
+  const quickFill = (uname: string, pass = 'dishub123') => {
     setUsername(uname);
-    setPassword('dishub123');
+    setPassword(pass);
     setError('');
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#FFFDF7] flex flex-col justify-center">
-      <div className="w-full min-h-screen grid lg:grid-cols-12">
-          {/* Left Hero / Branding & Quick Bidang Selector */}
-          <div className="lg:col-span-7 p-6 sm:p-10 lg:p-14 bg-[#FEF9EA] border-b-2 lg:border-b-0 lg:border-r-2 border-[#1B2A4A]/10 flex flex-col justify-between">
-            <div>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <span className="inline-flex items-center gap-1.5 bg-[#F26444] text-white font-display font-bold text-xs tracking-wide px-3.5 py-1 rounded-full shadow-[0_3px_0_#C24326]">
-                    <Sparkles className="w-3.5 h-3.5" /> DINAS PERHUBUNGAN
-                  </span>
-                  <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#1B2A4A] mt-3 leading-tight">
-                    SITRANSISI
-                  </h1>
-                  <p className="text-sm font-semibold text-[#1B2A4A]/75 mt-1">
-                    Sistem Informasi Transparansi Administrasi
-                  </p>
-                </div>
-                <Mascot bubbleText="Selamat Datang!" size="md" />
-              </div>
+    <div className="min-h-screen w-full bg-[#F4F8FD] grid lg:grid-cols-12">
+      {/* Left Clean Onboarding Panel (Inspired by reference's airy white + blush illustration) */}
+      <div className="lg:col-span-6 bg-white p-8 sm:p-12 lg:p-16 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-100">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-[#4FB6F8] text-white font-extrabold flex items-center justify-center shadow-[0_8px_20px_rgba(79,182,248,0.35)]">
+            SI
+          </div>
+          <div>
+            <div className="font-extrabold text-lg text-[#1E293B] leading-tight">SITRANSISI</div>
+            <div className="text-xs font-medium text-slate-400">
+              Dinas Perhubungan Kab. Lampung Selatan
+            </div>
+          </div>
+        </div>
 
-              <div className="mt-6">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#1B2A4A]/60 mb-3">
-                  Pilih Akses Bidang (Klik untuk isi akun demo):
-                </p>
-                <div className="space-y-2.5">
-                  {BIDANG_ACCOUNTS.map((acc) => {
-                    const active = username === acc.username;
-                    return (
-                      <button
-                        key={acc.username}
-                        type="button"
-                        onClick={() => quickFill(acc.username)}
-                        className={`tactile-card w-full text-left px-4 py-3 rounded-2xl border-b-4 ${acc.bg} ${acc.border} ${acc.text} flex items-center justify-between gap-3 cursor-pointer ${
-                          active ? 'ring-4 ring-[#1B2A4A]/30 scale-[1.01]' : 'opacity-95 hover:opacity-100'
+        <div className="my-10 flex flex-col items-center text-center max-w-md mx-auto">
+          <LoginIllustration className="w-56 h-56 sm:w-64 sm:h-64" />
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1E293B] mt-4">
+            Sistem Informasi Transparansi Administrasi
+          </h1>
+          <p className="text-sm text-slate-500 mt-3 leading-relaxed">
+            Buat 7 berkas resmi SPJ SPPD (Surat Tugas, Blangko SPD, Tanda Terima, Rincian Biaya,
+            Surat Pernyataan, Laporan Hasil, &amp; Foto Kegiatan) hanya dengan sekali input.
+          </p>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+            {['7 Berkas Resmi A4', 'Dasar Surat Otomatis', 'Alur SRIKANDI Bupati'].map((tag) => (
+              <span
+                key={tag}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F4F8FD] text-xs font-semibold text-slate-600"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#4FB6F8]" />
+                {tag}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-center lg:justify-start gap-2 text-xs text-slate-400">
+          <ShieldCheck className="w-4 h-4 text-[#53D3D1]" />
+          <span>Akses login terpisah untuk Lalu Lintas, Angkutan, TSPK, dan Sekretariat.</span>
+        </div>
+      </div>
+
+      {/* Right Clean Sign-In Form */}
+      <div className="lg:col-span-6 p-6 sm:p-12 lg:p-16 flex flex-col justify-center">
+        <div className="w-full max-w-md mx-auto">
+          <div className="mb-7">
+            <span className="inline-block px-3.5 py-1 rounded-full bg-[#EAF6FF] text-[#228BE6] text-xs font-bold mb-3">
+              Masuk Akun Bidang
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1E293B]">
+              Selamat Datang 👋
+            </h2>
+            <p className="text-sm text-slate-500 mt-1.5">
+              Pilih akses bidang Anda atau masukkan username &amp; password untuk mulai membuat SPJ.
+            </p>
+          </div>
+
+          {/* Soft Pastel Bidang Quick Pills */}
+          <div className="mb-6 space-y-2.5">
+            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+              Pilih Cepat Akun Akses
+            </div>
+
+            {/* Admin Utama Highlight Card */}
+            <button
+              type="button"
+              onClick={() => quickFill(ADMIN_UTAMA_ACCOUNT.username, ADMIN_UTAMA_ACCOUNT.password)}
+              className={`soft-pill w-full text-left p-3.5 rounded-2xl border flex items-center justify-between gap-3 cursor-pointer ${
+                username === ADMIN_UTAMA_ACCOUNT.username
+                  ? 'bg-[#1E293B] text-white border-[#1E293B] shadow-[0_8px_22px_rgba(30,41,59,0.28)]'
+                  : 'bg-white text-[#1E293B] border-[#4FB6F8]/40 hover:border-[#4FB6F8] shadow-[0_4px_14px_rgba(30,64,115,0.05)]'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0"
+                  style={{
+                    backgroundColor:
+                      username === ADMIN_UTAMA_ACCOUNT.username ? '#4FB6F8' : '#EAF6FF',
+                    color: username === ADMIN_UTAMA_ACCOUNT.username ? '#FFFFFF' : '#1C7ED6',
+                  }}
+                >
+                  {ADMIN_UTAMA_ACCOUNT.kode}
+                </span>
+                <div className="min-w-0">
+                  <div className="font-extrabold text-xs sm:text-sm leading-tight">
+                    {ADMIN_UTAMA_ACCOUNT.label}{' '}
+                    <span className="font-normal opacity-75">(@admin / admin123)</span>
+                  </div>
+                  <div
+                    className={`text-[11px] truncate ${
+                      username === ADMIN_UTAMA_ACCOUNT.username ? 'text-white/80' : 'text-slate-400'
+                    }`}
+                  >
+                    {ADMIN_UTAMA_ACCOUNT.desc}
+                  </div>
+                </div>
+              </div>
+              <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-[#4FB6F8]/15 text-[#4FB6F8] shrink-0">
+                MASTER
+              </span>
+            </button>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {BIDANG_ACCOUNTS.map((acc) => {
+                const active = username === acc.username;
+                return (
+                  <button
+                    key={acc.username}
+                    type="button"
+                    onClick={() => quickFill(acc.username, 'dishub123')}
+                    className={`soft-pill text-left p-3 rounded-2xl border flex items-center gap-2.5 cursor-pointer ${
+                      active
+                        ? 'bg-[#4FB6F8] text-white border-[#4FB6F8] shadow-[0_8px_20px_rgba(79,182,248,0.3)]'
+                        : 'bg-white text-[#1E293B] border-slate-100 hover:border-[#4FB6F8]/50 shadow-[0_4px_14px_rgba(30,64,115,0.04)]'
+                    }`}
+                  >
+                    <span
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0"
+                      style={{
+                        backgroundColor: active ? 'rgba(255,255,255,0.22)' : acc.softBg,
+                        color: active ? '#FFFFFF' : acc.dot,
+                      }}
+                    >
+                      {acc.kode}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="font-bold text-xs leading-tight truncate">{acc.label}</div>
+                      <div
+                        className={`text-[11px] truncate ${
+                          active ? 'text-white/85' : 'text-slate-400'
                         }`}
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span className="font-display font-bold text-xs bg-black/15 px-2.5 py-1 rounded-xl shrink-0">
-                            {acc.kode}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="font-display font-bold text-base leading-tight">
-                              {acc.label}
-                            </div>
-                            <div className="text-xs opacity-85 truncate">{acc.desc}</div>
-                          </div>
-                        </div>
-                        <span className="text-[11px] font-bold bg-white/20 px-2.5 py-1 rounded-lg shrink-0">
-                          {acc.username}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 pt-4 border-t border-[#1B2A4A]/10 flex items-center gap-2 text-xs text-[#1B2A4A]/70">
-              <ShieldCheck className="w-4 h-4 text-[#3AB879] shrink-0" />
-              <span>
-                Setiap bidang memiliki hak akses terpisah. Password default demo: <code className="font-bold bg-[#1B2A4A]/10 px-1.5 py-0.5 rounded">dishub123</code>
-              </span>
-            </div>
-          </div>
-
-          {/* Right Login Form */}
-          <div className="lg:col-span-5 p-6 sm:p-10 lg:p-14 flex flex-col justify-center bg-[#FFFDF7]">
-            <div className="mb-6">
-              <h2 className="font-display text-2xl font-bold text-[#1B2A4A]">Masuk Aplikasi</h2>
-              <p className="text-sm text-[#1B2A4A]/65 mt-1">
-                Login terlebih dahulu sesuai bidang Anda untuk membuat & mencetak SPJ SPPD.
-              </p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wide text-[#1B2A4A]/75 mb-1.5">
-                  Username Bidang
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-[#1B2A4A]/50 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    required
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Contoh: lalulintas / angkutan / tspk / sekretariat"
-                    className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white border-2 border-[#1B2A4A]/20 focus:border-[#1E5AA8] focus:outline-none font-semibold text-sm text-[#1B2A4A]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wide text-[#1B2A4A]/75 mb-1.5">
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-[#1B2A4A]/50 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showPass ? 'text' : 'password'}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Masukkan password"
-                    className="w-full pl-10 pr-11 py-3 rounded-2xl bg-white border-2 border-[#1B2A4A]/20 focus:border-[#1E5AA8] focus:outline-none font-semibold text-sm text-[#1B2A4A]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPass((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#1B2A4A]/50 hover:text-[#1B2A4A] p-1 cursor-pointer"
-                    aria-label="Tampilkan password"
-                  >
-                    {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        @{acc.username}
+                      </div>
+                    </div>
                   </button>
-                </div>
-              </div>
-
-              {error && (
-                <div className="p-3 rounded-2xl bg-[#FFE5DF] border-2 border-[#F26444] text-[#9E280E] text-xs font-bold">
-                  {error}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="tactile-card w-full py-3.5 px-5 rounded-2xl bg-[#F26444] hover:bg-[#E55434] text-white font-display font-bold text-base border-b-4 border-[#B83D20] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-              >
-                {loading ? 'Memeriksa Akun...' : 'Masuk ke SITRANSISI'}
-                <ArrowRight className="w-5 h-5" />
-              </button>
-            </form>
-
-            <div className="mt-6 p-3.5 rounded-2xl bg-[#EEF7FF] border-2 border-[#57B8FF]/40 text-xs text-[#1B2A4A]/80">
-              <div className="font-bold text-[#1E5AA8] mb-1">Kelengkapan 7 Berkas SPJ SPPD:</div>
-              <p className="leading-relaxed">
-                Surat Tugas (ST), Blangko SPPD, Tanda Terima SPPD, Rincian SPPD, Lampiran SPPD,
-                Laporan Hasil Perjalanan, & Foto Kegiatan SPPD.
-              </p>
+                );
+              })}
             </div>
           </div>
+
+          <form onSubmit={handleSubmit} className="soft-card rounded-3xl p-6 space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1.5">Username</label>
+              <div className="relative">
+                <User className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="lalulintas / angkutan / tspk / sekretariat"
+                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-sm font-semibold text-[#1E293B] transition"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1.5">Password</label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                <input
+                  type={showPass ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Masukkan password"
+                  className="w-full pl-11 pr-11 py-3 rounded-2xl bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-sm font-semibold text-[#1E293B] transition"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((v) => !v)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                  aria-label="Tampilkan password"
+                >
+                  {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {error && (
+              <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="soft-pill w-full py-3.5 px-6 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-sm shadow-[0_10px_24px_rgba(79,182,248,0.35)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              {loading ? 'Memeriksa Akun...' : 'Masuk ke SITRANSISI'}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );

@@ -1,128 +1,124 @@
 import React from 'react';
 
-interface MascotProps {
-  bubbleText?: string;
-  size?: 'sm' | 'md' | 'lg';
-}
+export const LoginIllustration: React.FC<{ className?: string }> = ({ className = 'w-60 h-60' }) => (
+  <svg viewBox="0 0 240 240" className={className} aria-label="Ilustrasi SITRANSISI">
+    {/* Soft blush pastel circle backdrop matching reference */}
+    <circle cx="120" cy="122" r="94" fill="#FDE4DC" />
+    {/* Sparkles */}
+    <circle cx="44" cy="64" r="5" fill="#4FB6F8" opacity="0.65" />
+    <circle cx="198" cy="72" r="6" fill="#F6B744" opacity="0.75" />
+    <circle cx="192" cy="176" r="4.5" fill="#53D3D1" opacity="0.75" />
 
-export const Mascot: React.FC<MascotProps> = ({ bubbleText = 'Halo!', size = 'md' }) => {
-  const dims =
-    size === 'sm' ? 'w-16 h-16' : size === 'lg' ? 'w-28 h-28' : 'w-24 h-24';
+    {/* Floating Document / Tablet */}
+    <rect
+      x="68"
+      y="42"
+      width="104"
+      height="142"
+      rx="18"
+      fill="#FFFFFF"
+      stroke="#1E293B"
+      strokeWidth="2.5"
+    />
+    {/* Header bar inside document */}
+    <rect x="84" y="60" width="54" height="10" rx="5" fill="#4FB6F8" />
+    <rect x="84" y="76" width="72" height="6" rx="3" fill="#E2E8F0" />
 
-  return (
-    <div className="relative inline-flex items-end select-none">
-      {bubbleText && (
-        <div className="relative mr-[-10px] mb-2 z-10 bg-[#BCE3FF] text-[#1B2A4A] font-display font-bold text-xs sm:text-sm px-3.5 py-1.5 rounded-2xl rounded-br-sm border-2 border-[#1B2A4A]/15 shadow-sm whitespace-nowrap">
-          {bubbleText}
-        </div>
-      )}
-      <svg
-        viewBox="0 0 120 120"
-        className={`${dims} drop-shadow-sm shrink-0`}
-        aria-label="Maskot SITRANSISI"
-      >
-        {/* Ears */}
-        <path
-          d="M28 45 L22 18 L50 32 Z"
-          fill="#FFB82E"
-          stroke="#1B2A4A"
-          strokeWidth="3.5"
-          strokeLinejoin="round"
-        />
-        <path d="M30 41 L27 25 L43 34 Z" fill="#FFE082" />
-        <path
-          d="M92 45 L98 18 L70 32 Z"
-          fill="#FFB82E"
-          stroke="#1B2A4A"
-          strokeWidth="3.5"
-          strokeLinejoin="round"
-        />
-        <path d="M90 41 L93 25 L77 34 Z" fill="#FFE082" />
-
-        {/* Head */}
-        <ellipse
-          cx="60"
-          cy="64"
-          rx="39"
-          ry="34"
-          fill="#FFC83D"
-          stroke="#1B2A4A"
-          strokeWidth="3.5"
-        />
-
-        {/* Dishub Mini Cap */}
-        <path
-          d="M36 33 Q60 16 84 33 L80 42 Q60 36 40 42 Z"
-          fill="#1E5AA8"
-          stroke="#1B2A4A"
-          strokeWidth="3"
-          strokeLinejoin="round"
+    {/* Checklist rows */}
+    {[96, 118, 140, 160].map((y, idx) => (
+      <g key={y}>
+        <rect
+          x="84"
+          y={y}
+          width="14"
+          height="14"
+          rx="4"
+          fill={idx < 3 ? '#53D3D1' : '#F6B744'}
+          stroke="#1E293B"
+          strokeWidth="1.8"
         />
         <path
-          d="M38 41 Q60 35 82 41 Q60 46 38 41 Z"
-          fill="#1B2A4A"
-        />
-        <circle cx="60" cy="31" r="4.5" fill="#FFD147" stroke="#1B2A4A" strokeWidth="2" />
-
-        {/* Cheeks */}
-        <ellipse cx="34" cy="70" rx="6" ry="3.8" fill="#FF8A65" opacity="0.55" />
-        <ellipse cx="86" cy="70" rx="6" ry="3.8" fill="#FF8A65" opacity="0.55" />
-
-        {/* Eyes */}
-        <circle cx="44" cy="61" r="8" fill="#FFFFFF" stroke="#1B2A4A" strokeWidth="2.8" />
-        <circle cx="45.5" cy="61" r="4.2" fill="#1B2A4A" />
-        <circle cx="47" cy="59" r="1.5" fill="#FFFFFF" />
-
-        <circle cx="76" cy="61" r="8" fill="#FFFFFF" stroke="#1B2A4A" strokeWidth="2.8" />
-        <circle cx="74.5" cy="61" r="4.2" fill="#1B2A4A" />
-        <circle cx="76" cy="59" r="1.5" fill="#FFFFFF" />
-
-        {/* Nose & Smile */}
-        <polygon points="56,68 64,68 60,72" fill="#1B2A4A" />
-        <path
-          d="M52 74 Q60 83 68 74"
-          fill="#F26444"
-          stroke="#1B2A4A"
-          strokeWidth="2.5"
+          d={`M${87} ${y + 7} L${90} ${y + 10} L${95} ${y + 4}`}
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="2"
           strokeLinecap="round"
+          strokeLinejoin="round"
         />
+        <rect x="106" y={y + 3} width={idx % 2 === 0 ? 50 : 42} height="7" rx="3.5" fill="#CBD5E1" />
+      </g>
+    ))}
 
-        {/* Whiskers */}
-        <line x1="15" y1="62" x2="27" y2="64" stroke="#1B2A4A" strokeWidth="3" strokeLinecap="round" />
-        <line x1="14" y1="71" x2="27" y2="70" stroke="#1B2A4A" strokeWidth="3" strokeLinecap="round" />
-        <line x1="105" y1="62" x2="93" y2="64" stroke="#1B2A4A" strokeWidth="3" strokeLinecap="round" />
-        <line x1="106" y1="71" x2="93" y2="70" stroke="#1B2A4A" strokeWidth="3" strokeLinecap="round" />
+    {/* Friendly character silhouette peeking / holding pen */}
+    <circle cx="176" cy="128" r="18" fill="#FFFFFF" stroke="#1E293B" strokeWidth="2.4" />
+    <path
+      d="M161 124 Q176 105 191 124"
+      fill="#1E293B"
+    />
+    <circle cx="171" cy="129" r="1.8" fill="#1E293B" />
+    <circle cx="181" cy="129" r="1.8" fill="#1E293B" />
+    <path d="M172 135 Q176 139 180 135" fill="none" stroke="#1E293B" strokeWidth="1.8" strokeLinecap="round" />
 
-        {/* Waving Paw */}
-        <ellipse
-          cx="22"
-          cy="89"
-          rx="10"
-          ry="8"
-          transform="rotate(-18 22 89)"
-          fill="#FFC83D"
-          stroke="#1B2A4A"
-          strokeWidth="3"
-        />
-      </svg>
-    </div>
-  );
-};
+    <path
+      d="M148 188 C148 158 162 150 176 150 C190 150 202 160 202 188 Z"
+      fill="#4FB6F8"
+      stroke="#1E293B"
+      strokeWidth="2.4"
+      strokeLinejoin="round"
+    />
+    {/* Pen arm */}
+    <path
+      d="M158 164 L132 146"
+      stroke="#1E293B"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+    />
+    <circle cx="130" cy="145" r="4" fill="#F6B744" stroke="#1E293B" strokeWidth="1.8" />
+  </svg>
+);
 
-export const SkyBackdropDecor: React.FC = () => (
-  <div className="pointer-events-none fixed inset-0 overflow-hidden no-print z-0" aria-hidden="true">
-    {/* Sparkle top right */}
-    <svg className="absolute top-6 right-8 w-10 h-10 text-[#FFD147]" viewBox="0 0 40 40" fill="currentColor">
-      <path d="M20 2 L24 16 L38 20 L24 24 L20 38 L16 24 L2 20 L16 16 Z" />
-    </svg>
-    {/* Sparkle bottom left */}
-    <svg className="absolute bottom-10 left-8 w-8 h-8 text-[#FFE082]" viewBox="0 0 40 40" fill="currentColor">
-      <path d="M20 2 L24 16 L38 20 L24 24 L20 38 L16 24 L2 20 L16 16 Z" />
-    </svg>
-    {/* Floating colorful dots */}
-    <div className="absolute top-28 left-6 w-4 h-4 rounded-full bg-[#FFD147]" />
-    <div className="absolute top-1/2 left-5 w-3.5 h-3.5 rounded-full bg-[#F26444]" />
-    <div className="absolute top-1/3 right-6 w-3.5 h-3.5 rounded-full bg-white/75" />
-    <div className="absolute bottom-28 right-8 w-4 h-4 rounded-full bg-[#FFD147]" />
+export const HeroBannerIllustration: React.FC<{ className?: string }> = ({ className = 'w-44 h-32' }) => (
+  <svg viewBox="0 0 220 150" className={className} aria-label="Ilustrasi Buat SPJ">
+    {/* Decorative soft rings */}
+    <circle cx="120" cy="78" r="64" fill="#FFFFFF" opacity="0.18" />
+    {/* Smartphone / Document board */}
+    <rect x="74" y="16" width="88" height="122" rx="16" fill="#FFFFFF" stroke="#1E293B" strokeWidth="2.4" />
+    <rect x="86" y="30" width="64" height="28" rx="8" fill="#F6B744" />
+    <circle cx="100" cy="44" r="7" fill="#FFFFFF" />
+    <rect x="112" y="39" width="30" height="4.5" rx="2" fill="#FFFFFF" />
+    <rect x="112" y="47" width="22" height="4" rx="2" fill="#FFFFFF" opacity="0.8" />
+
+    <rect x="86" y="66" width="64" height="28" rx="8" fill="#4FB6F8" />
+    <circle cx="100" cy="80" r="7" fill="#FFFFFF" />
+    <rect x="112" y="75" width="30" height="4.5" rx="2" fill="#FFFFFF" />
+    <rect x="112" y="83" width="24" height="4" rx="2" fill="#FFFFFF" opacity="0.8" />
+
+    <rect x="86" y="102" width="64" height="24" rx="8" fill="#53D3D1" />
+    <rect x="96" y="111" width="44" height="5" rx="2.5" fill="#FFFFFF" />
+
+    {/* Floating check badge */}
+    <circle cx="164" cy="44" r="16" fill="#53D3D1" stroke="#FFFFFF" strokeWidth="3" />
+    <path
+      d="M157 44 L162 49 L172 39"
+      fill="none"
+      stroke="#FFFFFF"
+      strokeWidth="2.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const UserAvatar: React.FC<{ kode: string; color?: string }> = ({ kode, color = '#4FB6F8' }) => (
+  <div
+    className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-sm text-white shadow-sm ring-4 ring-white shrink-0"
+    style={{ backgroundColor: color }}
+  >
+    {kode.slice(0, 3)}
   </div>
+);
+
+// Keep backwards-compatible export name if referenced elsewhere
+export const Mascot: React.FC<{ bubbleText?: string; size?: 'sm' | 'md' | 'lg' }> = () => (
+  <LoginIllustration className="w-28 h-28" />
 );

@@ -8,6 +8,7 @@ Aplikasi web untuk memudahkan pembuatan, pengelolaan, verifikasi, dan pencetakan
 Setiap bidang memiliki akun dan ruang data terpisah:
 | Bidang | Username Demo | Password Demo | Hak Akses |
 | :--- | :--- | :--- | :--- |
+| **Admin Utama** | `admin` | `admin123` | Generate/import pegawai dari Excel/Word, edit pegawai, ubah Pejabat TTD (Sekda, Asisten Ekbang, Kadishub, Bupati) & Kop Surat |
 | **Bidang Lalu Lintas** | `lalulintas` | `dishub123` | Kelola & cetak SPJ khusus Bidang Lalu Lintas |
 | **Bidang Angkutan** | `angkutan` | `dishub123` | Kelola & cetak SPJ khusus Bidang Angkutan |
 | **Bidang TSPK** | `tspk` | `dishub123` | Kelola & cetak SPJ khusus Bidang TSPK |

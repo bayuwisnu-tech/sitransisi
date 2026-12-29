@@ -54,74 +54,17 @@ const DOC_CARDS: {
   id: DocType;
   num: string;
   label: string;
-  bg: string;
-  border: string;
-  text: string;
+  color: string;
+  softBg: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
-  {
-    id: 'st',
-    num: '1',
-    label: 'Surat Tugas (ST)',
-    bg: 'bg-[#FFD147]',
-    border: 'border-[#D9A300]',
-    text: 'text-[#1B2A4A]',
-    icon: FileText,
-  },
-  {
-    id: 'sppd',
-    num: '2',
-    label: 'Blangko SPPD (SPD I & II)',
-    bg: 'bg-[#7378DF]',
-    border: 'border-[#4D52B8]',
-    text: 'text-white',
-    icon: ClipboardList,
-  },
-  {
-    id: 'tanda_terima',
-    num: '3',
-    label: 'Tanda Terima SPPD',
-    bg: 'bg-[#3AB879]',
-    border: 'border-[#228B56]',
-    text: 'text-white',
-    icon: Receipt,
-  },
-  {
-    id: 'rincian',
-    num: '4',
-    label: 'Rincian SPPD & Rampung',
-    bg: 'bg-[#1E5AA8]',
-    border: 'border-[#123D78]',
-    text: 'text-white',
-    icon: Calculator,
-  },
-  {
-    id: 'lampiran',
-    num: '5',
-    label: 'Lampiran (Surat Pernyataan)',
-    bg: 'bg-[#F26444]',
-    border: 'border-[#B83D20]',
-    text: 'text-white',
-    icon: Paperclip,
-  },
-  {
-    id: 'laporan',
-    num: '6',
-    label: 'Laporan Hasil Perjalanan',
-    bg: 'bg-[#1496A8]',
-    border: 'border-[#0D6B78]',
-    text: 'text-white',
-    icon: FileCheck2,
-  },
-  {
-    id: 'foto',
-    num: '7',
-    label: 'Foto Kegiatan SPPD',
-    bg: 'bg-[#8E5CD6]',
-    border: 'border-[#653AA5]',
-    text: 'text-white',
-    icon: Camera,
-  },
+  { id: 'st', num: '1', label: 'Surat Tugas (ST)', color: '#4FB6F8', softBg: '#EAF6FF', icon: FileText },
+  { id: 'sppd', num: '2', label: 'Blangko SPPD (SPD I & II)', color: '#7482D6', softBg: '#F0F2FD', icon: ClipboardList },
+  { id: 'tanda_terima', num: '3', label: 'Tanda Terima SPPD', color: '#53D3D1', softBg: '#EBFBF9', icon: Receipt },
+  { id: 'rincian', num: '4', label: 'Rincian SPPD & Rampung', color: '#F6B744', softBg: '#FFF7E6', icon: Calculator },
+  { id: 'lampiran', num: '5', label: 'Lampiran (Surat Pernyataan)', color: '#4FB6F8', softBg: '#EAF6FF', icon: Paperclip },
+  { id: 'laporan', num: '6', label: 'Laporan Hasil Perjalanan', color: '#53D3D1', softBg: '#EBFBF9', icon: FileCheck2 },
+  { id: 'foto', num: '7', label: 'Foto Kegiatan SPPD', color: '#7482D6', softBg: '#F0F2FD', icon: Camera },
 ];
 
 // Official-style SVG crests matching Pemkab Lampung Selatan & Dishub (Perhubungan)
@@ -274,7 +217,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
   const [verifNote, setVerifNote] = useState(spj.catatanVerifikasi || '');
   const [updatingMeta, setUpdatingMeta] = useState(false);
 
-  const isAdmin = user.role === 'admin_sekretariat';
+  const isAdmin = user.role === 'super_admin' || user.role === 'admin_sekretariat';
   const instansi = master.instansi;
   const bidang = master.bidangList.find((b) => b.id === spj.bidangId) || master.bidangList[0];
   const pejabat: PejabatPenandatangan =
@@ -400,20 +343,21 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
   return (
     <div className="space-y-5">
       {/* Top Action Bar (hidden when printing) */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 bg-[#FEF9EA] p-4 rounded-3xl border-2 border-[#1B2A4A]/12">
+      <div className="no-print soft-card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 rounded-3xl">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="tactile-card px-3.5 py-2 rounded-2xl bg-white border-2 border-b-4 border-[#1B2A4A]/20 font-display font-bold text-xs sm:text-sm text-[#1B2A4A] flex items-center gap-1.5 cursor-pointer"
+            className="soft-pill w-10 h-10 rounded-full bg-[#F4F8FD] hover:bg-[#EAF6FF] text-slate-600 hover:text-[#4FB6F8] flex items-center justify-center cursor-pointer shrink-0"
+            aria-label="Kembali"
           >
-            <ArrowLeft className="w-4 h-4" /> Kembali
+            <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <div className="text-xs font-extrabold text-[#1B2A4A]/60 uppercase">
+            <div className="text-xs font-bold text-[#4FB6F8]">
               {bidang.nama} • {spj.nomorSPPD}
             </div>
-            <h2 className="font-display font-bold text-base sm:text-lg text-[#1B2A4A] line-clamp-1">
+            <h2 className="font-extrabold text-base sm:text-lg text-[#1E293B] line-clamp-1">
               {spj.peruntukan}
             </h2>
           </div>
@@ -423,39 +367,39 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
           <button
             type="button"
             onClick={() => onEdit(spj)}
-            className="tactile-card px-4 py-2 rounded-2xl bg-[#FFD147] text-[#1B2A4A] font-display font-bold text-xs sm:text-sm border-b-4 border-[#D9A300] flex items-center gap-1.5 cursor-pointer"
+            className="soft-pill px-4 py-2.5 rounded-full bg-[#FFF7E6] hover:bg-[#F6B744] text-[#C27803] hover:text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
           >
-            <Edit3 className="w-4 h-4" /> Edit Data
+            <Edit3 className="w-3.5 h-3.5" /> Edit Data
           </button>
           <button
             type="button"
             onClick={() => handlePrint()}
-            className="tactile-card px-4 py-2 rounded-2xl bg-[#1E5AA8] text-white font-display font-bold text-xs sm:text-sm border-b-4 border-[#123D78] flex items-center gap-1.5 cursor-pointer"
+            className="soft-pill px-4 py-2.5 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs shadow-[0_6px_16px_rgba(79,182,248,0.28)] flex items-center gap-1.5 cursor-pointer"
           >
-            <Printer className="w-4 h-4" /> Cetak Dokumen Ini
+            <Printer className="w-3.5 h-3.5" /> Cetak Dokumen Ini
           </button>
           <button
             type="button"
             onClick={() => handlePrint('all')}
-            className="tactile-card px-4 py-2 rounded-2xl bg-[#3AB879] text-white font-display font-bold text-xs sm:text-sm border-b-4 border-[#228B56] flex items-center gap-1.5 cursor-pointer"
+            className="soft-pill px-4 py-2.5 rounded-full bg-[#53D3D1] hover:bg-[#3FC2BF] text-white font-bold text-xs shadow-[0_6px_16px_rgba(83,211,209,0.28)] flex items-center gap-1.5 cursor-pointer"
           >
-            <Layers className="w-4 h-4" /> Cetak Semua 7 Berkas
+            <Layers className="w-3.5 h-3.5" /> Cetak Semua 7 Berkas
           </button>
         </div>
       </div>
 
       {/* Special SRIKANDI banner if Penandatangan is Bupati */}
       {spj.penandatanganId === 'bupati' && (
-        <div className="no-print p-4 rounded-3xl bg-[#FFF1EE] border-2 border-[#F26444] flex flex-wrap items-center justify-between gap-3">
+        <div className="no-print p-4 rounded-3xl bg-[#FFF8EB] border border-[#F6B744]/50 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#F26444] text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-full bg-[#F6B744] text-white flex items-center justify-center shrink-0">
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div>
-              <div className="font-display font-bold text-sm text-[#9E280E]">
+              <div className="font-bold text-sm text-[#9A5B04]">
                 Surat Tugas TTD Bupati — Proses melalui Aplikasi SRIKANDI
               </div>
-              <div className="text-xs text-[#7D2410] mt-0.5">
+              <div className="text-xs text-[#9A5B04]/85 mt-0.5">
                 Status saat ini:{' '}
                 <strong className="uppercase">
                   {spj.srikandiStatus === 'selesai_tte'
@@ -473,7 +417,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
               disabled={updatingMeta}
               value={spj.srikandiStatus}
               onChange={(e) => handleUpdateSrikandi(e.target.value as SrikandiStatus)}
-              className="px-3 py-2 rounded-xl bg-white border-2 border-[#F26444]/40 text-xs font-bold text-[#1B2A4A]"
+              className="px-3.5 py-2 rounded-full bg-white border border-[#F6B744]/50 text-xs font-bold text-[#1E293B]"
             >
               <option value="menunggu_pengajuan">Menunggu Pengajuan Srikandi</option>
               <option value="diajukan">Sudah Diajukan di Srikandi</option>
@@ -483,7 +427,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
               href={instansi.srikandiUrl || 'https://srikandi.arsip.go.id'}
               target="_blank"
               rel="noreferrer"
-              className="tactile-card px-3.5 py-2 rounded-xl bg-[#F26444] text-white font-display font-bold text-xs border-b-3 border-[#B83D20] flex items-center gap-1.5"
+              className="soft-pill px-4 py-2 rounded-full bg-[#F6B744] hover:bg-[#E5A32E] text-white font-bold text-xs flex items-center gap-1.5"
             >
               Buka SRIKANDI <ExternalLink className="w-3.5 h-3.5" />
             </a>
@@ -493,14 +437,16 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
 
       {/* Sekretariat Verification Panel */}
       {isAdmin && (
-        <div className="no-print p-4 rounded-3xl bg-[#EEF7FF] border-2 border-[#1E5AA8]/30 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <ShieldCheck className="w-6 h-6 text-[#1E5AA8] shrink-0" />
+        <div className="no-print soft-card p-4 rounded-3xl flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-full bg-[#EAF6FF] text-[#4FB6F8] flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5" />
+            </span>
             <div>
-              <div className="font-display font-bold text-sm text-[#1E5AA8]">
-                Panel Verifikasi Transparansi Sekretariat
+              <div className="font-bold text-sm text-[#1E293B]">
+                Verifikasi Transparansi Sekretariat
               </div>
-              <div className="text-xs text-[#1B2A4A]/70">
+              <div className="text-xs text-slate-400">
                 Verifikasi kelengkapan 7 berkas SPJ SPPD dari {bidang.nama}.
               </div>
             </div>
@@ -511,33 +457,33 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
               value={verifNote}
               onChange={(e) => setVerifNote(e.target.value)}
               placeholder="Catatan verifikasi Sekretariat..."
-              className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-white border border-[#1E5AA8]/30 text-xs font-semibold"
+              className="flex-1 min-w-[180px] px-4 py-2 rounded-full bg-[#F4F8FD] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#4FB6F8]/40"
             />
             <button
               type="button"
               disabled={updatingMeta}
               onClick={() => handleVerifikasi('terverifikasi')}
-              className="tactile-card px-3.5 py-1.5 rounded-xl bg-[#3AB879] text-white font-display font-bold text-xs border-b-3 border-[#228B56] cursor-pointer flex items-center gap-1"
+              className="soft-pill px-4 py-2 rounded-full bg-[#53D3D1] hover:bg-[#3FC2BF] text-white font-bold text-xs cursor-pointer flex items-center gap-1"
             >
-              <CheckCircle2 className="w-3.5 h-3.5" /> Setujui / Verifikasi
+              <CheckCircle2 className="w-3.5 h-3.5" /> Setujui
             </button>
             <button
               type="button"
               disabled={updatingMeta}
               onClick={() => handleVerifikasi('revisi')}
-              className="tactile-card px-3.5 py-1.5 rounded-xl bg-[#F26444] text-white font-display font-bold text-xs border-b-3 border-[#B83D20] cursor-pointer"
+              className="soft-pill px-4 py-2 rounded-full bg-rose-50 hover:bg-rose-500 text-rose-600 hover:text-white font-bold text-xs cursor-pointer"
             >
-              Minta Revisi
+              Revisi
             </button>
           </div>
         </div>
       )}
 
-      {/* Main Split: 7 Tactile Document Cards + Official A4 Print Preview */}
+      {/* Main Split: 7 Clean Pastel Document Selector Cards + Official A4 Print Preview */}
       <div className="grid lg:grid-cols-12 gap-6 items-start">
-        <div className="no-print lg:col-span-3 space-y-2.5 lg:sticky lg:top-4">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-[#1B2A4A]/65 px-1">
-            Kelengkapan 7 Berkas SPJ SPPD
+        <div className="no-print lg:col-span-3 space-y-2 lg:sticky lg:top-20">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-400 px-1 mb-1">
+            7 Berkas Resmi SPJ SPPD
           </div>
           {DOC_CARDS.map((card) => {
             const Icon = card.icon;
@@ -547,27 +493,41 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                 key={card.id}
                 type="button"
                 onClick={() => setActiveDoc(card.id)}
-                className={`tactile-card w-full px-4 py-3 rounded-2xl border-b-4 ${card.bg} ${card.border} ${card.text} flex items-center justify-between gap-2.5 cursor-pointer text-left ${
+                className={`soft-pill w-full p-3 rounded-2xl flex items-center justify-between gap-2.5 cursor-pointer text-left ${
                   isSelected
-                    ? 'ring-4 ring-[#1B2A4A]/35 translate-x-1'
-                    : 'opacity-90 hover:opacity-100'
+                    ? 'bg-[#4FB6F8] text-white shadow-[0_10px_24px_rgba(79,182,248,0.32)]'
+                    : 'bg-white text-[#1E293B] shadow-[0_4px_14px_rgba(30,64,115,0.04)] hover:bg-[#F8FBFF]'
                 }`}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-black/15 flex items-center justify-center shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                    style={{
+                      backgroundColor: isSelected ? 'rgba(255,255,255,0.22)' : card.softBg,
+                      color: isSelected ? '#FFFFFF' : card.color,
+                    }}
+                  >
                     <Icon className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[10px] font-extrabold uppercase opacity-80">
+                    <div
+                      className={`text-[10px] font-bold uppercase ${
+                        isSelected ? 'text-white/80' : 'text-slate-400'
+                      }`}
+                    >
                       Berkas #{card.num}
                     </div>
-                    <div className="font-display font-bold text-sm leading-tight truncate">
+                    <div className="font-bold text-xs sm:text-sm leading-tight truncate">
                       {card.label}
                     </div>
                   </div>
                 </div>
                 {card.id === 'foto' && (
-                  <span className="bg-white/25 text-[11px] font-extrabold px-2 py-0.5 rounded-lg shrink-0">
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                      isSelected ? 'bg-white/25 text-white' : 'bg-[#F0F2FD] text-[#7482D6]'
+                    }`}
+                  >
                     {allPhotos.length}
                   </span>
                 )}
@@ -578,10 +538,10 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
           <button
             type="button"
             onClick={() => setActiveDoc('all')}
-            className={`tactile-card w-full px-4 py-3 rounded-2xl border-2 border-b-4 font-display font-bold text-xs flex items-center justify-center gap-2 cursor-pointer ${
+            className={`soft-pill w-full px-4 py-3 rounded-full font-bold text-xs flex items-center justify-center gap-2 cursor-pointer mt-2 ${
               activeDoc === 'all'
-                ? 'bg-[#1B2A4A] text-white border-black'
-                : 'bg-white text-[#1B2A4A] border-[#1B2A4A]/20 hover:bg-[#FEF9EA]'
+                ? 'bg-[#1E293B] text-white shadow-md'
+                : 'bg-white text-slate-600 shadow-[0_4px_14px_rgba(30,64,115,0.05)] hover:bg-slate-50'
             }`}
           >
             <Layers className="w-4 h-4" /> Tampilkan Semua 7 Berkas

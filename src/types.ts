@@ -23,7 +23,7 @@ export interface UserSession {
   bidangId: BidangId;
   bidangNama: string;
   bidangKode: string;
-  role: 'bidang' | 'admin_sekretariat';
+  role: 'bidang' | 'admin_sekretariat' | 'super_admin';
   color: string;
 }
 

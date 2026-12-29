@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   UserPlus,
   Trash2,
   AlertTriangle,
@@ -16,6 +17,7 @@ import {
   Plus,
   BookOpen,
   Save,
+  Search,
 } from 'lucide-react';
 import type {
   BidangId,
@@ -45,6 +47,9 @@ interface SpjFormPageProps {
   onSaved: (spj: SpjRecord) => void;
   onMasterRefresh: () => void;
 }
+
+type FormStep = 'utama' | 'biaya' | 'laporan' | 'foto';
+const STEP_ORDER: FormStep[] = ['utama', 'biaya', 'laporan', 'foto'];
 
 async function compressImageToDataUrl(file: File, maxWidth = 1280): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -80,9 +85,9 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
   onMasterRefresh,
 }) => {
   const isEdit = Boolean(initialSpj);
-  const isAdmin = user.role === 'admin_sekretariat';
+  const isAdmin = user.role === 'super_admin' || user.role === 'admin_sekretariat';
 
-  const [activeTab, setActiveTab] = useState<'utama' | 'biaya' | 'laporan' | 'foto'>('utama');
+  const [activeTab, setActiveTab] = useState<FormStep>('utama');
   const [saving, setSaving] = useState(false);
   const [savingDasar, setSavingDasar] = useState(false);
   const [dasarSavedNotice, setDasarSavedNotice] = useState('');
@@ -125,7 +130,6 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
   const [newDasarInput, setNewDasarInput] = useState('');
   const [saveDasarAsDefault, setSaveDasarAsDefault] = useState(true);
 
-  // When Sekretariat switches bidang on Create form, load that bidang's saved Dasar Surat!
   useEffect(() => {
     if (!isEdit) {
       setDasarSuratList(getSavedDasarForBidang(bidangId));
@@ -161,7 +165,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
       '2.15.01.2.06.09.5.1.02.04.01.0001'
   );
 
-  // Quick-add custom employee state
+  // Quick-add custom employee
   const [quickNama, setQuickNama] = useState('');
   const [quickNip, setQuickNip] = useState('');
   const [quickPangkat, setQuickPangkat] = useState('');
@@ -184,9 +188,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
     initialSpj?.rincianBiaya?.jumlahMalam ?? Math.max(0, lamaHari - 1)
   );
   const [representasi, setRepresentasi] = useState(initialSpj?.rincianBiaya?.representasi ?? 0);
-  const [pengeluaranRiil, setPengeluaranRiil] = useState(
-    initialSpj?.rincianBiaya?.pengeluaranRiil || []
-  );
+  const [pengeluaranRiil] = useState(initialSpj?.rincianBiaya?.pengeluaranRiil || []);
 
   // Laporan Hasil States
   const [instansiPenyelenggara, setInstansiPenyelenggara] = useState(
@@ -207,9 +209,23 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
     initialSpj?.fotoKegiatan || []
   );
 
+  // Live employee search & scope filter (search across ALL Dishub pegawai imported by Admin Utama!)
+  const [pegawaiQuery, setPegawaiQuery] = useState('');
+  const [pegawaiScope, setPegawaiScope] = useState<'all' | 'bidang'>('all');
+
   const availablePegawai = useMemo(() => {
-    return master.pegawai.filter((p) => !isAdmin || p.bidangId === bidangId || !p.bidangId);
-  }, [master.pegawai, isAdmin, bidangId]);
+    const q = pegawaiQuery.trim().toLowerCase();
+    return master.pegawai.filter((p) => {
+      if (pegawaiScope === 'bidang' && p.bidangId && p.bidangId !== bidangId) return false;
+      if (!q) return true;
+      return (
+        p.nama.toLowerCase().includes(q) ||
+        p.nip.toLowerCase().includes(q) ||
+        p.pangkat.toLowerCase().includes(q) ||
+        p.jabatan.toLowerCase().includes(q)
+      );
+    });
+  }, [master.pegawai, pegawaiScope, bidangId, pegawaiQuery]);
 
   const biayaPreview = useMemo(() => {
     return hitungTotalBiaya({
@@ -292,7 +308,6 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
     setQuickTglLahir('');
   };
 
-  // Add / Remove / Persist Dasar Surat per Bidang
   const handleAddDasarSurat = async () => {
     const text = newDasarInput.trim();
     if (!text) return;
@@ -304,7 +319,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
       try {
         await api.saveDasarSurat(bidangId, updated);
         onMasterRefresh();
-        setDasarSavedNotice('Dasar surat otomatis tersimpan untuk surat berikutnya.');
+        setDasarSavedNotice('Dasar surat tersimpan otomatis untuk surat berikutnya.');
         setTimeout(() => setDasarSavedNotice(''), 2500);
       } finally {
         setSavingDasar(false);
@@ -456,7 +471,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
         penginapanPerMalam: Number(penginapanPerMalam) || 0,
         jumlahMalam: Number(jumlahMalam) || 0,
         representasi: Number(representasi) || 0,
-        pengeluaranRiil: pengeluaranRiil.filter((r) => r.uraian.trim() || r.jumlah > 0),
+        pengeluaranRiil,
       },
       laporanHasil: {
         instansiPenyelenggara: instansiPenyelenggara.trim() || tempatTujuan.trim() || '-',
@@ -499,60 +514,45 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
   const isBupati = penandatanganId === 'bupati';
   const currentBidangName =
     master.bidangList.find((b) => b.id === bidangId)?.nama || user.bidangNama;
+  const currentStepIdx = STEP_ORDER.indexOf(activeTab);
+
+  const inputCls =
+    'w-full px-4 py-3 rounded-2xl bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-sm font-semibold text-[#1E293B] transition';
 
   return (
     <div className="space-y-6 no-print">
-      {/* Page Top Bar (Full Page, NOT a Popup!) */}
-      <div className="bg-[#FEF5D6] rounded-3xl border-2 border-[#FFD147] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
+      {/* Clean Page Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="tactile-card px-4 py-2.5 rounded-2xl bg-white border-2 border-b-4 border-[#1B2A4A]/20 font-display font-bold text-sm text-[#1B2A4A] flex items-center gap-1.5 cursor-pointer"
+            className="soft-pill w-10 h-10 rounded-full bg-white shadow-sm border border-slate-100 text-slate-600 hover:text-[#4FB6F8] flex items-center justify-center cursor-pointer"
+            aria-label="Kembali"
           >
-            <ArrowLeft className="w-4 h-4" /> Kembali
+            <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="bg-[#FFD147] text-[#1B2A4A] font-display font-bold text-xs px-3 py-0.5 rounded-full border-b-2 border-[#D9A300]">
-                {isEdit ? 'EDIT SPJ SPPD' : 'BUAT SPJ SPPD BARU'}
-              </span>
-              <span className="text-xs font-bold text-[#1B2A4A]/65">
-                {currentBidangName} • Input 1× → 7 Dokumen Resmi Siap Cetak
-              </span>
+            <div className="text-xs font-bold text-[#4FB6F8]">
+              {isEdit ? 'Edit SPJ SPPD' : 'Buat SPJ SPPD Baru'} • {currentBidangName}
             </div>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1B2A4A] mt-0.5">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[#1E293B]">
               Formulir Pembuatan SPJ Perjalanan Dinas
             </h2>
           </div>
         </div>
 
-        {/* Colorful Section Tabs */}
-        <div className="flex flex-wrap gap-2">
+        {/* Circular-Icon Step Pills matching reference design */}
+        <div className="flex flex-wrap items-center gap-2">
           {[
-            {
-              id: 'utama',
-              label: '1. Surat Tugas & Dasar',
-              icon: FileText,
-              activeBg: 'bg-[#F26444] text-white border-[#B83D20]',
-            },
-            {
-              id: 'biaya',
-              label: '2. Rincian Biaya',
-              icon: Wallet,
-              activeBg: 'bg-[#FFD147] text-[#1B2A4A] border-[#D9A300]',
-            },
-            {
-              id: 'laporan',
-              label: '3. Laporan Hasil',
-              icon: Sparkles,
-              activeBg: 'bg-[#3AB879] text-white border-[#228B56]',
-            },
+            { id: 'utama', label: '1. Surat Tugas & Dasar', icon: FileText, color: '#4FB6F8' },
+            { id: 'biaya', label: '2. Rincian Biaya', icon: Wallet, color: '#F6B744' },
+            { id: 'laporan', label: '3. Laporan Hasil', icon: Sparkles, color: '#53D3D1' },
             {
               id: 'foto',
-              label: `4. Foto Kegiatan (${fotoKegiatan.length})`,
+              label: `4. Foto (${fotoKegiatan.length})`,
               icon: Camera,
-              activeBg: 'bg-[#7378DF] text-white border-[#4D52B8]',
+              color: '#7482D6',
             },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -561,14 +561,22 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`tactile-card px-3.5 py-2 rounded-2xl font-display font-bold text-xs sm:text-sm border-b-4 flex items-center gap-1.5 cursor-pointer ${
+                onClick={() => setActiveTab(tab.id as FormStep)}
+                className={`soft-pill pl-1.5 pr-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 cursor-pointer ${
                   active
-                    ? tab.activeBg
-                    : 'bg-white text-[#1B2A4A]/70 border-[#DFDCD0] hover:bg-[#FFF9E6]'
+                    ? 'bg-[#4FB6F8] text-white shadow-[0_8px_20px_rgba(79,182,248,0.3)]'
+                    : 'bg-white text-slate-600 shadow-[0_4px_12px_rgba(30,64,115,0.04)] hover:bg-slate-50'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <span
+                  className="w-7 h-7 rounded-full flex items-center justify-center"
+                  style={{
+                    backgroundColor: active ? '#FFFFFF' : tab.color,
+                    color: active ? '#4FB6F8' : '#FFFFFF',
+                  }}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                </span>
                 {tab.label}
               </button>
             );
@@ -576,24 +584,23 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
         </div>
       </div>
 
-      {/* Form Body (Full Page Layout) */}
       <form onSubmit={handleSubmit} className="space-y-6">
         {error && (
-          <div className="p-4 rounded-2xl bg-[#FFE5DF] border-2 border-[#F26444] text-[#9E280E] text-sm font-bold flex items-center gap-2">
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 text-sm font-semibold flex items-center gap-2.5">
             <AlertTriangle className="w-5 h-5 shrink-0" />
             {error}
           </div>
         )}
 
-        {/* TAB 1: UTAMA */}
+        {/* STEP 1: UTAMA */}
         {activeTab === 'utama' && (
           <div className="space-y-6">
             {isAdmin && !isEdit && (
-              <div className="p-4 rounded-2xl bg-[#EEF7FF] border-2 border-[#1E5AA8]/25">
-                <label className="block text-xs font-extrabold uppercase text-[#1E5AA8] mb-2">
-                  Pilih Bidang Pembuat SPJ (Hak Akses Sekretariat)
+              <div className="soft-card rounded-3xl p-5">
+                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">
+                  Pilih Bidang Pembuat SPJ (Akses Sekretariat)
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {master.bidangList.map((b) => (
                     <button
                       key={b.id}
@@ -602,10 +609,10 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                         setBidangId(b.id);
                         setKodeRekening(b.kodeRekening);
                       }}
-                      className={`px-3 py-2.5 rounded-xl text-xs font-bold border-2 cursor-pointer ${
+                      className={`soft-pill px-4 py-2.5 rounded-2xl text-xs font-bold cursor-pointer ${
                         bidangId === b.id
-                          ? 'bg-[#1E5AA8] text-white border-[#1B2A4A]'
-                          : 'bg-white text-[#1B2A4A] border-[#1B2A4A]/15'
+                          ? 'bg-[#4FB6F8] text-white shadow-[0_6px_16px_rgba(79,182,248,0.3)]'
+                          : 'bg-[#F4F8FD] text-slate-600 hover:bg-slate-100'
                       }`}
                     >
                       {b.nama}
@@ -616,53 +623,106 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
             )}
 
             {/* 1. NAMA PEGAWAI */}
-            <div className="p-5 sm:p-6 rounded-3xl bg-[#FEF9EA] border-2 border-[#FFD147]">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <h3 className="font-display font-bold text-lg text-[#1B2A4A] flex items-center gap-2">
-                  <span className="w-7 h-7 rounded-full bg-[#FFD147] text-[#1B2A4A] text-xs flex items-center justify-center font-extrabold">
+            <div className="soft-card rounded-3xl p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-3">
+                  <span className="w-8 h-8 rounded-full bg-[#EAF6FF] text-[#4FB6F8] font-extrabold text-sm flex items-center justify-center">
                     1
                   </span>
-                  Masukkan Nama Pegawai yang Ditugaskan
-                </h3>
-                <span className="text-xs font-bold text-[#1B2A4A]/70 bg-white px-3 py-1 rounded-full border border-[#FFD147]">
+                  <div>
+                    <h3 className="font-extrabold text-base text-[#1E293B]">
+                      Nama Pegawai yang Ditugaskan
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Klik nama dari daftar {currentBidangName} atau ketik pegawai baru di bawah.
+                    </p>
+                  </div>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-[#EAF6FF] text-[#1C7ED6] text-xs font-bold">
                   Terpilih: {selectedPegawai.length} orang
                 </span>
               </div>
 
-              {availablePegawai.length > 0 && (
-                <div className="mb-4">
-                  <div className="text-xs font-bold text-[#1B2A4A]/65 mb-2">
-                    Klik nama pegawai {currentBidangName} untuk memilih cepat:
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {availablePegawai.map((p) => {
-                      const checked = selectedPegawai.some(
-                        (sp) => sp.id === p.id || sp.nama.toLowerCase() === p.nama.toLowerCase()
-                      );
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => toggleMasterPegawai(p)}
-                          className={`px-3.5 py-2 rounded-xl text-xs font-bold border-2 transition cursor-pointer flex items-center gap-1.5 ${
-                            checked
-                              ? 'bg-[#1E5AA8] text-white border-[#1B2A4A]'
-                              : 'bg-white text-[#1B2A4A] border-[#1B2A4A]/15 hover:border-[#1E5AA8]'
-                          }`}
-                        >
-                          {checked && <CheckCircle2 className="w-3.5 h-3.5" />}
-                          {p.nama}
-                        </button>
-                      );
-                    })}
-                  </div>
+              {/* Live Search Pegawai from Admin Utama Directory */}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative flex-1 min-w-[220px]">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={pegawaiQuery}
+                    onChange={(e) => setPegawaiQuery(e.target.value)}
+                    placeholder="Cari nama, NIP, pangkat, atau jabatan pegawai..."
+                    className="w-full pl-11 pr-4 py-2.5 rounded-full bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-sm font-semibold text-[#1E293B]"
+                  />
+                </div>
+                <div className="flex items-center gap-1 bg-[#F4F8FD] p-1 rounded-full">
+                  <button
+                    type="button"
+                    onClick={() => setPegawaiScope('all')}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
+                      pegawaiScope === 'all'
+                        ? 'bg-[#4FB6F8] text-white'
+                        : 'text-slate-500 hover:text-[#1E293B]'
+                    }`}
+                  >
+                    Semua Pegawai ({master.pegawai.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPegawaiScope('bidang')}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
+                      pegawaiScope === 'bidang'
+                        ? 'bg-[#4FB6F8] text-white'
+                        : 'text-slate-500 hover:text-[#1E293B]'
+                    }`}
+                  >
+                    {currentBidangName}
+                  </button>
+                </div>
+              </div>
+
+              {availablePegawai.length > 0 ? (
+                <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1">
+                  {availablePegawai.map((p) => {
+                    const checked = selectedPegawai.some(
+                      (sp) => sp.id === p.id || sp.nama.toLowerCase() === p.nama.toLowerCase()
+                    );
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => toggleMasterPegawai(p)}
+                        className={`soft-pill px-3.5 py-2 rounded-2xl text-left text-xs font-bold flex items-center gap-2 cursor-pointer ${
+                          checked
+                            ? 'bg-[#4FB6F8] text-white shadow-[0_6px_14px_rgba(79,182,248,0.28)]'
+                            : 'bg-[#F4F8FD] text-slate-700 hover:bg-[#EAF6FF] hover:text-[#1C7ED6]'
+                        }`}
+                      >
+                        {checked && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
+                        <div>
+                          <div>{p.nama}</div>
+                          <div
+                            className={`text-[10px] font-medium ${
+                              checked ? 'text-white/85' : 'text-slate-400'
+                            }`}
+                          >
+                            {p.jabatan} {p.nip !== '-' ? `• ${p.nip}` : ''}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="text-xs text-slate-400 italic py-2">
+                  Tidak ada pegawai yang cocok dengan pencarian &ldquo;{pegawaiQuery}&rdquo;. Anda dapat menambahkannya manual di bawah.
                 </div>
               )}
 
-              <div className="p-4 rounded-2xl bg-white border-2 border-[#1B2A4A]/10 space-y-3">
-                <div className="text-xs font-extrabold text-[#1B2A4A]/70 flex items-center gap-1.5">
-                  <UserPlus className="w-4 h-4 text-[#F26444]" />
-                  Atau ketik nama pegawai baru secara langsung:
+              <div className="p-4 rounded-2xl bg-[#F8FBFF] border border-slate-100 space-y-3">
+                <div className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
+                  <UserPlus className="w-4 h-4 text-[#4FB6F8]" />
+                  Ketik nama pegawai baru secara langsung:
                 </div>
                 <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                   <input
@@ -670,54 +730,54 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                     value={quickNama}
                     onChange={(e) => setQuickNama(e.target.value)}
                     placeholder="Nama Lengkap & Gelar (Wajib)"
-                    className="lg:col-span-2 px-3.5 py-2.5 rounded-xl border-2 border-[#1B2A4A]/15 text-sm font-semibold focus:border-[#1E5AA8] focus:outline-none"
+                    className="lg:col-span-2 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold"
                   />
                   <input
                     type="text"
                     value={quickNip}
                     onChange={(e) => setQuickNip(e.target.value)}
                     placeholder="NIP (opsional)"
-                    className="px-3.5 py-2.5 rounded-xl border-2 border-[#1B2A4A]/15 text-sm font-semibold focus:border-[#1E5AA8] focus:outline-none"
+                    className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold"
                   />
                   <input
                     type="text"
                     value={quickPangkat}
                     onChange={(e) => setQuickPangkat(e.target.value)}
                     placeholder="Pangkat / Golongan"
-                    className="px-3.5 py-2.5 rounded-xl border-2 border-[#1B2A4A]/15 text-sm font-semibold focus:border-[#1E5AA8] focus:outline-none"
+                    className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold"
                   />
                   <input
                     type="text"
                     value={quickJabatan}
                     onChange={(e) => setQuickJabatan(e.target.value)}
                     placeholder="Jabatan"
-                    className="px-3.5 py-2.5 rounded-xl border-2 border-[#1B2A4A]/15 text-sm font-semibold focus:border-[#1E5AA8] focus:outline-none"
+                    className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold"
                   />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <div className="flex flex-wrap items-center gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <input
                       type="text"
                       value={quickTglLahir}
                       onChange={(e) => setQuickTglLahir(e.target.value)}
                       placeholder="Tanggal Lahir (opsional, untuk Pengikut SPD)"
-                      className="px-3 py-1.5 rounded-xl border border-[#1B2A4A]/20 text-xs font-semibold w-72"
+                      className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium w-72"
                     />
-                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#1B2A4A]/75 cursor-pointer">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={saveToMaster}
                         onChange={(e) => setSaveToMaster(e.target.checked)}
-                        className="rounded accent-[#3AB879]"
+                        className="rounded accent-[#4FB6F8]"
                       />
-                      Simpan ke master pegawai {currentBidangName}
+                      Simpan ke daftar pegawai {currentBidangName}
                     </label>
                   </div>
                   <button
                     type="button"
                     onClick={handleQuickAddPegawai}
                     disabled={!quickNama.trim()}
-                    className="tactile-card px-4 py-2 rounded-xl bg-[#3AB879] text-white font-display font-bold text-xs border-b-3 border-[#228B56] disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                    className="soft-pill px-4 py-2 rounded-full bg-[#53D3D1] hover:bg-[#3FC2BF] text-white font-bold text-xs disabled:opacity-40 cursor-pointer flex items-center gap-1"
                   >
                     <Plus className="w-4 h-4" /> Tambah Pegawai
                   </button>
@@ -725,19 +785,21 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
               </div>
 
               {selectedPegawai.length > 0 && (
-                <div className="mt-3 space-y-1.5">
+                <div className="space-y-2">
                   {selectedPegawai.map((p, idx) => (
                     <div
                       key={`${p.id}-${idx}`}
-                      className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-white border border-[#1B2A4A]/15 text-xs"
+                      className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-[#F4F8FD] text-xs"
                     >
                       <div>
-                        <span className="font-extrabold text-[#1B2A4A]">
+                        <span className="font-bold text-[#1E293B]">
                           {idx + 1}. {p.nama}
                         </span>
-                        <span className="text-[#1B2A4A]/65 ml-2">
+                        <span className="text-slate-500 ml-2">
                           NIP: {p.nip} • {p.pangkat} • {p.jabatan}
-                          {idx === 0 ? ' (Pelaksana Utama)' : ' (Pengikut)'}
+                        </span>
+                        <span className="ml-2 px-2 py-0.5 rounded-full bg-white text-[10px] font-bold text-[#4FB6F8]">
+                          {idx === 0 ? 'Utama' : 'Pengikut'}
                         </span>
                       </div>
                       <button
@@ -745,7 +807,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                         onClick={() =>
                           setSelectedPegawai((prev) => prev.filter((_, i) => i !== idx))
                         }
-                        className="text-[#F26444] hover:bg-[#FFE5DF] p-1 rounded-lg cursor-pointer"
+                        className="text-slate-400 hover:text-rose-500 p-1 rounded-lg cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -755,25 +817,27 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
               )}
             </div>
 
-            {/* 2. DASAR SURAT (INPUT MANUAL TIAP BIDANG — TERSIMPAN OTOMATIS!) */}
-            <div className="p-5 sm:p-6 rounded-3xl bg-[#FFF4EE] border-2 border-[#F26444]/60 space-y-3">
+            {/* 2. DASAR SURAT (PERSISTENT PER BIDANG) */}
+            <div className="soft-card rounded-3xl p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-display font-bold text-lg text-[#1B2A4A] flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-full bg-[#F26444] text-white text-xs flex items-center justify-center font-extrabold">
-                      2
-                    </span>
-                    Dasar Surat ({currentBidangName})
-                  </h3>
-                  <p className="text-xs text-[#1B2A4A]/70 mt-0.5 ml-9">
-                    Cukup 1× input, otomatis tersimpan untuk surat berikutnya di bidang ini. Anda tetap bisa menambah, mengedit, atau mengurangi poin kapan saja.
-                  </p>
+                <div className="flex items-center gap-3">
+                  <span className="w-8 h-8 rounded-full bg-[#FFF7E6] text-[#F6B744] font-extrabold text-sm flex items-center justify-center">
+                    2
+                  </span>
+                  <div>
+                    <h3 className="font-extrabold text-base text-[#1E293B]">
+                      Dasar Surat ({currentBidangName})
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Cukup 1× input, otomatis tersimpan untuk surat berikutnya. Bisa tambah atau kurangi kapan saja.
+                    </p>
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={handleSaveDasarNow}
                   disabled={savingDasar}
-                  className="tactile-card px-3.5 py-2 rounded-xl bg-[#F26444] text-white font-display font-bold text-xs border-b-3 border-[#B83D20] cursor-pointer flex items-center gap-1.5"
+                  className="soft-pill px-4 py-2 rounded-full bg-[#FFF7E6] hover:bg-[#F6B744] text-[#C27803] hover:text-white font-bold text-xs cursor-pointer flex items-center gap-1.5"
                 >
                   <Save className="w-3.5 h-3.5" />
                   {savingDasar ? 'Menyimpan...' : 'Simpan Dasar Bidang'}
@@ -781,16 +845,15 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
               </div>
 
               {dasarSavedNotice && (
-                <div className="px-3.5 py-2 rounded-xl bg-[#E3F7ED] border border-[#3AB879] text-[#146B40] text-xs font-bold flex items-center gap-1.5">
+                <div className="px-4 py-2.5 rounded-2xl bg-[#EBFBF9] text-[#0F8B8D] text-xs font-bold flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4" /> {dasarSavedNotice}
                 </div>
               )}
 
-              {/* Existing Dasar Surat numbered rows */}
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {dasarSuratList.map((item, idx) => (
-                  <div key={idx} className="flex items-start gap-2">
-                    <span className="mt-2.5 w-6 h-6 rounded-lg bg-[#F26444]/15 text-[#9E280E] font-extrabold text-xs flex items-center justify-center shrink-0">
+                  <div key={idx} className="flex items-start gap-2.5">
+                    <span className="mt-2.5 w-6 h-6 rounded-full bg-[#F4F8FD] text-slate-500 font-bold text-xs flex items-center justify-center shrink-0">
                       {idx + 1}
                     </span>
                     <textarea
@@ -801,12 +864,12 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                           prev.map((val, i) => (i === idx ? e.target.value : val))
                         )
                       }
-                      className="flex-1 px-3.5 py-2 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-medium focus:border-[#F26444] focus:outline-none"
+                      className="flex-1 px-4 py-2.5 rounded-2xl bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:outline-none text-sm font-medium text-[#1E293B]"
                     />
                     <button
                       type="button"
                       onClick={() => handleRemoveDasarSurat(idx)}
-                      className="mt-1.5 p-2 rounded-xl bg-white border border-[#F26444]/30 text-[#F26444] hover:bg-[#FFE5DF] cursor-pointer shrink-0"
+                      className="mt-2 p-2 rounded-full bg-[#F4F8FD] text-slate-400 hover:bg-rose-50 hover:text-rose-500 cursor-pointer shrink-0"
                       title="Kurangi / Hapus Dasar Surat"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -815,10 +878,9 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                 ))}
               </div>
 
-              {/* Add new Dasar Surat row */}
-              <div className="flex flex-col sm:flex-row gap-2 pt-1">
+              <div className="flex flex-col sm:flex-row gap-2.5">
                 <div className="relative flex-1">
-                  <BookOpen className="w-4 h-4 text-[#F26444] absolute left-3.5 top-3" />
+                  <BookOpen className="w-4 h-4 text-slate-400 absolute left-4 top-3.5" />
                   <input
                     type="text"
                     value={newDasarInput}
@@ -830,38 +892,45 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                       }
                     }}
                     placeholder="Ketik poin dasar surat baru (misal: Undangan / DPA / Perda / Surat Masuk)..."
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border-2 border-[#F26444]/40 text-sm font-semibold focus:border-[#F26444] focus:outline-none"
+                    className="w-full pl-11 pr-4 py-3 rounded-2xl bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:outline-none text-sm font-medium"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={handleAddDasarSurat}
                   disabled={!newDasarInput.trim()}
-                  className="tactile-card px-4 py-2.5 rounded-xl bg-[#3AB879] text-white font-display font-bold text-xs sm:text-sm border-b-3 border-[#228B56] disabled:opacity-40 cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                  className="soft-pill px-5 py-3 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs disabled:opacity-40 cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
                 >
-                  <Plus className="w-4 h-4" /> Tambah Dasar Surat
+                  <Plus className="w-4 h-4" /> Tambah Dasar
                 </button>
               </div>
 
-              <label className="inline-flex items-center gap-2 text-xs font-bold text-[#1B2A4A]/75 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={saveDasarAsDefault}
                   onChange={(e) => setSaveDasarAsDefault(e.target.checked)}
-                  className="rounded accent-[#F26444]"
+                  className="rounded accent-[#4FB6F8]"
                 />
                 Otomatis simpan daftar dasar surat ini untuk surat berikutnya di {currentBidangName}
               </label>
             </div>
 
             {/* 3. PENANDATANGAN SURAT TUGAS */}
-            <div className="p-5 sm:p-6 rounded-3xl bg-[#F3F4FF] border-2 border-[#7378DF]">
-              <h3 className="font-display font-bold text-lg text-[#1B2A4A] flex items-center gap-2 mb-3">
-                <span className="w-7 h-7 rounded-full bg-[#7378DF] text-white text-xs flex items-center justify-center font-extrabold">
+            <div className="soft-card rounded-3xl p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <span className="w-8 h-8 rounded-full bg-[#F0F2FD] text-[#7482D6] font-extrabold text-sm flex items-center justify-center">
                   3
                 </span>
-                Pilih Pejabat Penandatangan Surat Tugas (ST)
-              </h3>
+                <div>
+                  <h3 className="font-extrabold text-base text-[#1E293B]">
+                    Pejabat Penandatangan Surat Tugas (ST)
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Pilih pejabat penandatangan; Kop Surat &amp; alur SRIKANDI otomatis menyesuaikan.
+                  </p>
+                </div>
+              </div>
 
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {master.pejabatPenandatangan.map((pj) => {
@@ -871,27 +940,25 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                       key={pj.id}
                       type="button"
                       onClick={() => setPenandatanganId(pj.id)}
-                      className={`tactile-card text-left p-4 rounded-2xl border-2 border-b-4 transition cursor-pointer ${
+                      className={`soft-pill text-left p-4 rounded-2xl border transition cursor-pointer ${
                         selected
                           ? pj.useSrikandi
-                            ? 'bg-[#FFE5DF] border-[#F26444] ring-2 ring-[#F26444]/30'
-                            : 'bg-[#1E5AA8] text-white border-[#123D78]'
-                          : 'bg-white text-[#1B2A4A] border-[#1B2A4A]/15 hover:border-[#7378DF]'
+                            ? 'bg-[#FFF7E6] border-[#F6B744] ring-4 ring-[#F6B744]/20'
+                            : 'bg-[#4FB6F8] text-white border-[#4FB6F8] shadow-[0_10px_22px_rgba(79,182,248,0.3)]'
+                          : 'bg-[#F4F8FD] text-[#1E293B] border-transparent hover:bg-[#EAF6FF]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="font-display font-bold text-sm leading-snug">
-                          {pj.jabatanLabel}
-                        </div>
+                        <div className="font-bold text-sm leading-snug">{pj.jabatanLabel}</div>
                         {pj.useSrikandi && (
-                          <span className="shrink-0 bg-[#F26444] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">
+                          <span className="shrink-0 bg-[#F6B744] text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
                             SRIKANDI
                           </span>
                         )}
                       </div>
                       <div
-                        className={`text-xs mt-1.5 font-semibold ${
-                          selected && !pj.useSrikandi ? 'text-white/85' : 'text-[#1B2A4A]/70'
+                        className={`text-xs mt-1.5 font-medium ${
+                          selected && !pj.useSrikandi ? 'text-white/85' : 'text-slate-500'
                         }`}
                       >
                         {pj.nama}
@@ -902,33 +969,32 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
               </div>
 
               {isBupati && (
-                <div className="mt-4 p-4 rounded-2xl bg-[#FFF1EE] border-2 border-[#F26444] space-y-3">
+                <div className="p-4 rounded-2xl bg-[#FFF8EB] border border-[#F6B744]/60 space-y-3">
                   <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-[#F26444] text-white flex items-center justify-center shrink-0">
-                      <AlertTriangle className="w-5 h-5" />
+                    <div className="w-9 h-9 rounded-full bg-[#F6B744] text-white flex items-center justify-center shrink-0">
+                      <AlertTriangle className="w-4 h-4" />
                     </div>
                     <div className="flex-1">
-                      <div className="font-display font-bold text-sm text-[#9E280E]">
+                      <div className="font-bold text-sm text-[#9A5B04]">
                         Penandatangan Bupati — Wajib Urus Surat Tugas ke Aplikasi SRIKANDI!
                       </div>
-                      <p className="text-xs text-[#7D2410] mt-1 leading-relaxed">
-                        Karena Surat Tugas ditandatangani oleh <strong>Bupati</strong>, pengajuan
-                        nomor dan tanda tangan elektronik (TTE) Surat Tugas dilakukan melalui{' '}
-                        <strong>Aplikasi SRIKANDI</strong>. Dokumen SPPD lainnya tetap otomatis
-                        dibuat oleh SITRANSISI.
+                      <p className="text-xs text-[#9A5B04]/85 mt-0.5 leading-relaxed">
+                        Pengajuan nomor dan tanda tangan elektronik (TTE) Surat Tugas Bupati
+                        dilakukan melalui <strong>Aplikasi SRIKANDI</strong>. Dokumen SPPD lainnya
+                        tetap otomatis dibuat oleh SITRANSISI.
                       </p>
                     </div>
                   </div>
 
                   <div className="grid sm:grid-cols-3 gap-2.5 pt-1">
                     <div>
-                      <label className="block text-[11px] font-extrabold text-[#9E280E] mb-1">
+                      <label className="block text-[11px] font-bold text-[#9A5B04] mb-1">
                         Status Pengajuan SRIKANDI
                       </label>
                       <select
                         value={srikandiStatus}
                         onChange={(e) => setSrikandiStatus(e.target.value as SrikandiStatus)}
-                        className="w-full px-3 py-2 rounded-xl bg-white border-2 border-[#F26444]/40 text-xs font-bold text-[#1B2A4A]"
+                        className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#F6B744]/50 text-xs font-bold text-[#1E293B]"
                       >
                         <option value="menunggu_pengajuan">Menunggu Pengajuan Srikandi</option>
                         <option value="diajukan">Sudah Diajukan di Srikandi</option>
@@ -936,7 +1002,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-extrabold text-[#9E280E] mb-1">
+                      <label className="block text-[11px] font-bold text-[#9A5B04] mb-1">
                         Nomor ST Srikandi (jika sudah terbit)
                       </label>
                       <input
@@ -944,7 +1010,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                         value={srikandiNomor}
                         onChange={(e) => setSrikandiNomor(e.target.value)}
                         placeholder="Opsional, isi setelah terbit"
-                        className="w-full px-3 py-2 rounded-xl bg-white border-2 border-[#F26444]/40 text-xs font-bold text-[#1B2A4A]"
+                        className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#F6B744]/50 text-xs font-semibold text-[#1E293B]"
                       />
                     </div>
                     <div className="flex items-end">
@@ -952,10 +1018,9 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                         href={master.instansi.srikandiUrl || 'https://srikandi.arsip.go.id'}
                         target="_blank"
                         rel="noreferrer"
-                        className="tactile-card w-full py-2 px-3 rounded-xl bg-[#F26444] hover:bg-[#DC4E2E] text-white font-display font-bold text-xs border-b-3 border-[#B83D20] flex items-center justify-center gap-1.5"
+                        className="soft-pill w-full py-2.5 px-4 rounded-full bg-[#F6B744] hover:bg-[#E5A32E] text-white font-bold text-xs flex items-center justify-center gap-1.5"
                       >
-                        Buka Aplikasi SRIKANDI
-                        <ExternalLink className="w-3.5 h-3.5" />
+                        Buka Aplikasi SRIKANDI <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     </div>
                   </div>
@@ -963,215 +1028,215 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
               )}
             </div>
 
-            {/* 4. HARI, TANGGAL & JAM SURAT TUGAS */}
-            <div className="p-5 sm:p-6 rounded-3xl bg-[#EEFAF4] border-2 border-[#3AB879]">
-              <h3 className="font-display font-bold text-lg text-[#1B2A4A] flex items-center gap-2 mb-3">
-                <span className="w-7 h-7 rounded-full bg-[#3AB879] text-white text-xs flex items-center justify-center font-extrabold">
-                  4
-                </span>
-                Hari, Tanggal &amp; Jam Surat Tugas
-              </h3>
+            {/* 4. HARI, TANGGAL & JAM + 5. PERUNTUKAN */}
+            <div className="grid lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-5 soft-card rounded-3xl p-6 space-y-4">
+                <div className="flex items-center gap-3">
+                  <span className="w-8 h-8 rounded-full bg-[#EBFBF9] text-[#53D3D1] font-extrabold text-sm flex items-center justify-center">
+                    4
+                  </span>
+                  <h3 className="font-extrabold text-base text-[#1E293B]">
+                    Hari, Tanggal &amp; Jam ST
+                  </h3>
+                </div>
 
-              <div className="grid sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1 flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-[#3AB879]" /> Tanggal Berangkat / Tugas
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={tanggalBerangkat}
-                    onChange={(e) => {
-                      setTanggalBerangkat(e.target.value);
-                      if (!tanggalKembali || tanggalKembali < e.target.value) {
-                        setTanggalKembali(e.target.value);
-                      }
-                    }}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-bold"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1 flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-[#53D3D1]" /> Tgl Berangkat
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={tanggalBerangkat}
+                      onChange={(e) => {
+                        setTanggalBerangkat(e.target.value);
+                        if (!tanggalKembali || tanggalKembali < e.target.value) {
+                          setTanggalKembali(e.target.value);
+                        }
+                      }}
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1 flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-[#53D3D1]" /> Tgl Kembali
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      min={tanggalBerangkat}
+                      value={tanggalKembali}
+                      onChange={(e) => setTanggalKembali(e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1 flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-[#3AB879]" /> Tanggal Kembali
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    min={tanggalBerangkat}
-                    value={tanggalKembali}
-                    onChange={(e) => setTanggalKembali(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1 flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-[#3AB879]" /> Jam Surat Tugas
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={jamPelaksanaan}
-                    onChange={(e) => setJamPelaksanaan(e.target.value)}
-                    placeholder="08.30 WIB s/d Selesai"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1 flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-[#1E5AA8]" /> Tanggal Ditetapkan ST
-                  </label>
-                  <input
-                    type="date"
-                    value={tanggalSurat}
-                    onChange={(e) => setTanggalSurat(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-bold"
-                  />
-                </div>
-              </div>
 
-              <div className="mt-3 px-4 py-2.5 rounded-2xl bg-white border border-[#3AB879]/40 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div>
-                  <span className="font-bold text-[#1B2A4A]/65">Hari &amp; Tanggal Otomatis: </span>
-                  <span className="font-extrabold text-[#1B2A4A]">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1 flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-[#4FB6F8]" /> Jam Surat Tugas
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={jamPelaksanaan}
+                      onChange={(e) => setJamPelaksanaan(e.target.value)}
+                      placeholder="08.30 WIB s/d Selesai"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">
+                      Tgl Ditetapkan ST
+                    </label>
+                    <input
+                      type="date"
+                      value={tanggalSurat}
+                      onChange={(e) => setTanggalSurat(e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+
+                <div className="px-4 py-3 rounded-2xl bg-[#EBFBF9] flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-[#0F8B8D]">
                     {formatHariTanggalID(tanggalBerangkat)}
-                    {tanggalKembali > tanggalBerangkat
-                      ? ` s.d. ${formatHariTanggalID(tanggalKembali)}`
-                      : ''}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-white text-[#0F8B8D] font-extrabold">
+                    {lamaHari} Hari
                   </span>
                 </div>
-                <span className="bg-[#3AB879] text-white font-display font-bold px-3 py-1 rounded-full">
-                  Lama Perjalanan: {lamaHari} Hari
-                </span>
-              </div>
-            </div>
-
-            {/* 5. PERUNTUKAN & LOKASI */}
-            <div className="p-5 sm:p-6 rounded-3xl bg-[#EEF7FF] border-2 border-[#1E5AA8]/35 space-y-4">
-              <h3 className="font-display font-bold text-lg text-[#1B2A4A] flex items-center gap-2">
-                <span className="w-7 h-7 rounded-full bg-[#1E5AA8] text-white text-xs flex items-center justify-center font-extrabold">
-                  5
-                </span>
-                Peruntukan &amp; Lokasi Perjalanan Dinas
-              </h3>
-
-              <div>
-                <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
-                  Peruntukan / Maksud Perjalanan Dinas (Wajib)
-                </label>
-                <textarea
-                  required
-                  rows={3}
-                  value={peruntukan}
-                  onChange={(e) => setPeruntukan(e.target.value)}
-                  placeholder="Contoh: Rapat koordinasi terbaru terkait persiapan pembangunan PSEL Lampung Raya / Pengamanan dan Pengaturan Lalu Lintas..."
-                  className="w-full px-4 py-3 rounded-2xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-semibold focus:border-[#1E5AA8] focus:outline-none"
-                />
               </div>
 
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
-                    Lokasi / Tempat Tujuan
-                  </label>
-                  <input
-                    type="text"
-                    value={tempatTujuan}
-                    onChange={(e) => setTempatTujuan(e.target.value)}
-                    placeholder="Contoh: Kec. Natar / Bandar Lampung"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-semibold"
-                  />
+              <div className="lg:col-span-7 soft-card rounded-3xl p-6 space-y-4">
+                <div className="flex items-center gap-3">
+                  <span className="w-8 h-8 rounded-full bg-[#EAF6FF] text-[#4FB6F8] font-extrabold text-sm flex items-center justify-center">
+                    5
+                  </span>
+                  <h3 className="font-extrabold text-base text-[#1E293B]">
+                    Peruntukan &amp; Lokasi Perjalanan Dinas
+                  </h3>
                 </div>
-                <div>
-                  <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
-                    Tempat Berangkat
-                  </label>
-                  <input
-                    type="text"
-                    value={tempatBerangkat}
-                    onChange={(e) => setTempatBerangkat(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
-                    Alat Angkut / Nopol Kendaraan
-                  </label>
-                  <input
-                    type="text"
-                    value={alatAngkut}
-                    onChange={(e) => setAlatAngkut(e.target.value)}
-                    placeholder="Contoh: BE 1249 DZ"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
-                    Tingkat Biaya SPD
-                  </label>
-                  <select
-                    value={tingkatBiaya}
-                    onChange={(e) => setTingkatBiaya(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-semibold"
-                  >
-                    <option value="Tingkat A">Tingkat A</option>
-                    <option value="Tingkat B">Tingkat B</option>
-                    <option value="Tingkat C">Tingkat C</option>
-                  </select>
-                </div>
-              </div>
 
-              <details className="pt-1">
-                <summary className="text-xs font-bold text-[#1E5AA8] cursor-pointer select-none">
-                  + Nomor Surat Tugas, Nomor SPPD &amp; Kode Akun (Opsional — Default format 00.1.2.3/ &nbsp;&nbsp; /IV.14/2026)
-                </summary>
-                <div className="grid sm:grid-cols-3 gap-3 mt-3">
-                  <div>
-                    <label className="block text-xs font-bold text-[#1B2A4A]/70 mb-1">Nomor ST</label>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">
+                    Peruntukan / Maksud Perjalanan Dinas (Wajib)
+                  </label>
+                  <textarea
+                    required
+                    rows={3}
+                    value={peruntukan}
+                    onChange={(e) => setPeruntukan(e.target.value)}
+                    placeholder="Contoh: Rapat koordinasi terbaru terkait persiapan pembangunan PSEL Lampung Raya..."
+                    className={inputCls}
+                  />
+                </div>
+
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-500 mb-1">
+                      Lokasi / Tempat Tujuan
+                    </label>
                     <input
                       type="text"
-                      value={nomorST}
-                      onChange={(e) => setNomorST(e.target.value)}
-                      placeholder="00.1.2.3/          /IV.14/2026"
-                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#1B2A4A]/20 text-xs font-semibold"
+                      value={tempatTujuan}
+                      onChange={(e) => setTempatTujuan(e.target.value)}
+                      placeholder="Contoh: Kec. Natar / Bandar Lampung"
+                      className={inputCls}
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-[#1B2A4A]/70 mb-1">Nomor SPPD</label>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">
+                      Alat Angkut / Nopol
+                    </label>
                     <input
                       type="text"
-                      value={nomorSPPD}
-                      onChange={(e) => setNomorSPPD(e.target.value)}
-                      placeholder="00.1.2.3/          /IV.14/2026"
-                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#1B2A4A]/20 text-xs font-semibold"
+                      value={alatAngkut}
+                      onChange={(e) => setAlatAngkut(e.target.value)}
+                      placeholder="BE 1249 DZ"
+                      className={inputCls}
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-[#1B2A4A]/70 mb-1">Akun / Kode Rekening</label>
-                    <input
-                      type="text"
-                      value={kodeRekening}
-                      onChange={(e) => setKodeRekening(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#1B2A4A]/20 text-xs font-semibold"
-                    />
+                    <label className="block text-xs font-bold text-slate-500 mb-1">
+                      Tingkat Biaya
+                    </label>
+                    <select
+                      value={tingkatBiaya}
+                      onChange={(e) => setTingkatBiaya(e.target.value)}
+                      className={inputCls}
+                    >
+                      <option value="Tingkat A">Tingkat A</option>
+                      <option value="Tingkat B">Tingkat B</option>
+                      <option value="Tingkat C">Tingkat C</option>
+                    </select>
                   </div>
                 </div>
-              </details>
+
+                <details className="pt-1">
+                  <summary className="text-xs font-bold text-[#4FB6F8] cursor-pointer select-none">
+                    + Pengaturan Nomor ST, Nomor SPPD, Tempat Berangkat &amp; Akun (Opsional)
+                  </summary>
+                  <div className="grid sm:grid-cols-2 gap-3 mt-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-500 mb-1">Nomor ST</label>
+                      <input
+                        type="text"
+                        value={nomorST}
+                        onChange={(e) => setNomorST(e.target.value)}
+                        placeholder="00.1.2.3/          /IV.14/2026"
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-500 mb-1">Nomor SPPD</label>
+                      <input
+                        type="text"
+                        value={nomorSPPD}
+                        onChange={(e) => setNomorSPPD(e.target.value)}
+                        placeholder="00.1.2.3/          /IV.14/2026"
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-500 mb-1">Tempat Berangkat</label>
+                      <input
+                        type="text"
+                        value={tempatBerangkat}
+                        onChange={(e) => setTempatBerangkat(e.target.value)}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-500 mb-1">Kode Rekening / Akun</label>
+                      <input
+                        type="text"
+                        value={kodeRekening}
+                        onChange={(e) => setKodeRekening(e.target.value)}
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                </details>
+              </div>
             </div>
           </div>
         )}
 
-        {/* TAB 2: RINCIAN BIAYA */}
+        {/* STEP 2: RINCIAN BIAYA */}
         {activeTab === 'biaya' && (
           <div className="space-y-5">
-            <div className="p-5 rounded-3xl bg-[#FEF9EA] border-2 border-[#FFD147] flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-3xl bg-gradient-to-br from-[#F6B744] to-[#F0A422] text-white p-6 shadow-[0_12px_28px_rgba(246,183,68,0.25)] flex flex-wrap items-center justify-between gap-4">
               <div>
-                <div className="text-xs font-bold text-[#1B2A4A]/65">
+                <div className="text-xs font-semibold text-white/85">
                   Estimasi Total SPPD ({biayaPreview.jumlahPegawai} orang × {lamaHari} hari)
                 </div>
-                <div className="font-display text-3xl font-bold text-[#1B2A4A]">
+                <div className="text-3xl font-extrabold mt-0.5">
                   {formatRupiah(biayaPreview.grandTotal)}
                 </div>
-                <div className="text-xs italic font-semibold text-[#1E5AA8]">
+                <div className="text-xs italic text-white/95 mt-1">
                   Terbilang: {terbilangRupiah(biayaPreview.grandTotal)}
                 </div>
               </div>
@@ -1186,7 +1251,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                     key={preset.label}
                     type="button"
                     onClick={() => setUangHarianPerOrang(preset.val)}
-                    className="px-3 py-1.5 rounded-xl bg-white border border-[#1B2A4A]/20 text-xs font-bold hover:bg-[#1E5AA8] hover:text-white cursor-pointer"
+                    className="soft-pill px-3.5 py-2 rounded-full bg-white text-[#1E293B] text-xs font-bold hover:bg-slate-50 cursor-pointer"
                   >
                     {preset.label}
                   </button>
@@ -1194,9 +1259,9 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
               </div>
             </div>
 
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 p-5 rounded-3xl bg-white border-2 border-[#1B2A4A]/12">
+            <div className="soft-card rounded-3xl p-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
+                <label className="block text-xs font-bold text-slate-500 mb-1.5">
                   Uang Saku / Harian (Rp / Orang / Hari)
                 </label>
                 <input
@@ -1205,11 +1270,11 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                   step={5000}
                   value={uangHarianPerOrang}
                   onChange={(e) => setUangHarianPerOrang(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-bold"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
+                <label className="block text-xs font-bold text-slate-500 mb-1.5">
                   Biaya Transport / BBM Total (Rp — Opsional)
                 </label>
                 <input
@@ -1218,11 +1283,11 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                   step={5000}
                   value={transportTotal}
                   onChange={(e) => setTransportTotal(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-bold"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
+                <label className="block text-xs font-bold text-slate-500 mb-1.5">
                   Uang Representasi (Rp / Hari — Opsional)
                 </label>
                 <input
@@ -1231,11 +1296,11 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                   step={5000}
                   value={representasi}
                   onChange={(e) => setRepresentasi(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-bold"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
+                <label className="block text-xs font-bold text-slate-500 mb-1.5">
                   Biaya Penginapan (Rp / Orang / Malam)
                 </label>
                 <input
@@ -1244,11 +1309,11 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                   step={10000}
                   value={penginapanPerMalam}
                   onChange={(e) => setPenginapanPerMalam(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-bold"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
+                <label className="block text-xs font-bold text-slate-500 mb-1.5">
                   Jumlah Malam Penginapan
                 </label>
                 <input
@@ -1256,32 +1321,32 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                   min={0}
                   value={jumlahMalam}
                   onChange={(e) => setJumlahMalam(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-bold"
+                  className={inputCls}
                 />
               </div>
             </div>
           </div>
         )}
 
-        {/* TAB 3: LAPORAN HASIL */}
+        {/* STEP 3: LAPORAN HASIL */}
         {activeTab === 'laporan' && (
-          <div className="space-y-4 p-5 rounded-3xl bg-white border-2 border-[#1B2A4A]/12">
-            <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl bg-[#EEFAF4] border-2 border-[#3AB879]/40">
-              <span className="text-xs font-bold text-[#1B2A4A]">
-                Isi otomatis draft Laporan Hasil Perjalanan Dinas dari data Surat Tugas Anda.
+          <div className="soft-card rounded-3xl p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-[#EBFBF9]">
+              <span className="text-xs font-bold text-[#0F8B8D]">
+                Ingin lebih cepat? Isi otomatis draft laporan dari data Surat Tugas Anda.
               </span>
               <button
                 type="button"
                 onClick={handleGenerateLaporanOtomatis}
-                className="tactile-card px-3.5 py-1.5 rounded-xl bg-[#3AB879] text-white font-display font-bold text-xs border-b-3 border-[#228B56] cursor-pointer flex items-center gap-1.5"
+                className="soft-pill px-4 py-2 rounded-full bg-[#53D3D1] text-white font-bold text-xs cursor-pointer flex items-center gap-1.5"
               >
                 <Sparkles className="w-3.5 h-3.5" /> Buat Draft Otomatis
               </button>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-3">
+            <div className="grid sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
+                <label className="block text-xs font-bold text-slate-500 mb-1.5">
                   Instansi Penyelenggara
                 </label>
                 <input
@@ -1289,11 +1354,11 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                   value={instansiPenyelenggara}
                   onChange={(e) => setInstansiPenyelenggara(e.target.value)}
                   placeholder="Contoh: Dinas Lingkungan Hidup Prov. Lampung"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-semibold"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
+                <label className="block text-xs font-bold text-slate-500 mb-1.5">
                   Pimpinan Rapat / Penanggung Jawab
                 </label>
                 <input
@@ -1301,13 +1366,13 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                   value={pimpinanRapat}
                   onChange={(e) => setPimpinanRapat(e.target.value)}
                   placeholder="Contoh: Kepala Dinas Lingkungan Hidup Prov Lampung"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-semibold"
+                  className={inputCls}
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
+              <label className="block text-xs font-bold text-slate-500 mb-1.5">
                 Pendahuluan / Ringkasan Pelaksanaan
               </label>
               <textarea
@@ -1315,11 +1380,11 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                 value={pendahuluan}
                 onChange={(e) => setPendahuluan(e.target.value)}
                 placeholder="Akan diisi otomatis dari peruntukan jika dikosongkan..."
-                className="w-full px-3.5 py-2.5 rounded-2xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-medium"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
+              <label className="block text-xs font-bold text-slate-500 mb-1.5">
                 Poin Pembahasan / Hasil Kegiatan (1 baris = 1 poin)
               </label>
               <textarea
@@ -1327,12 +1392,12 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                 value={hasilKegiatanText}
                 onChange={(e) => setHasilKegiatanText(e.target.value)}
                 placeholder="Tulis tiap poin pembahasan atau hasil tinjauan lapangan pada baris baru..."
-                className="w-full px-3.5 py-2.5 rounded-2xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-medium"
+                className={inputCls}
               />
             </div>
-            <div className="grid sm:grid-cols-2 gap-3">
+            <div className="grid sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
+                <label className="block text-xs font-bold text-slate-500 mb-1.5">
                   Catatan Tinjauan Lapangan / Kesimpulan
                 </label>
                 <textarea
@@ -1340,11 +1405,11 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                   value={kesimpulan}
                   onChange={(e) => setKesimpulan(e.target.value)}
                   placeholder="Kesimpulan kegiatan..."
-                  className="w-full px-3.5 py-2.5 rounded-2xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-medium"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="block text-xs font-extrabold text-[#1B2A4A]/75 mb-1">
+                <label className="block text-xs font-bold text-slate-500 mb-1.5">
                   Saran / Tindak Lanjut
                 </label>
                 <textarea
@@ -1352,24 +1417,26 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                   value={saran}
                   onChange={(e) => setSaran(e.target.value)}
                   placeholder="Saran tindak lanjut..."
-                  className="w-full px-3.5 py-2.5 rounded-2xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-medium"
+                  className={inputCls}
                 />
               </div>
             </div>
           </div>
         )}
 
-        {/* TAB 4: FOTO KEGIATAN */}
+        {/* STEP 4: FOTO KEGIATAN */}
         {activeTab === 'foto' && (
           <div className="space-y-4">
-            <label className="flex flex-col items-center justify-center p-8 rounded-3xl border-3 border-dashed border-[#7378DF] bg-[#F3F4FF] hover:bg-[#EAEBFF] cursor-pointer transition text-center">
-              <Upload className="w-9 h-9 text-[#7378DF] mb-2" />
-              <div className="font-display font-bold text-base text-[#1B2A4A]">
+            <label className="soft-card flex flex-col items-center justify-center p-10 rounded-3xl border-2 border-dashed border-[#4FB6F8]/50 hover:border-[#4FB6F8] bg-white cursor-pointer transition text-center">
+              <div className="w-14 h-14 rounded-full bg-[#EAF6FF] text-[#4FB6F8] flex items-center justify-center mb-3">
+                <Upload className="w-6 h-6" />
+              </div>
+              <div className="font-extrabold text-base text-[#1E293B]">
                 {uploadingPhoto
                   ? 'Mengunggah & Mengoptimalkan Foto...'
                   : 'Klik untuk Pilih / Upload Foto Kegiatan SPPD'}
               </div>
-              <div className="text-xs text-[#1B2A4A]/65 mt-1">
+              <div className="text-xs text-slate-400 mt-1">
                 Mendukung foto Timemark / JPG / PNG / WEBP — otomatis tertata 2 foto per halaman A4 saat dicetak!
               </div>
               <input
@@ -1385,11 +1452,8 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
             {fotoKegiatan.length > 0 && (
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {fotoKegiatan.map((foto, idx) => (
-                  <div
-                    key={foto.id}
-                    className="p-3 rounded-2xl bg-white border-2 border-[#1B2A4A]/15 space-y-2"
-                  >
-                    <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-slate-100">
+                  <div key={foto.id} className="soft-card p-3 rounded-3xl space-y-2">
+                    <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-100">
                       <img
                         src={foto.url}
                         alt={foto.caption}
@@ -1400,7 +1464,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                         onClick={() =>
                           setFotoKegiatan((prev) => prev.filter((f) => f.id !== foto.id))
                         }
-                        className="absolute top-2 right-2 w-8 h-8 rounded-xl bg-[#F26444] text-white flex items-center justify-center shadow cursor-pointer"
+                        className="absolute top-2 right-2 w-8 h-8 rounded-full bg-rose-500 text-white flex items-center justify-center shadow cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1413,8 +1477,8 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                           prev.map((f, i) => (i === idx ? { ...f, caption: e.target.value } : f))
                         )
                       }
-                      placeholder="Keterangan / Caption foto (opsional)"
-                      className="w-full px-3 py-1.5 rounded-xl border border-[#1B2A4A]/20 text-xs font-semibold"
+                      placeholder="Keterangan foto (opsional)"
+                      className="w-full px-3 py-2 rounded-xl bg-[#F4F8FD] text-xs font-medium"
                     />
                   </div>
                 ))}
@@ -1423,30 +1487,48 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
           </div>
         )}
 
-        {/* Bottom Submit Bar */}
-        <div className="p-4 sm:p-5 rounded-3xl bg-[#FEF9EA] border-2 border-[#1B2A4A]/12 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs font-bold text-[#1B2A4A]/70">
-            Semua 7 berkas resmi SPJ SPPD (ST, Blangko SPD, Tanda Terima, Rincian, Surat Pernyataan, Laporan Hasil, &amp; Foto Kegiatan) langsung siap cetak setelah disimpan.
+        {/* Friendly Bottom Wizard Bar */}
+        <div className="soft-card rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            {currentStepIdx > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveTab(STEP_ORDER[currentStepIdx - 1])}
+                className="soft-pill px-4 py-2.5 rounded-full bg-[#F4F8FD] hover:bg-slate-200/70 text-slate-600 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" /> Sebelumnya
+              </button>
+            )}
+            {currentStepIdx < STEP_ORDER.length - 1 && (
+              <button
+                type="button"
+                onClick={() => setActiveTab(STEP_ORDER[currentStepIdx + 1])}
+                className="soft-pill px-4 py-2.5 rounded-full bg-[#EAF6FF] hover:bg-[#D5EEFF] text-[#1C7ED6] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                Lanjut Tahap Berikutnya <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
           </div>
-          <div className="flex items-center gap-3 ml-auto">
+
+          <div className="flex items-center gap-2.5 ml-auto">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 rounded-2xl bg-white border-2 border-[#1B2A4A]/15 text-[#1B2A4A] font-display font-bold text-sm cursor-pointer"
+              className="px-4 py-2.5 rounded-full text-slate-500 hover:bg-slate-100 font-bold text-xs cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="tactile-card px-6 py-2.5 rounded-2xl bg-[#3AB879] hover:bg-[#31A56B] text-white font-display font-bold text-sm border-b-4 border-[#228B56] cursor-pointer disabled:opacity-60 flex items-center gap-2"
+              className="soft-pill px-6 py-3 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs sm:text-sm shadow-[0_10px_24px_rgba(79,182,248,0.35)] cursor-pointer disabled:opacity-60 flex items-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
               {saving
                 ? 'Menyimpan...'
                 : isEdit
                   ? 'Simpan Perubahan SPJ'
-                  : 'Simpan & Generate 7 Dokumen SPJ'}
+                  : 'Simpan & Lihat 7 Berkas SPJ'}
             </button>
           </div>
         </div>

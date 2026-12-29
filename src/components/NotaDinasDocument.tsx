@@ -254,7 +254,6 @@ export const NotaDinasDocument: React.FC<NotaDinasDocumentProps> = ({
             <div className="flex justify-end mt-6">
               <div className="w-[78mm] text-left leading-snug">
                 <div>{nota.pptkJabatan || 'Pejabat Pelaksana Teknis Kegiatan (PPTK)'}</div>
-                <div className="text-[9.8pt]">{bidangObj?.nama}</div>
                 <div className="h-[60px]" />
                 <div className="font-bold underline uppercase">{nota.pptkNama}</div>
                 {nota.pptkPangkat && <div>{nota.pptkPangkat}</div>}

@@ -94,37 +94,45 @@ const KopSurat: React.FC<{
           <img
             src="/logo-lamsel.png"
             alt="Logo Pemda Lampung Selatan"
-            className="h-[64px] w-auto object-contain mb-1"
+            className="h-[72px] w-auto object-contain mb-1"
           />
-          <div className="text-[14pt] font-bold tracking-wide uppercase leading-tight">
+          <div className="text-[14.5pt] font-bold tracking-wide uppercase leading-tight">
             BUPATI {instansi.kabupaten.replace(/^KABUPATEN\s+/i, '')}
           </div>
-          <div className="text-[8.8pt] mt-0.5">{instansi.alamatSetda}</div>
-          <div className="text-[8.5pt]">{instansi.teleponSetda}</div>
+          <div className="text-[9pt] mt-0.5">{instansi.alamatSetda}</div>
+          <div className="text-[8.8pt]">{instansi.teleponSetda}</div>
         </div>
         <div className="kop-divider-single" />
       </div>
     );
   }
 
+  // KOP SEKRETARIAT DAERAH (untuk TTD Sekda atau Asisten Ekobang) — exact proportion match to Image 2!
   if (jenis === 'setda') {
     return (
-      <div className="mb-2">
+      <div
+        className="mb-2"
+        style={{ fontFamily: "'Bookman Old Style', 'URW Bookman', Georgia, 'Times New Roman', serif" }}
+      >
         <div className="flex items-center gap-3 px-1">
           <img
             src="/logo-lamsel.png"
             alt="Logo Pemda Lampung Selatan"
-            className={`${compact ? 'h-[62px]' : 'h-[70px]'} w-auto object-contain shrink-0`}
+            className={`${compact ? 'h-[76px]' : 'h-[86px]'} w-auto object-contain shrink-0`}
           />
-          <div className="flex-1 text-center pr-5">
-            <div className="text-[13pt] tracking-wide uppercase leading-snug">
+          <div className="flex-1 text-center pr-3 leading-none">
+            <div className={`${compact ? 'text-[13.5pt]' : 'text-[14.5pt]'} uppercase tracking-[0.02em] leading-[1.15]`}>
               PEMERINTAH {instansi.kabupaten}
             </div>
-            <div className="text-[18pt] font-bold uppercase tracking-wide leading-tight">
+            <div className={`${compact ? 'text-[19pt]' : 'text-[21pt]'} font-bold uppercase tracking-[0.015em] leading-[1.08] mt-0.5`}>
               SEKRETARIAT DAERAH
             </div>
-            <div className="text-[8.5pt] leading-snug mt-0.5">{instansi.alamatSetda}</div>
-            <div className="text-[8.5pt] leading-snug">{instansi.teleponSetda}</div>
+            <div className={`${compact ? 'text-[8.5pt]' : 'text-[9.2pt]'} leading-[1.3] mt-1`}>
+              {instansi.alamatSetda}
+            </div>
+            <div className={`${compact ? 'text-[8.5pt]' : 'text-[9.2pt]'} leading-[1.3]`}>
+              {instansi.teleponSetda}
+            </div>
           </div>
         </div>
         <div className="kop-divider-single" />
@@ -132,31 +140,36 @@ const KopSurat: React.FC<{
     );
   }
 
-  // Official Dishub Kop Surat (calibrated for exact 210mm A4 width)
+  // KOP DINAS PERHUBUNGAN — exact proportion match to Image 3!
   return (
-    <div className="mb-2">
+    <div
+      className="mb-2"
+      style={{ fontFamily: "'Times New Roman', Times, Georgia, serif" }}
+    >
       <div className="flex items-center justify-between gap-2 px-1">
         <img
           src="/logo-lamsel.png"
           alt="Logo Pemda Lampung Selatan"
-          className={`${compact ? 'h-[62px]' : 'h-[68px]'} w-auto object-contain shrink-0`}
+          className={`${compact ? 'h-[76px]' : 'h-[84px]'} w-auto object-contain shrink-0`}
         />
-        <div className="flex-1 text-center">
-          <div className="text-[12.5pt] font-bold uppercase tracking-wide leading-tight">
+        <div className="flex-1 text-center leading-none">
+          <div className={`${compact ? 'text-[13.5pt]' : 'text-[14.5pt]'} font-bold uppercase tracking-[0.01em] leading-[1.12]`}>
             PEMERINTAH {instansi.kabupaten}
           </div>
-          <div className="text-[17pt] font-bold uppercase tracking-wide leading-tight mt-0.5">
+          <div className={`${compact ? 'text-[19pt]' : 'text-[21pt]'} font-bold uppercase tracking-[0.015em] leading-[1.08] mt-0.5`}>
             {instansi.dinas}
           </div>
-          <div className="text-[9pt] font-bold leading-snug mt-0.5">{instansi.alamat}</div>
-          <div className="text-[10.5pt] font-bold uppercase tracking-wide">
+          <div className={`${compact ? 'text-[9.5pt]' : 'text-[10pt]'} font-bold leading-[1.25] mt-0.5`}>
+            {instansi.alamat}
+          </div>
+          <div className={`${compact ? 'text-[11.5pt]' : 'text-[12pt]'} font-bold uppercase tracking-[0.02em] leading-[1.2]`}>
             {instansi.kabupaten.replace(/^KABUPATEN\s+/i, '')}
           </div>
         </div>
         <img
           src="/logo-dishub.png"
           alt="Logo Dinas Perhubungan"
-          className={`${compact ? 'h-[60px]' : 'h-[66px]'} w-auto object-contain shrink-0`}
+          className={`${compact ? 'h-[74px]' : 'h-[82px]'} w-auto object-contain shrink-0`}
         />
       </div>
       <div className="kop-divider" />

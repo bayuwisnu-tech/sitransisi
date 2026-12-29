@@ -688,6 +688,20 @@ function getSessionUser(req, db) {
   };
 }
 
+function getTanggalLahirFromNipServer(nipRaw) {
+  const BULAN = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+  ];
+  const digits = String(nipRaw || '').replace(/\D/g, '');
+  if (digits.length < 8) return '';
+  const year = Number(digits.slice(0, 4));
+  const month = Number(digits.slice(4, 6));
+  const day = Number(digits.slice(6, 8));
+  if (year < 1930 || year > 2020 || month < 1 || month > 12 || day < 1 || day > 31) return '';
+  return `${String(day).padStart(2, '0')} ${BULAN[month - 1]} ${year}`;
+}
+
 function generateNomor(tanggalSurat) {
   const d = tanggalSurat ? new Date(tanggalSurat) : new Date();
   const year = isNaN(d.getTime()) ? new Date().getFullYear() : d.getFullYear();
@@ -856,7 +870,8 @@ export async function handleApiRequest(req, res) {
         const nip = String(raw.nip || '-').trim() || '-';
         const pangkat = String(raw.pangkat || '-').trim() || '-';
         const jabatan = String(raw.jabatan || 'Pelaksana').trim() || 'Pelaksana';
-        const tanggalLahir = String(raw.tanggalLahir || '-').trim() || '-';
+        const tanggalLahir =
+          getTanggalLahirFromNipServer(nip) || String(raw.tanggalLahir || '-').trim() || '-';
         const bidangId = raw.bidangId || body.defaultBidangId || 'sekretariat';
 
         const existingIdx = db.pegawai.findIndex(
@@ -915,13 +930,15 @@ export async function handleApiRequest(req, res) {
         sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
       const targetBidang =
         canChooseBidang && body.bidangId ? body.bidangId : sessionUser.bidangId;
+      const nipVal = String(body.nip || '-').trim() || '-';
       const item = {
         id: `peg-${crypto.randomUUID().slice(0, 8)}`,
         nama,
-        nip: String(body.nip || '-').trim() || '-',
+        nip: nipVal,
         pangkat: String(body.pangkat || '-').trim() || '-',
         jabatan: String(body.jabatan || 'Pelaksana').trim() || 'Pelaksana',
-        tanggalLahir: String(body.tanggalLahir || '-').trim() || '-',
+        tanggalLahir:
+          getTanggalLahirFromNipServer(nipVal) || String(body.tanggalLahir || '-').trim() || '-',
         bidangId: targetBidang,
       };
       db.pegawai.push(item);
@@ -947,13 +964,17 @@ export async function handleApiRequest(req, res) {
     }
     try {
       const body = await readBody(req);
+      const nextNip = String(body.nip ?? db.pegawai[idx].nip).trim() || '-';
       db.pegawai[idx] = {
         ...db.pegawai[idx],
         nama: String(body.nama ?? db.pegawai[idx].nama).trim(),
-        nip: String(body.nip ?? db.pegawai[idx].nip).trim() || '-',
+        nip: nextNip,
         pangkat: String(body.pangkat ?? db.pegawai[idx].pangkat).trim() || '-',
         jabatan: String(body.jabatan ?? db.pegawai[idx].jabatan).trim() || 'Pelaksana',
-        tanggalLahir: String(body.tanggalLahir ?? db.pegawai[idx].tanggalLahir ?? '-').trim() || '-',
+        tanggalLahir:
+          getTanggalLahirFromNipServer(nextNip) ||
+          String(body.tanggalLahir ?? db.pegawai[idx].tanggalLahir ?? '-').trim() ||
+          '-',
         bidangId: body.bidangId || db.pegawai[idx].bidangId,
       };
       saveDb(db);

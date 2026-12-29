@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import mammoth from 'mammoth';
 import type { BidangId } from '../types';
+import { getTanggalLahirFromNip } from './format';
 
 export interface ParsedPegawaiRow {
   nama: string;
@@ -146,7 +147,8 @@ function parseMatrixRows(rows: unknown[][], defaultBidang: BidangId): ParsedPega
     if (!pangkat) pangkat = '-';
 
     const jabatan = (colMap.jabatan >= 0 ? cleanCell(row[colMap.jabatan]) : '') || 'Pelaksana';
-    const tanggalLahir = (colMap.tglLahir >= 0 ? cleanCell(row[colMap.tglLahir]) : '') || '-';
+    const rawTglLahir = colMap.tglLahir >= 0 ? cleanCell(row[colMap.tglLahir]) : '';
+    const tanggalLahir = getTanggalLahirFromNip(nip) || rawTglLahir || '-';
     const bidangCell = colMap.bidang >= 0 ? cleanCell(row[colMap.bidang]) : '';
     const bidangId = inferBidangFromText(`${bidangCell} ${jabatan}`, defaultBidang);
 
@@ -182,7 +184,7 @@ export function parsePegawaiFromText(rawText: string, defaultBidang: BidangId): 
         nip: current.nip || '-',
         pangkat: current.pangkat || '-',
         jabatan: current.jabatan || 'Pelaksana',
-        tanggalLahir: current.tanggalLahir || '-',
+        tanggalLahir: getTanggalLahirFromNip(current.nip) || current.tanggalLahir || '-',
         bidangId: inferBidangFromText(current.jabatan || '', defaultBidang),
       });
     }

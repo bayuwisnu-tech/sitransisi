@@ -161,6 +161,27 @@ export function hitungTotalBiaya(spj: Pick<SpjRecord, 'pegawai' | 'rincianBiaya'
   };
 }
 
+export function getTanggalLahirFromNip(nipRaw?: string): string {
+  const digits = String(nipRaw || '').replace(/\D/g, '');
+  if (digits.length < 8) return '';
+  const year = Number(digits.slice(0, 4));
+  const month = Number(digits.slice(4, 6));
+  const day = Number(digits.slice(6, 8));
+  if (year < 1930 || year > 2020 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return '';
+  }
+  const dd = String(day).padStart(2, '0');
+  return `${dd} ${BULAN_ID[month - 1]} ${year}`;
+}
+
+export function resolveTanggalLahir(pegawai: Pick<Pegawai, 'nip' | 'tanggalLahir'>): string {
+  const fromNip = getTanggalLahirFromNip(pegawai.nip);
+  if (fromNip) return fromNip;
+  const manual = String(pegawai.tanggalLahir || '').trim();
+  if (manual && manual !== '-') return manual;
+  return '-';
+}
+
 export function todayISO(): string {
   const d = new Date();
   const y = d.getFullYear();

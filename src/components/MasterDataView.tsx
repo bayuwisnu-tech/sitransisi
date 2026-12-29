@@ -27,7 +27,7 @@ import type {
   UserSession,
 } from '../types';
 import { api } from '../utils/api';
-import { sortPegawaiByHierarchy } from '../utils/format';
+import { getTanggalLahirFromNip, resolveTanggalLahir, sortPegawaiByHierarchy } from '../utils/format';
 import {
   downloadPegawaiTemplateXlsx,
   parsePegawaiFromFile,
@@ -611,8 +611,13 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
               <input
                 type="text"
                 value={nip}
-                onChange={(e) => setNip(e.target.value)}
-                placeholder="NIP"
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setNip(val);
+                  const autoTgl = getTanggalLahirFromNip(val);
+                  if (autoTgl) setTanggalLahir(autoTgl);
+                }}
+                placeholder="NIP (otomatis baca tgl lahir)"
                 className={inputCls}
               />
               <input
@@ -736,7 +741,15 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                 <input
                   type="text"
                   value={editingPegawai.nip}
-                  onChange={(e) => setEditingPegawai({ ...editingPegawai, nip: e.target.value })}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const autoTgl = getTanggalLahirFromNip(val);
+                    setEditingPegawai({
+                      ...editingPegawai,
+                      nip: val,
+                      tanggalLahir: autoTgl || editingPegawai.tanggalLahir,
+                    });
+                  }}
                   placeholder="NIP"
                   className={inputCls}
                 />
@@ -818,9 +831,9 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                     <div className="text-xs text-slate-500">
                       {p.pangkat} • {p.jabatan}
                     </div>
-                    {p.tanggalLahir && p.tanggalLahir !== '-' && (
+                    {resolveTanggalLahir(p) !== '-' && (
                       <div className="text-[11px] text-slate-400 mt-0.5">
-                        Tgl Lahir: {p.tanggalLahir}
+                        Tgl Lahir: {resolveTanggalLahir(p)}
                       </div>
                     )}
                     {b && (

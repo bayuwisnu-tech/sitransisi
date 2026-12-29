@@ -38,6 +38,7 @@ import type {
 import {
   formatHariTanggalID,
   formatRupiah,
+  getTanggalLahirFromNip,
   hitungLamaHari,
   hitungTotalBiaya,
   sortPegawaiByHierarchy,
@@ -941,8 +942,13 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                       <input
                         type="text"
                         value={quickNip}
-                        onChange={(e) => setQuickNip(e.target.value)}
-                        placeholder="NIP (opsional)"
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setQuickNip(val);
+                          const autoTgl = getTanggalLahirFromNip(val);
+                          if (autoTgl) setQuickTglLahir(autoTgl);
+                        }}
+                        placeholder="NIP (otomatis baca tgl lahir)"
                         className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold"
                       />
                       <input

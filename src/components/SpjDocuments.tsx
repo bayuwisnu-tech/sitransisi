@@ -40,6 +40,7 @@ import {
   formatTanggalID,
   hitungLamaHari,
   hitungTotalBiaya,
+  resolveTanggalLahir,
   terbilangAngka,
   terbilangRupiah,
 } from '../utils/format';
@@ -1048,7 +1049,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                                     {pg.nama}
                                   </td>
                                   <td className="border-r border-black px-2 py-1 text-center">
-                                    {pg.tanggalLahir || '-'}
+                                    {resolveTanggalLahir(pg)}
                                   </td>
                                   <td className="px-2 py-1 text-center">-</td>
                                 </tr>

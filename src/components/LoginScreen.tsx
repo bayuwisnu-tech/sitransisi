@@ -79,7 +79,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#F4F8FD] grid lg:grid-cols-12">
+    <div className="min-h-screen w-full bg-[#DCE7F4] grid lg:grid-cols-12">
       {/* Left Clean Onboarding Panel (Inspired by reference's airy white + blush illustration) */}
       <div className="lg:col-span-6 bg-white p-8 sm:p-12 lg:p-16 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-100">
         <div className="flex items-center gap-3">

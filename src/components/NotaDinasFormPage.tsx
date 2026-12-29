@@ -305,7 +305,7 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
 
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* 1. Periode Pencairan, Bidang & Tarik Otomatis */}
-        <div className="soft-card rounded-3xl p-6 space-y-4 border border-slate-100">
+        <div style={{ borderTopColor: '#53D3D1' }} className="soft-card rounded-3xl p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="font-extrabold text-base text-[#1E293B]">
@@ -339,8 +339,8 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
                   onClick={() => handleSwitchBidang(b.id)}
                   className={`px-3.5 py-2 rounded-2xl text-xs font-bold cursor-pointer transition ${
                     bidangId === b.id
-                      ? 'bg-[#0F8B8D] text-white'
-                      : 'bg-[#F4F8FD] text-slate-600 hover:bg-slate-100'
+                      ? 'bg-[#0F8B8D] text-white border border-[#0F8B8D] shadow-xs'
+                      : 'bg-[#EFF5FC] text-slate-700 border border-[#C0D5EC] hover:bg-[#E2EEF9]'
                   }`}
                 >
                   {b.nama}
@@ -411,8 +411,8 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
                     }}
                     className={`py-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition ${
                       mekanismeDefault === m.id
-                        ? 'bg-[#4FB6F8] text-white shadow-xs'
-                        : 'bg-[#F4F8FD] text-slate-600 hover:bg-slate-100'
+                        ? 'bg-[#4FB6F8] text-white border border-[#2F98E6] shadow-xs'
+                        : 'bg-[#EFF5FC] text-slate-700 border border-[#C0D5EC] hover:bg-[#E2EEF9]'
                     }`}
                   >
                     {m.label}
@@ -513,7 +513,7 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
         </div>
 
         {/* 2. Tabel Rincian Usulan Pencairan Tiap Jenis Belanja */}
-        <div className="soft-card rounded-3xl p-6 space-y-4 border border-slate-100">
+        <div style={{ borderTopColor: '#4FB6F8' }} className="soft-card rounded-3xl p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-extrabold text-base text-[#1E293B]">
@@ -667,7 +667,7 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
         </div>
 
         {/* 3. Penandatangan PPTK & Tembusan */}
-        <div className="soft-card rounded-3xl p-6 grid sm:grid-cols-2 gap-4 border border-slate-100">
+        <div style={{ borderTopColor: '#7482D6' }} className="soft-card rounded-3xl p-6 grid sm:grid-cols-2 gap-4">
           <div className="space-y-3">
             <h3 className="font-extrabold text-sm text-[#1E293B]">
               3. Pejabat Pelaksana Teknis Kegiatan (PPTK) Penandatangan

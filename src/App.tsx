@@ -429,7 +429,7 @@ export default function App() {
 
   if (checkingAuth) {
     return (
-      <div className="min-h-screen bg-[#F4F8FD] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#DCE7F4] flex items-center justify-center p-6">
         <div className="text-center">
           <AnimatedLogo size="md" />
           <div className="font-bold text-sm text-slate-500 mt-4">Menyiapkan SI-JALAN...</div>
@@ -551,9 +551,9 @@ export default function App() {
           : '#4FB6F8';
 
   return (
-    <div className="min-h-screen w-full bg-[#EBF2FA] text-[#1E293B] flex flex-col pb-24 md:pb-10 print-reset-layout print:bg-white print:pb-0">
+    <div className="min-h-screen w-full bg-[#DCE7F4] text-[#1E293B] flex flex-col pb-24 md:pb-10 print-reset-layout print:bg-white print:pb-0">
       {/* Clean Full-Width Sticky Header */}
-      <header className="no-print sticky top-0 z-30 w-full bg-white/95 backdrop-blur-md border-b border-[#CFE0F3] px-4 sm:px-8 lg:px-10 py-3.5 shadow-[0_2px_12px_rgba(30,64,115,0.05)]">
+      <header className="no-print sticky top-0 z-30 w-full bg-white/98 backdrop-blur-md border-b-2 border-[#BED4EC] px-4 sm:px-8 lg:px-10 py-3.5 shadow-[0_4px_16px_rgba(15,39,71,0.08)]">
         <div className="flex items-center justify-between gap-4">
           {/* Left Greeting matching "Hello, Alonzo Lee 👋" */}
           <div className="flex items-center gap-3.5 min-w-0">

@@ -59,7 +59,7 @@ export const AnimatedLogo: React.FC<AnimatedLogoProps> = ({
         <div className="animate-sitransisi-float relative z-10 overflow-hidden rounded-3xl p-2">
           <img
             src="/logo-sitransisi-mark.png"
-            alt="Logo Animasi SITRANSISI"
+            alt="Logo Animasi SI-JALAN"
             className={`${
               isLg ? 'w-44 h-44 sm:w-52 sm:h-52' : 'w-32 h-32'
             } object-contain drop-shadow-[0_14px_24px_rgba(11,42,74,0.16)]`}
@@ -83,14 +83,14 @@ export const AnimatedLogo: React.FC<AnimatedLogoProps> = ({
               isLg ? 'text-3xl sm:text-[2.35rem]' : 'text-2xl'
             }`}
           >
-            SITRANSISI
+            SI-JALAN
           </div>
           <div
             className={`font-bold text-[#0B2A4A]/85 mt-1.5 ${
               isLg ? 'text-xs sm:text-sm' : 'text-[11px]'
             }`}
           >
-            Sistem Informasi Transparansi Administrasi
+            Sistem Informasi Pertanggungjawaban &amp; Pelaporan
           </div>
           {/* Animated road/gradient accent line */}
           <div

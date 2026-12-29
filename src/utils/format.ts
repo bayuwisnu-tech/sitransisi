@@ -1,4 +1,4 @@
-import type { Pegawai, RincianBiaya, SpjRecord } from '../types';
+import type { LemburPegawaiItem, LemburRecord, NotaDinasRecord, Pegawai, RincianBiaya, SpjRecord } from '../types';
 
 const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const BULAN_ID = [
@@ -295,4 +295,80 @@ export function sortPegawaiByHierarchy<T extends Pick<Pegawai, 'nama' | 'nip' | 
 
     return a.nama.localeCompare(b.nama, 'id');
   });
+}
+
+export function getDefaultTarifLemburByPangkat(pangkatRaw?: string): {
+  tarifPerJam: number;
+  uangMakanPerHari: number;
+  pphPersen: number;
+} {
+  const score = getGolonganScore(pangkatRaw);
+  if (score >= 13) return { tarifPerJam: 36000, uangMakanPerHari: 41000, pphPersen: 15 }; // Gol IV
+  if (score >= 9) return { tarifPerJam: 30000, uangMakanPerHari: 37000, pphPersen: 5 }; // Gol III
+  if (score >= 5) return { tarifPerJam: 24000, uangMakanPerHari: 35000, pphPersen: 0 }; // Gol II
+  return { tarifPerJam: 18000, uangMakanPerHari: 35000, pphPersen: 0 }; // Gol I / Non-ASN
+}
+
+export function hitungDurasiJam(jamMulai?: string, jamSelesai?: string): number {
+  const parse = (val?: string) => {
+    const m = String(val || '').match(/(\d{1,2})[:.](\d{2})/);
+    if (!m) return null;
+    return Number(m[1]) * 60 + Number(m[2]);
+  };
+  const s = parse(jamMulai);
+  const e = parse(jamSelesai);
+  if (s === null || e === null) return 3;
+  const diff = e >= s ? e - s : 24 * 60 - s + e;
+  return Math.max(1, Math.round((diff / 60) * 10) / 10);
+}
+
+export interface LemburPegawaiCalc {
+  pegawai: LemburPegawaiItem;
+  uangLembur: number;
+  uangMakan: number;
+  jumlahKotor: number;
+  potonganPph: number;
+  jumlahDiterima: number;
+}
+
+export interface TotalLemburBreakdown {
+  perPegawai: LemburPegawaiCalc[];
+  totalUangLembur: number;
+  totalUangMakan: number;
+  totalKotor: number;
+  totalPph: number;
+  totalBersih: number;
+}
+
+export function hitungBiayaLembur(
+  lembur: Pick<LemburRecord, 'pegawai' | 'pakaiPph'>
+): TotalLemburBreakdown {
+  const perPegawai: LemburPegawaiCalc[] = (lembur.pegawai || []).map((p) => {
+    const uangLembur = Math.round((Number(p.jumlahJam) || 0) * (Number(p.tarifPerJam) || 0));
+    const uangMakan = Math.round(Number(p.uangMakan) || 0);
+    const jumlahKotor = uangLembur + uangMakan;
+    const pphRate = lembur.pakaiPph ? Number(p.pphPersen) || 0 : 0;
+    const potonganPph = Math.round((uangLembur * pphRate) / 100);
+    const jumlahDiterima = Math.max(0, jumlahKotor - potonganPph);
+    return { pegawai: p, uangLembur, uangMakan, jumlahKotor, potonganPph, jumlahDiterima };
+  });
+
+  const totalUangLembur = perPegawai.reduce((s, x) => s + x.uangLembur, 0);
+  const totalUangMakan = perPegawai.reduce((s, x) => s + x.uangMakan, 0);
+  const totalKotor = perPegawai.reduce((s, x) => s + x.jumlahKotor, 0);
+  const totalPph = perPegawai.reduce((s, x) => s + x.potonganPph, 0);
+  const totalBersih = perPegawai.reduce((s, x) => s + x.jumlahDiterima, 0);
+
+  return {
+    perPegawai,
+    totalUangLembur,
+    totalUangMakan,
+    totalKotor,
+    totalPph,
+    totalBersih,
+  };
+}
+
+export function hitungTotalNotaDinas(nota: Pick<NotaDinasRecord, 'rincianBelanja'>): number {
+  return (nota.rincianBelanja || []).reduce((sum, item) => sum + (Number(item.jumlah) || 0), 0);
 }

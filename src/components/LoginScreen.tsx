@@ -86,12 +86,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           <div className="w-11 h-11 rounded-2xl bg-white border border-slate-100 p-1 flex items-center justify-center shadow-[0_6px_18px_rgba(15,23,42,0.08)] shrink-0">
             <img
               src="/logo-sitransisi-mark.png"
-              alt="Logo SITRANSISI"
+              alt="Logo SI-JALAN"
               className="w-full h-full object-contain"
             />
           </div>
           <div>
-            <div className="font-extrabold text-lg text-[#1E293B] leading-tight">SITRANSISI</div>
+            <div className="font-extrabold text-lg text-[#1E293B] leading-tight">SI-JALAN</div>
             <div className="text-xs font-medium text-slate-400">
               Dinas Perhubungan Kab. Lampung Selatan
             </div>
@@ -101,12 +101,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         <div className="my-8 flex flex-col items-center text-center max-w-md mx-auto">
           <AnimatedLogo size="lg" />
           <p className="text-sm text-slate-500 mt-5 leading-relaxed">
-            Buat 7 berkas resmi SPJ SPPD (Surat Tugas, Blangko SPD, Tanda Terima, Rincian Biaya,
-            Surat Pernyataan, Laporan Hasil, &amp; Foto Kegiatan) hanya dengan sekali input.
+            Kelola SPJ SPPD (7 berkas), Laporan Lembur (SPT, Absen, Tanda Terima &amp; Foto),
+            serta Nota Dinas Pengajuan Pencairan Anggaran dalam satu aplikasi terpadu.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-            {['7 Berkas Resmi A4', 'Dasar Surat Otomatis', 'Alur SRIKANDI Bupati'].map((tag) => (
+            {['7 Berkas SPPD A4', 'Laporan Lembur Lengkap', 'Nota Dinas Pencairan', 'Alur SRIKANDI'].map((tag) => (
               <span
                 key={tag}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F4F8FD] text-xs font-semibold text-slate-600"
@@ -274,7 +274,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               disabled={loading}
               className="soft-pill w-full py-3.5 px-6 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-sm shadow-[0_10px_24px_rgba(79,182,248,0.35)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
-              {loading ? 'Memeriksa Akun...' : 'Masuk ke SITRANSISI'}
+              {loading ? 'Memeriksa Akun...' : 'Masuk ke SI-JALAN'}
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>

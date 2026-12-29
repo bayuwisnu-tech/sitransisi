@@ -2,7 +2,9 @@ import type {
   BidangInfo,
   BusyScheduleEntry,
   InstansiConfig,
+  LemburRecord,
   MasterData,
+  NotaDinasRecord,
   Pegawai,
   PejabatPenandatangan,
   SpjRecord,
@@ -13,6 +15,10 @@ const TOKEN_KEY = 'sitransisi_auth_token';
 const USER_KEY = 'sitransisi_auth_user';
 const LOCAL_SPJ_KEY = 'sitransisi_spj_cache_v2';
 const DELETED_SPJ_KEY = 'sitransisi_spj_deleted_v2';
+const LOCAL_LEMBUR_KEY = 'sijalan_lembur_cache_v1';
+const DELETED_LEMBUR_KEY = 'sijalan_lembur_deleted_v1';
+const LOCAL_NOTADINAS_KEY = 'sijalan_notadinas_cache_v1';
+const DELETED_NOTADINAS_KEY = 'sijalan_notadinas_deleted_v1';
 const LOCAL_DASAR_KEY = 'sitransisi_dasar_surat_v1';
 const LOCAL_PEGAWAI_KEY = 'sitransisi_pegawai_cache_v1';
 const LOCAL_PEJABAT_KEY = 'sitransisi_pejabat_cache_v1';
@@ -519,4 +525,162 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ dataUrl }),
     }),
+
+  // ==================== LEMBUR API ====================
+  getLemburList: async (bidangId?: string) => {
+    const qs = bidangId && bidangId !== 'all' ? `?bidangId=${encodeURIComponent(bidangId)}` : '';
+    const res = await request<{ lemburList: LemburRecord[] }>(`/api/lembur${qs}`);
+    const user = getCachedUser();
+    const localMap = readJsonStorage<Record<string, LemburRecord>>(LOCAL_LEMBUR_KEY, {});
+    const deletedSet = new Set(readJsonStorage<string[]>(DELETED_LEMBUR_KEY, []));
+    const merged = new Map<string, LemburRecord>();
+    const isElevated = user?.role === 'super_admin' || user?.role === 'admin_sekretariat';
+
+    for (const item of res.lemburList || []) {
+      if (!deletedSet.has(item.id)) merged.set(item.id, item);
+    }
+    for (const local of Object.values(localMap)) {
+      if (deletedSet.has(local.id)) continue;
+      if (user) {
+        if (!isElevated && local.bidangId !== user.bidangId) continue;
+        if (isElevated && bidangId && bidangId !== 'all' && local.bidangId !== bidangId) continue;
+      }
+      const existing = merged.get(local.id);
+      if (!existing || new Date(local.updatedAt).getTime() >= new Date(existing.updatedAt).getTime()) {
+        merged.set(local.id, local);
+      }
+    }
+    const sorted = [...merged.values()].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    return { lemburList: sorted };
+  },
+
+  createLembur: async (payload: Partial<LemburRecord>) => {
+    const res = await request<{ lembur: LemburRecord }>('/api/lembur', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    const map = readJsonStorage<Record<string, LemburRecord>>(LOCAL_LEMBUR_KEY, {});
+    map[res.lembur.id] = res.lembur;
+    writeJsonStorage(LOCAL_LEMBUR_KEY, map);
+    return res;
+  },
+
+  updateLembur: async (id: string, payload: Partial<LemburRecord>) => {
+    try {
+      const res = await request<{ lembur: LemburRecord }>(`/api/lembur/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      const map = readJsonStorage<Record<string, LemburRecord>>(LOCAL_LEMBUR_KEY, {});
+      map[res.lembur.id] = res.lembur;
+      writeJsonStorage(LOCAL_LEMBUR_KEY, map);
+      return res;
+    } catch (err) {
+      if (err instanceof ApiError && err.status !== 404) throw err;
+      const map = readJsonStorage<Record<string, LemburRecord>>(LOCAL_LEMBUR_KEY, {});
+      if (map[id]) {
+        const updated: LemburRecord = { ...map[id], ...payload, id, updatedAt: new Date().toISOString() };
+        map[id] = updated;
+        writeJsonStorage(LOCAL_LEMBUR_KEY, map);
+        return { lembur: updated };
+      }
+      throw err;
+    }
+  },
+
+  deleteLembur: async (id: string) => {
+    try {
+      await request<{ ok: boolean }>(`/api/lembur/${id}`, { method: 'DELETE' });
+    } catch {
+      // ignore if cold-started
+    }
+    const map = readJsonStorage<Record<string, LemburRecord>>(LOCAL_LEMBUR_KEY, {});
+    delete map[id];
+    writeJsonStorage(LOCAL_LEMBUR_KEY, map);
+    const deleted = new Set(readJsonStorage<string[]>(DELETED_LEMBUR_KEY, []));
+    deleted.add(id);
+    writeJsonStorage(DELETED_LEMBUR_KEY, [...deleted]);
+    return { ok: true };
+  },
+
+  // ==================== NOTA DINAS API ====================
+  getNotaDinasList: async (bidangId?: string) => {
+    const qs = bidangId && bidangId !== 'all' ? `?bidangId=${encodeURIComponent(bidangId)}` : '';
+    const res = await request<{ notaDinasList: NotaDinasRecord[] }>(`/api/nota-dinas${qs}`);
+    const user = getCachedUser();
+    const localMap = readJsonStorage<Record<string, NotaDinasRecord>>(LOCAL_NOTADINAS_KEY, {});
+    const deletedSet = new Set(readJsonStorage<string[]>(DELETED_NOTADINAS_KEY, []));
+    const merged = new Map<string, NotaDinasRecord>();
+    const isElevated = user?.role === 'super_admin' || user?.role === 'admin_sekretariat';
+
+    for (const item of res.notaDinasList || []) {
+      if (!deletedSet.has(item.id)) merged.set(item.id, item);
+    }
+    for (const local of Object.values(localMap)) {
+      if (deletedSet.has(local.id)) continue;
+      if (user) {
+        if (!isElevated && local.bidangId !== user.bidangId) continue;
+        if (isElevated && bidangId && bidangId !== 'all' && local.bidangId !== bidangId) continue;
+      }
+      const existing = merged.get(local.id);
+      if (!existing || new Date(local.updatedAt).getTime() >= new Date(existing.updatedAt).getTime()) {
+        merged.set(local.id, local);
+      }
+    }
+    const sorted = [...merged.values()].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    return { notaDinasList: sorted };
+  },
+
+  createNotaDinas: async (payload: Partial<NotaDinasRecord>) => {
+    const res = await request<{ notaDinas: NotaDinasRecord }>('/api/nota-dinas', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    const map = readJsonStorage<Record<string, NotaDinasRecord>>(LOCAL_NOTADINAS_KEY, {});
+    map[res.notaDinas.id] = res.notaDinas;
+    writeJsonStorage(LOCAL_NOTADINAS_KEY, map);
+    return res;
+  },
+
+  updateNotaDinas: async (id: string, payload: Partial<NotaDinasRecord>) => {
+    try {
+      const res = await request<{ notaDinas: NotaDinasRecord }>(`/api/nota-dinas/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      const map = readJsonStorage<Record<string, NotaDinasRecord>>(LOCAL_NOTADINAS_KEY, {});
+      map[res.notaDinas.id] = res.notaDinas;
+      writeJsonStorage(LOCAL_NOTADINAS_KEY, map);
+      return res;
+    } catch (err) {
+      if (err instanceof ApiError && err.status !== 404) throw err;
+      const map = readJsonStorage<Record<string, NotaDinasRecord>>(LOCAL_NOTADINAS_KEY, {});
+      if (map[id]) {
+        const updated: NotaDinasRecord = { ...map[id], ...payload, id, updatedAt: new Date().toISOString() };
+        map[id] = updated;
+        writeJsonStorage(LOCAL_NOTADINAS_KEY, map);
+        return { notaDinas: updated };
+      }
+      throw err;
+    }
+  },
+
+  deleteNotaDinas: async (id: string) => {
+    try {
+      await request<{ ok: boolean }>(`/api/nota-dinas/${id}`, { method: 'DELETE' });
+    } catch {
+      // ignore
+    }
+    const map = readJsonStorage<Record<string, NotaDinasRecord>>(LOCAL_NOTADINAS_KEY, {});
+    delete map[id];
+    writeJsonStorage(LOCAL_NOTADINAS_KEY, map);
+    const deleted = new Set(readJsonStorage<string[]>(DELETED_NOTADINAS_KEY, []));
+    deleted.add(id);
+    writeJsonStorage(DELETED_NOTADINAS_KEY, [...deleted]);
+    return { ok: true };
+  },
 };

@@ -550,6 +550,116 @@ function createInitialDb() {
         updatedAt: '2026-09-22T18:00:00.000Z',
       },
     ],
+    lemburList: [
+      {
+        id: 'lmb-sample-sek-1',
+        bidangId: 'sekretariat',
+        nomorSPT: '00.1.2.3/          /IV.14/2026',
+        tanggalSurat: '2026-12-28',
+        penandatanganId: 'kadishub',
+        srikandiStatus: 'tidak_perlu',
+        srikandiNomor: '',
+        tanggalMulai: '2026-12-28',
+        tanggalSelesai: '2026-12-28',
+        jamMulai: '16.00',
+        jamSelesai: '19.00',
+        jumlahHari: 1,
+        jamPerHari: 3,
+        peruntukan: 'Penyelesaian Laporan Keuangan Akhir Tahun & Rekapitulasi SPJ Semester II Tahun Anggaran 2026',
+        lokasi: 'Kantor Dinas Perhubungan Kab. Lampung Selatan',
+        dasarSuratList: [...DEFAULT_DASAR_SURAT],
+        keteranganSPT: [
+          'Melaksanakan tugas lembur dengan penuh rasa tanggung jawab;',
+          'Mengisi daftar hadir kerja lembur dan melampirkan dokumentasi kegiatan;',
+          'Surat Perintah Tugas Lembur ini berlaku sejak tanggal ditetapkan.',
+        ],
+        kodeRekening: '2.15.01.2.06.09.5.1.02.02.01.0071',
+        subKegiatan: 'Koordinasi dan Penyusunan Laporan Keuangan Akhir Tahun SKPD',
+        pakaiPph: false,
+        pegawai: [
+          {
+            id: 'peg-sek-1',
+            nama: 'BAYU WISNU SETIAWAN, S.Tr.Tra., M.M',
+            nip: '19971111 202102 1 001',
+            pangkat: 'Penata Muda Tk. I (III/b)',
+            jabatan: 'Kasubag Perencanaan dan Keuangan',
+            tanggalLahir: '11 November 1997',
+            bidangId: 'sekretariat',
+            jumlahJam: 3,
+            tarifPerJam: 30000,
+            uangMakan: 37000,
+            pphPersen: 5,
+          },
+          {
+            id: 'peg-sek-2',
+            nama: 'RAYDIMAS DARMADILLAH, S.T',
+            nip: '20000726 202203 1 004',
+            pangkat: 'Penata Muda (III/a)',
+            jabatan: 'Pelaksana',
+            tanggalLahir: '26 Juli 2000',
+            bidangId: 'sekretariat',
+            jumlahJam: 3,
+            tarifPerJam: 30000,
+            uangMakan: 37000,
+            pphPersen: 5,
+          },
+        ],
+        fotoLembur: [],
+        statusVerifikasi: 'terverifikasi',
+        createdBy: 'Admin Sekretariat (Koordinator)',
+        createdAt: '2026-12-28T09:00:00.000Z',
+        updatedAt: '2026-12-28T19:30:00.000Z',
+      },
+    ],
+    notaDinasList: [
+      {
+        id: 'nd-sample-sek-1',
+        bidangId: 'sekretariat',
+        nomorNota: '900/          /IV.14/2026',
+        kodeKlasifikasi: '900',
+        nomorUrut: '          ',
+        kodeOpd: 'IV.14',
+        tanggalNota: '2026-12-30',
+        bulanPencairan: 12,
+        tahunAnggaran: 2026,
+        sifat: 'Penting',
+        lampiran: '1 (satu) berkas',
+        hal: 'Usulan Pencairan Dana Belanja Perjalanan Dinas (SPPD) dan Belanja Lembur',
+        ythTujuan: 'Kepala Dinas Perhubungan Kab. Lampung Selatan (PA/KPA) Cq. Kasubag Perencanaan dan Keuangan',
+        dariPengirim: 'Pejabat Pelaksana Teknis Kegiatan (PPTK) Sub Kegiatan Koordinasi dan Penyusunan Laporan Keuangan Akhir Tahun SKPD — Sekretariat',
+        tembusan: [
+          'Pejabat Penatausahaan Keuangan (PPK-SKPD)',
+          'Bendahara Pengeluaran / Bendahara Pengeluaran Pembantu',
+        ],
+        namaSubKegiatan: 'Koordinasi dan Penyusunan Laporan Keuangan Akhir Tahun SKPD',
+        mekanismeDefault: 'GU',
+        rincianBelanja: [
+          {
+            id: 'item-1',
+            kodeRekening: '2.15.01.2.06.09.5.1.02.04.01.0001',
+            jenisBelanja: 'Belanja Perjalanan Dinas (SPPD)',
+            uraian: 'Perjalanan Dinas Dalam/Luar Daerah Bulan Desember 2026',
+            mekanisme: 'GU',
+            jumlah: 760000,
+          },
+          {
+            id: 'item-2',
+            kodeRekening: '2.15.01.2.06.09.5.1.02.02.01.0071',
+            jenisBelanja: 'Belanja Lembur',
+            uraian: 'Uang Lembur dan Uang Makan Lembur Bulan Desember 2026',
+            mekanisme: 'GU',
+            jumlah: 254000,
+          },
+        ],
+        pptkNama: 'BAYU WISNU SETIAWAN, S.Tr.Tra., M.M',
+        pptkNip: '19971111 202102 1 001',
+        pptkPangkat: 'Penata Muda Tk. I (III/b)',
+        pptkJabatan: 'Pejabat Pelaksana Teknis Kegiatan (PPTK)',
+        createdBy: 'Admin Sekretariat (Koordinator)',
+        createdAt: '2026-12-30T08:00:00.000Z',
+        updatedAt: '2026-12-30T08:00:00.000Z',
+      },
+    ],
   };
 }
 
@@ -590,6 +700,12 @@ function loadDb() {
         jabatan: 'Pejabat Penatausahaan Keuangan',
         pangkat: 'Penata Muda Tk. I (III/b)',
       };
+    }
+    if (!Array.isArray(parsed.lemburList)) {
+      parsed.lemburList = createInitialDb().lemburList;
+    }
+    if (!Array.isArray(parsed.notaDinasList)) {
+      parsed.notaDinasList = createInitialDb().notaDinasList;
     }
     return parsed;
   } catch {
@@ -1392,6 +1508,287 @@ function findScheduleConflicts(spjList, pegawaiList, tanggalBerangkat, tanggalKe
       return true;
     }
     db.spjList.splice(idx, 1);
+    saveDb(db);
+    sendJson(res, 200, { ok: true });
+    return true;
+  }
+
+  // ==================== LEMBUR ENDPOINTS ====================
+  if (pathname === '/api/lembur' && method === 'GET') {
+    const isAdmin =
+      sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
+    const filterBidang = urlObj.searchParams.get('bidangId');
+    let list = db.lemburList || [];
+    if (!isAdmin) {
+      list = list.filter((x) => x.bidangId === sessionUser.bidangId);
+    } else if (filterBidang && filterBidang !== 'all') {
+      list = list.filter((x) => x.bidangId === filterBidang);
+    }
+    list = [...list].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    sendJson(res, 200, { lemburList: list });
+    return true;
+  }
+
+  if (pathname === '/api/lembur' && method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const isAdmin =
+        sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
+      const targetBidang = isAdmin && body.bidangId ? body.bidangId : sessionUser.bidangId;
+      const bidangObj = BIDANG_LIST.find((b) => b.id === targetBidang) || BIDANG_LIST[0];
+      const tanggalSurat = body.tanggalSurat || new Date().toISOString().slice(0, 10);
+      const tahun = tanggalSurat.slice(0, 4) || new Date().getFullYear();
+
+      if (!Array.isArray(body.pegawai) || body.pegawai.length === 0) {
+        sendJson(res, 400, { error: 'Minimal 1 pegawai lembur harus dimasukkan.' });
+        return true;
+      }
+      if (!String(body.peruntukan || '').trim()) {
+        sendJson(res, 400, { error: 'Uraian / peruntukan lembur wajib diisi.' });
+        return true;
+      }
+
+      const dasarList =
+        Array.isArray(body.dasarSuratList) && body.dasarSuratList.length > 0
+          ? body.dasarSuratList.map((d) => String(d).trim()).filter(Boolean)
+          : db.dasarSuratPerBidang[targetBidang] || [...DEFAULT_DASAR_SURAT];
+
+      const now = new Date().toISOString();
+      const newLembur = {
+        id: `lmb-${crypto.randomUUID().slice(0, 8)}`,
+        bidangId: targetBidang,
+        nomorSPT: String(body.nomorSPT || '').trim() || `00.1.2.3/          /IV.14/${tahun}`,
+        tanggalSurat,
+        penandatanganId: body.penandatanganId || 'kadishub',
+        srikandiStatus:
+          body.penandatanganId === 'bupati'
+            ? body.srikandiStatus || 'menunggu_pengajuan'
+            : 'tidak_perlu',
+        srikandiNomor:
+          body.penandatanganId === 'bupati' ? String(body.srikandiNomor || '').trim() : '',
+        tanggalMulai: body.tanggalMulai || tanggalSurat,
+        tanggalSelesai: body.tanggalSelesai || body.tanggalMulai || tanggalSurat,
+        jamMulai: String(body.jamMulai || '16.00').trim(),
+        jamSelesai: String(body.jamSelesai || '19.00').trim(),
+        jumlahHari: Math.max(1, Number(body.jumlahHari) || 1),
+        jamPerHari: Math.max(1, Number(body.jamPerHari) || 3),
+        peruntukan: String(body.peruntukan || '').trim(),
+        lokasi: String(body.lokasi || 'Kantor Dinas Perhubungan Kab. Lampung Selatan').trim(),
+        dasarSuratList: dasarList,
+        keteranganSPT:
+          Array.isArray(body.keteranganSPT) && body.keteranganSPT.length > 0
+            ? body.keteranganSPT
+            : [
+                'Melaksanakan tugas lembur dengan penuh rasa tanggung jawab;',
+                'Mengisi daftar hadir kerja lembur dan melampirkan dokumentasi kegiatan;',
+                'Surat Perintah Tugas Lembur ini berlaku sejak tanggal ditetapkan.',
+              ],
+        kodeRekening: String(body.kodeRekening || bidangObj.kodeRekening).trim(),
+        subKegiatan: String(body.subKegiatan || bidangObj.subKegiatan).trim(),
+        pakaiPph: Boolean(body.pakaiPph),
+        pegawai: body.pegawai,
+        fotoLembur: Array.isArray(body.fotoLembur) ? body.fotoLembur : [],
+        statusVerifikasi: body.penandatanganId === 'bupati' ? 'menunggu_srikandi' : 'proses',
+        createdBy: sessionUser.nama,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.lemburList = [newLembur, ...(db.lemburList || [])];
+      saveDb(db);
+      sendJson(res, 201, { lembur: newLembur });
+      return true;
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return true;
+    }
+  }
+
+  if (pathname.startsWith('/api/lembur/') && method === 'PUT') {
+    const id = pathname.replace('/api/lembur/', '');
+    const idx = (db.lemburList || []).findIndex((x) => x.id === id);
+    if (idx === -1) {
+      sendJson(res, 404, { error: 'Data lembur tidak ditemukan.' });
+      return true;
+    }
+    const existing = db.lemburList[idx];
+    const isAdmin =
+      sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
+    if (!isAdmin && existing.bidangId !== sessionUser.bidangId) {
+      sendJson(res, 403, { error: 'Akses ditolak. Anda hanya dapat mengubah lembur bidang sendiri.' });
+      return true;
+    }
+    try {
+      const body = await readBody(req);
+      const updated = {
+        ...existing,
+        ...body,
+        id: existing.id,
+        bidangId: existing.bidangId,
+        updatedAt: new Date().toISOString(),
+      };
+      db.lemburList[idx] = updated;
+      saveDb(db);
+      sendJson(res, 200, { lembur: updated });
+      return true;
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return true;
+    }
+  }
+
+  if (pathname.startsWith('/api/lembur/') && method === 'DELETE') {
+    const id = pathname.replace('/api/lembur/', '');
+    const idx = (db.lemburList || []).findIndex((x) => x.id === id);
+    if (idx === -1) {
+      sendJson(res, 404, { error: 'Data lembur tidak ditemukan.' });
+      return true;
+    }
+    const existing = db.lemburList[idx];
+    const isAdmin =
+      sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
+    if (!isAdmin && existing.bidangId !== sessionUser.bidangId) {
+      sendJson(res, 403, { error: 'Akses ditolak.' });
+      return true;
+    }
+    db.lemburList.splice(idx, 1);
+    saveDb(db);
+    sendJson(res, 200, { ok: true });
+    return true;
+  }
+
+  // ==================== NOTA DINAS ENDPOINTS ====================
+  if (pathname === '/api/nota-dinas' && method === 'GET') {
+    const isAdmin =
+      sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
+    const filterBidang = urlObj.searchParams.get('bidangId');
+    let list = db.notaDinasList || [];
+    if (!isAdmin) {
+      list = list.filter((x) => x.bidangId === sessionUser.bidangId);
+    } else if (filterBidang && filterBidang !== 'all') {
+      list = list.filter((x) => x.bidangId === filterBidang);
+    }
+    list = [...list].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    sendJson(res, 200, { notaDinasList: list });
+    return true;
+  }
+
+  if (pathname === '/api/nota-dinas' && method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const isAdmin =
+        sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
+      const targetBidang = isAdmin && body.bidangId ? body.bidangId : sessionUser.bidangId;
+      const bidangObj = BIDANG_LIST.find((b) => b.id === targetBidang) || BIDANG_LIST[0];
+      const pptkDefault = db.instansi?.pptk?.[targetBidang] || {
+        nama: 'Pejabat Pelaksana Teknis Kegiatan',
+        nip: '-',
+        jabatan: 'PPTK',
+        pangkat: '',
+      };
+      const tanggalNota = body.tanggalNota || new Date().toISOString().slice(0, 10);
+      const tahun = Number(body.tahunAnggaran) || Number(tanggalNota.slice(0, 4)) || new Date().getFullYear();
+      const kodeKlasifikasi = String(body.kodeKlasifikasi || '900').trim() || '900';
+      const nomorUrut = String(body.nomorUrut ?? '          ');
+      const kodeOpd = String(body.kodeOpd || 'IV.14').trim() || 'IV.14';
+      const now = new Date().toISOString();
+
+      const newNota = {
+        id: `nd-${crypto.randomUUID().slice(0, 8)}`,
+        bidangId: targetBidang,
+        kodeKlasifikasi,
+        nomorUrut,
+        kodeOpd,
+        nomorNota:
+          String(body.nomorNota || '').trim() ||
+          `${kodeKlasifikasi}/${nomorUrut}/${kodeOpd}/${tahun}`,
+        tanggalNota,
+        bulanPencairan: Math.min(12, Math.max(1, Number(body.bulanPencairan) || Number(tanggalNota.slice(5, 7)) || 1)),
+        tahunAnggaran: tahun,
+        sifat: String(body.sifat || 'Penting').trim(),
+        lampiran: String(body.lampiran || '1 (satu) berkas').trim(),
+        hal: String(body.hal || 'Usulan Pencairan Dana Belanja Perjalanan Dinas (SPPD)').trim(),
+        ythTujuan:
+          String(body.ythTujuan || '').trim() ||
+          'Kepala Dinas Perhubungan Kab. Lampung Selatan (PA/KPA) Cq. Kasubag Perencanaan dan Keuangan',
+        dariPengirim:
+          String(body.dariPengirim || '').trim() ||
+          `Pejabat Pelaksana Teknis Kegiatan (PPTK) Sub Kegiatan ${body.namaSubKegiatan || bidangObj.subKegiatan} — ${bidangObj.nama}`,
+        tembusan:
+          Array.isArray(body.tembusan) && body.tembusan.length > 0
+            ? body.tembusan
+            : [
+                'Pejabat Penatausahaan Keuangan (PPK-SKPD)',
+                'Bendahara Pengeluaran / Bendahara Pengeluaran Pembantu',
+              ],
+        namaSubKegiatan: String(body.namaSubKegiatan || bidangObj.subKegiatan).trim(),
+        mekanismeDefault: body.mekanismeDefault || 'GU',
+        rincianBelanja: Array.isArray(body.rincianBelanja) ? body.rincianBelanja : [],
+        pptkNama: String(body.pptkNama || pptkDefault.nama).trim(),
+        pptkNip: String(body.pptkNip || pptkDefault.nip).trim(),
+        pptkPangkat: String(body.pptkPangkat ?? pptkDefault.pangkat ?? '').trim(),
+        pptkJabatan: String(body.pptkJabatan || pptkDefault.jabatan || 'Pejabat Pelaksana Teknis Kegiatan (PPTK)').trim(),
+        createdBy: sessionUser.nama,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.notaDinasList = [newNota, ...(db.notaDinasList || [])];
+      saveDb(db);
+      sendJson(res, 201, { notaDinas: newNota });
+      return true;
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return true;
+    }
+  }
+
+  if (pathname.startsWith('/api/nota-dinas/') && method === 'PUT') {
+    const id = pathname.replace('/api/nota-dinas/', '');
+    const idx = (db.notaDinasList || []).findIndex((x) => x.id === id);
+    if (idx === -1) {
+      sendJson(res, 404, { error: 'Data Nota Dinas tidak ditemukan.' });
+      return true;
+    }
+    const existing = db.notaDinasList[idx];
+    const isAdmin =
+      sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
+    if (!isAdmin && existing.bidangId !== sessionUser.bidangId) {
+      sendJson(res, 403, { error: 'Akses ditolak.' });
+      return true;
+    }
+    try {
+      const body = await readBody(req);
+      const updated = {
+        ...existing,
+        ...body,
+        id: existing.id,
+        bidangId: existing.bidangId,
+        updatedAt: new Date().toISOString(),
+      };
+      db.notaDinasList[idx] = updated;
+      saveDb(db);
+      sendJson(res, 200, { notaDinas: updated });
+      return true;
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return true;
+    }
+  }
+
+  if (pathname.startsWith('/api/nota-dinas/') && method === 'DELETE') {
+    const id = pathname.replace('/api/nota-dinas/', '');
+    const idx = (db.notaDinasList || []).findIndex((x) => x.id === id);
+    if (idx === -1) {
+      sendJson(res, 404, { error: 'Data Nota Dinas tidak ditemukan.' });
+      return true;
+    }
+    const existing = db.notaDinasList[idx];
+    const isAdmin =
+      sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
+    if (!isAdmin && existing.bidangId !== sessionUser.bidangId) {
+      sendJson(res, 403, { error: 'Akses ditolak.' });
+      return true;
+    }
+    db.notaDinasList.splice(idx, 1);
     saveDb(db);
     sendJson(res, 200, { ok: true });
     return true;

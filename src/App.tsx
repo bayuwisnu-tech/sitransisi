@@ -24,10 +24,26 @@ import {
   ChevronUp,
   Eye,
   EyeOff,
+  FileSpreadsheet,
+  Timer,
 } from 'lucide-react';
-import type { BidangId, MasterData, SpjRecord, UserSession } from './types';
+import type {
+  BidangId,
+  LemburRecord,
+  MasterData,
+  NotaDinasRecord,
+  SpjRecord,
+  UserSession,
+} from './types';
 import { api } from './utils/api';
-import { formatHariTanggalID, formatRupiah, hitungTotalBiaya } from './utils/format';
+import {
+  formatHariTanggalID,
+  formatRupiah,
+  formatTanggalID,
+  hitungBiayaLembur,
+  hitungTotalBiaya,
+  hitungTotalNotaDinas,
+} from './utils/format';
 import { LoginScreen } from './components/LoginScreen';
 import {
   CuteTotalSpjIcon,
@@ -39,6 +55,10 @@ import { AnimatedLogo } from './components/AnimatedLogo';
 import { DashboardCalendarClock } from './components/DashboardCalendarClock';
 import { SpjFormModal } from './components/SpjFormModal';
 import { SpjDocuments } from './components/SpjDocuments';
+import { LemburFormPage } from './components/LemburFormPage';
+import { LemburDocuments } from './components/LemburDocuments';
+import { NotaDinasFormPage } from './components/NotaDinasFormPage';
+import { NotaDinasDocument } from './components/NotaDinasDocument';
 import { MasterDataView } from './components/MasterDataView';
 
 const BULAN_NAMA_ID = [
@@ -67,7 +87,18 @@ function formatMonthLabel(monthKey: string): string {
   return `${BULAN_NAMA_ID[m - 1] || 'Bulan'} ${y}`;
 }
 
-type MainView = 'beranda' | 'arsip' | 'master' | 'form' | 'dokumen';
+type MainView =
+  | 'beranda'
+  | 'arsip'
+  | 'lembur'
+  | 'nota_dinas'
+  | 'master'
+  | 'form'
+  | 'dokumen'
+  | 'lembur_form'
+  | 'lembur_dokumen'
+  | 'nota_form'
+  | 'nota_dokumen';
 type StatusFilter = 'all' | 'proses' | 'terverifikasi' | 'srikandi';
 
 export default function App() {
@@ -75,26 +106,41 @@ export default function App() {
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [master, setMaster] = useState<MasterData | null>(null);
   const [spjList, setSpjList] = useState<SpjRecord[]>([]);
+  const [lemburList, setLemburList] = useState<LemburRecord[]>([]);
+  const [notaDinasList, setNotaDinasList] = useState<NotaDinasRecord[]>([]);
   const [loadingData, setLoadingData] = useState(false);
 
   const [view, setView] = useState<MainView>('beranda');
   const [selectedSpj, setSelectedSpj] = useState<SpjRecord | null>(null);
   const [editingSpj, setEditingSpj] = useState<SpjRecord | null>(null);
+  const [selectedLembur, setSelectedLembur] = useState<LemburRecord | null>(null);
+  const [editingLembur, setEditingLembur] = useState<LemburRecord | null>(null);
+  const [selectedNota, setSelectedNota] = useState<NotaDinasRecord | null>(null);
+  const [editingNota, setEditingNota] = useState<NotaDinasRecord | null>(null);
   const [prefillDate, setPrefillDate] = useState<string | undefined>(undefined);
 
   const [filterBidang, setFilterBidang] = useState<string>('all');
   const [monthFilter, setMonthFilter] = useState<string>('all');
   // Prioritas default: semua bulan HIDE, hanya SHOW ketika diklik
   const [expandedMonths, setExpandedMonths] = useState<Record<string, boolean>>({});
+  const [expandedLemburMonths, setExpandedLemburMonths] = useState<Record<string, boolean>>({});
+  const [expandedNotaMonths, setExpandedNotaMonths] = useState<Record<string, boolean>>({});
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const loadAppData = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [mRes, sRes] = await Promise.all([api.getMaster(), api.getSpjList('all')]);
+      const [mRes, sRes, lRes, nRes] = await Promise.all([
+        api.getMaster(),
+        api.getSpjList('all'),
+        api.getLemburList('all').catch(() => ({ lemburList: [] })),
+        api.getNotaDinasList('all').catch(() => ({ notaDinasList: [] })),
+      ]);
       setMaster(mRes);
       setSpjList(sRes.spjList);
+      setLemburList(lRes.lemburList);
+      setNotaDinasList(nRes.notaDinasList);
     } catch (err) {
       console.error(err);
     } finally {
@@ -121,8 +167,14 @@ export default function App() {
     setUser(null);
     setMaster(null);
     setSpjList([]);
+    setLemburList([]);
+    setNotaDinasList([]);
     setSelectedSpj(null);
     setEditingSpj(null);
+    setSelectedLembur(null);
+    setEditingLembur(null);
+    setSelectedNota(null);
+    setEditingNota(null);
     setPrefillDate(undefined);
     setFilterBidang('all');
     setMonthFilter('all');
@@ -137,6 +189,62 @@ export default function App() {
       setSelectedSpj(null);
       setView('beranda');
     }
+  };
+
+  const handleDeleteLembur = async (l: LemburRecord) => {
+    if (!confirm(`Hapus Laporan Lembur "${l.peruntukan}"?`)) return;
+    await api.deleteLembur(l.id);
+    setLemburList((prev) => prev.filter((x) => x.id !== l.id));
+    if (selectedLembur?.id === l.id) {
+      setSelectedLembur(null);
+      setView('lembur');
+    }
+  };
+
+  const handleDeleteNota = async (n: NotaDinasRecord) => {
+    if (!confirm(`Hapus Nota Dinas "${n.hal}"?`)) return;
+    await api.deleteNotaDinas(n.id);
+    setNotaDinasList((prev) => prev.filter((x) => x.id !== n.id));
+    if (selectedNota?.id === n.id) {
+      setSelectedNota(null);
+      setView('nota_dinas');
+    }
+  };
+
+  const openCreateLembur = () => {
+    setEditingLembur(null);
+    setView('lembur_form');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openEditLembur = (l: LemburRecord) => {
+    setEditingLembur(l);
+    setView('lembur_form');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openDocLembur = (l: LemburRecord) => {
+    setSelectedLembur(l);
+    setView('lembur_dokumen');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openCreateNota = () => {
+    setEditingNota(null);
+    setView('nota_form');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openEditNota = (n: NotaDinasRecord) => {
+    setEditingNota(n);
+    setView('nota_form');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openDocNota = (n: NotaDinasRecord) => {
+    setSelectedNota(n);
+    setView('nota_dokumen');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const openCreatePage = (dateISO?: string) => {
@@ -249,6 +357,65 @@ export default function App() {
       });
   }, [filteredSpj]);
 
+  const groupedLemburByMonth = useMemo(() => {
+    const elevated = user?.role === 'super_admin' || user?.role === 'admin_sekretariat';
+    const q = searchQuery.trim().toLowerCase();
+    const scoped = lemburList.filter((l) => {
+      if (elevated && filterBidang !== 'all' && l.bidangId !== filterBidang) return false;
+      if (!q) return true;
+      const names = l.pegawai.map((p) => p.nama.toLowerCase()).join(' ');
+      return (
+        l.peruntukan.toLowerCase().includes(q) ||
+        l.lokasi.toLowerCase().includes(q) ||
+        names.includes(q)
+      );
+    });
+    const map = new Map<string, LemburRecord[]>();
+    for (const item of scoped) {
+      const mk = getMonthKey(item.tanggalMulai || item.tanggalSurat);
+      const arr = map.get(mk) || [];
+      arr.push(item);
+      map.set(mk, arr);
+    }
+    return [...map.entries()]
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([key, items]) => ({
+        key,
+        label: formatMonthLabel(key),
+        items,
+        totalBiaya: items.reduce((s, x) => s + hitungBiayaLembur(x).totalBersih, 0),
+      }));
+  }, [lemburList, user, filterBidang, searchQuery]);
+
+  const groupedNotaByMonth = useMemo(() => {
+    const elevated = user?.role === 'super_admin' || user?.role === 'admin_sekretariat';
+    const q = searchQuery.trim().toLowerCase();
+    const scoped = notaDinasList.filter((n) => {
+      if (elevated && filterBidang !== 'all' && n.bidangId !== filterBidang) return false;
+      if (!q) return true;
+      return (
+        n.hal.toLowerCase().includes(q) ||
+        n.namaSubKegiatan.toLowerCase().includes(q) ||
+        n.nomorNota.toLowerCase().includes(q)
+      );
+    });
+    const map = new Map<string, NotaDinasRecord[]>();
+    for (const item of scoped) {
+      const mk = `${item.tahunAnggaran}-${String(item.bulanPencairan || 1).padStart(2, '0')}`;
+      const arr = map.get(mk) || [];
+      arr.push(item);
+      map.set(mk, arr);
+    }
+    return [...map.entries()]
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([key, items]) => ({
+        key,
+        label: formatMonthLabel(key),
+        items,
+        totalUsulan: items.reduce((s, x) => s + hitungTotalNotaDinas(x), 0),
+      }));
+  }, [notaDinasList, user, filterBidang, searchQuery]);
+
   const stats = useMemo(() => {
     const total = bidangScopedSpj.length;
     const srikandiPending = bidangScopedSpj.filter(
@@ -264,7 +431,7 @@ export default function App() {
       <div className="min-h-screen bg-[#F4F8FD] flex items-center justify-center p-6">
         <div className="text-center">
           <AnimatedLogo size="md" />
-          <div className="font-bold text-sm text-slate-500 mt-4">Menyiapkan SITRANSISI...</div>
+          <div className="font-bold text-sm text-slate-500 mt-4">Menyiapkan SI-JALAN...</div>
         </div>
       </div>
     );
@@ -383,9 +550,9 @@ export default function App() {
           : '#4FB6F8';
 
   return (
-    <div className="min-h-screen w-full bg-[#F4F8FD] text-[#1E293B] flex flex-col pb-24 md:pb-10 print-reset-layout print:bg-white print:pb-0">
-      {/* Clean Full-Width Sticky Header (No outer frame!) */}
-      <header className="no-print sticky top-0 z-30 w-full bg-white/95 backdrop-blur-md border-b border-slate-100/90 px-4 sm:px-8 lg:px-10 py-3.5">
+    <div className="min-h-screen w-full bg-[#EBF2FA] text-[#1E293B] flex flex-col pb-24 md:pb-10 print-reset-layout print:bg-white print:pb-0">
+      {/* Clean Full-Width Sticky Header */}
+      <header className="no-print sticky top-0 z-30 w-full bg-white/95 backdrop-blur-md border-b border-[#CFE0F3] px-4 sm:px-8 lg:px-10 py-3.5 shadow-[0_2px_12px_rgba(30,64,115,0.05)]">
         <div className="flex items-center justify-between gap-4">
           {/* Left Greeting matching "Hello, Alonzo Lee 👋" */}
           <div className="flex items-center gap-3.5 min-w-0">
@@ -395,17 +562,17 @@ export default function App() {
                 setView('beranda');
               }}
               className="w-11 h-11 rounded-2xl bg-white border border-slate-100 p-1 flex items-center justify-center shadow-[0_4px_14px_rgba(15,23,42,0.08)] hover:scale-105 transition cursor-pointer shrink-0"
-              title="Beranda SITRANSISI"
+              title="Beranda SI-JALAN"
             >
               <img
                 src="/logo-sitransisi-mark.png"
-                alt="Logo SITRANSISI"
+                alt="Logo SI-JALAN"
                 className="w-full h-full object-contain"
               />
             </div>
             <div className="min-w-0">
               <div className="text-[11px] font-medium text-slate-400 leading-none">
-                SITRANSISI • Halo,
+                SI-JALAN • Halo,
               </div>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <h1
@@ -428,23 +595,30 @@ export default function App() {
           </div>
 
           {/* Center Desktop Navigation Pills */}
-          <nav className="hidden md:flex items-center gap-1.5 bg-[#F4F8FD] p-1.5 rounded-full">
+          <nav className="hidden md:flex items-center gap-1 bg-[#F4F8FD] p-1.5 rounded-full">
             {[
               { id: 'beranda', label: 'Beranda', icon: Home },
-              { id: 'arsip', label: `Arsip SPJ (${spjList.length})`, icon: FolderOpen },
+              { id: 'arsip', label: `SPPD (${spjList.length})`, icon: FolderOpen },
+              { id: 'lembur', label: `Lembur (${lemburList.length})`, icon: Timer },
+              { id: 'nota_dinas', label: `Nota Dinas (${notaDinasList.length})`, icon: FileSpreadsheet },
               { id: 'master', label: 'Data Master', icon: Database },
             ].map((item) => {
               const Icon = item.icon;
-              const active = view === item.id;
+              const active =
+                view === item.id ||
+                (item.id === 'lembur' && (view === 'lembur_form' || view === 'lembur_dokumen')) ||
+                (item.id === 'nota_dinas' && (view === 'nota_form' || view === 'nota_dokumen'));
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => {
                     setSelectedSpj(null);
+                    setSelectedLembur(null);
+                    setSelectedNota(null);
                     setView(item.id as MainView);
                   }}
-                  className={`soft-pill px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                  className={`soft-pill px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
                     active
                       ? 'bg-[#4FB6F8] text-white shadow-[0_6px_16px_rgba(79,182,248,0.35)]'
                       : 'text-slate-500 hover:text-[#1E293B]'
@@ -527,6 +701,395 @@ export default function App() {
               setSpjList((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
             }}
           />
+        ) : view === 'lembur_form' ? (
+          <LemburFormPage
+            user={user}
+            master={master}
+            initialLembur={editingLembur}
+            onClose={() => {
+              setEditingLembur(null);
+              setView(selectedLembur ? 'lembur_dokumen' : 'lembur');
+            }}
+            onSaved={(saved) => {
+              setEditingLembur(null);
+              setLemburList((prev) => {
+                const exists = prev.some((x) => x.id === saved.id);
+                return exists
+                  ? prev.map((x) => (x.id === saved.id ? saved : x))
+                  : [saved, ...prev];
+              });
+              setSelectedLembur(saved);
+              setView('lembur_dokumen');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        ) : view === 'lembur_dokumen' && selectedLembur ? (
+          <LemburDocuments
+            lembur={selectedLembur}
+            master={master}
+            onBack={() => {
+              setSelectedLembur(null);
+              setView('lembur');
+            }}
+            onEdit={(l) => openEditLembur(l)}
+            onUpdated={(updated) => {
+              setSelectedLembur(updated);
+              setLemburList((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+            }}
+          />
+        ) : view === 'nota_form' ? (
+          <NotaDinasFormPage
+            user={user}
+            master={master}
+            spjList={spjList}
+            lemburList={lemburList}
+            initialNota={editingNota}
+            onClose={() => {
+              setEditingNota(null);
+              setView(selectedNota ? 'nota_dokumen' : 'nota_dinas');
+            }}
+            onSaved={(saved) => {
+              setEditingNota(null);
+              setNotaDinasList((prev) => {
+                const exists = prev.some((x) => x.id === saved.id);
+                return exists
+                  ? prev.map((x) => (x.id === saved.id ? saved : x))
+                  : [saved, ...prev];
+              });
+              setSelectedNota(saved);
+              setView('nota_dokumen');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        ) : view === 'nota_dokumen' && selectedNota ? (
+          <NotaDinasDocument
+            nota={selectedNota}
+            master={master}
+            onBack={() => {
+              setSelectedNota(null);
+              setView('nota_dinas');
+            }}
+            onEdit={(n) => openEditNota(n)}
+          />
+        ) : view === 'lembur' ? (
+          <div className="space-y-6">
+            <div className="rounded-3xl bg-gradient-to-br from-[#7482D6] to-[#5B6AC4] text-white p-6 shadow-md flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <span className="inline-block px-3 py-1 rounded-full bg-white/20 text-[11px] font-bold mb-2">
+                  4 Berkas Resmi: SPT • Absen Lembur • Tanda Terima • Foto Lembur
+                </span>
+                <h2 className="text-xl sm:text-2xl font-extrabold">Laporan Kerja Lembur</h2>
+                <p className="text-xs sm:text-sm text-white/90 mt-1">
+                  Dikelompokkan berdasarkan bulan (klik bulan untuk Show/Hide).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openCreateLembur}
+                className="soft-pill px-5 py-3 rounded-full bg-white text-[#1E293B] font-extrabold text-xs sm:text-sm shadow-sm flex items-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4 text-[#7482D6]" /> Buat Laporan Lembur
+              </button>
+            </div>
+
+            {groupedLemburByMonth.length === 0 ? (
+              <div className="soft-card rounded-3xl p-10 text-center space-y-3 border border-[#D4E6F8]">
+                <div className="font-extrabold text-lg text-[#1E293B]">
+                  Belum ada Laporan Lembur
+                </div>
+                <button
+                  type="button"
+                  onClick={openCreateLembur}
+                  className="soft-pill inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#7482D6] text-white font-bold text-sm cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Buat Laporan Lembur Pertama
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {groupedLemburByMonth.map((group) => {
+                  const isCollapsed = !expandedLemburMonths[group.key];
+                  return (
+                    <section key={group.key} className="space-y-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedLemburMonths((prev) => ({
+                            ...prev,
+                            [group.key]: !prev[group.key],
+                          }))
+                        }
+                        className="w-full rounded-2xl px-5 py-3.5 bg-gradient-to-r from-[#EFF1FE] via-[#F5F7FF] to-[#EAF6FF] border-[1.5px] border-[#C5CCF0] flex flex-wrap items-center justify-between gap-3 cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="w-10 h-10 rounded-xl bg-[#7482D6] text-white flex items-center justify-center">
+                            <Timer className="w-5 h-5" />
+                          </span>
+                          <div className="text-left">
+                            <div className="font-extrabold text-sm sm:text-base text-[#0B2A4A]">
+                              {group.label}
+                            </div>
+                            <div className="text-xs font-semibold text-slate-600">
+                              {group.items.length} Laporan Lembur • Total{' '}
+                              <span className="text-[#5260B8] font-extrabold">
+                                {formatRupiah(group.totalBiaya)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 border ${
+                            isCollapsed
+                              ? 'bg-[#7482D6] text-white border-[#7482D6]'
+                              : 'bg-white text-[#1E293B] border-[#C5CCF0]'
+                          }`}
+                        >
+                          {isCollapsed ? (
+                            <>
+                              <Eye className="w-3.5 h-3.5" /> Show <ChevronDown className="w-3.5 h-3.5" />
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="w-3.5 h-3.5" /> Hide <ChevronUp className="w-3.5 h-3.5" />
+                            </>
+                          )}
+                        </span>
+                      </button>
+
+                      {!isCollapsed && (
+                        <div className="grid md:grid-cols-2 gap-4">
+                          {group.items.map((l) => {
+                            const total = hitungBiayaLembur(l).totalBersih;
+                            const cardStyle = getBidangCardStyle(l.bidangId);
+                            return (
+                              <div
+                                key={l.id}
+                                style={{
+                                  background: cardStyle.bg,
+                                  borderColor: cardStyle.border,
+                                  borderTopColor: '#7482D6',
+                                }}
+                                className="rounded-3xl p-5 border-[1.5px] border-t-4 shadow-sm flex flex-col justify-between gap-4"
+                              >
+                                <div className="space-y-2.5">
+                                  <div className="flex items-center justify-between gap-2">
+                                    {getBidangPill(l.bidangId)}
+                                    <span className="text-[11px] font-bold text-slate-500">
+                                      {l.jamMulai} – {l.jamSelesai} WIB
+                                    </span>
+                                  </div>
+                                  <h4
+                                    onClick={() => openDocLembur(l)}
+                                    className="font-extrabold text-base text-[#1E293B] hover:text-[#5260B8] cursor-pointer line-clamp-2"
+                                  >
+                                    {l.peruntukan}
+                                  </h4>
+                                  <div className="text-xs text-slate-600 space-y-1">
+                                    <div className="truncate font-semibold">
+                                      {l.pegawai.map((p) => p.nama).join(', ')}
+                                    </div>
+                                    <div>
+                                      {formatHariTanggalID(l.tanggalMulai)} • Total:{' '}
+                                      <strong className="text-[#5260B8]">{formatRupiah(total)}</strong>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="pt-3 border-t border-slate-200/70 flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => openDocLembur(l)}
+                                    className="soft-pill flex-1 py-2.5 px-4 rounded-full bg-[#7482D6] hover:bg-[#5E6CC5] text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                                  >
+                                    <Printer className="w-3.5 h-3.5" /> Buka &amp; Cetak 4 Berkas
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditLembur(l)}
+                                    className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-600 hover:text-[#1C7ED6] flex items-center justify-center cursor-pointer"
+                                  >
+                                    <Edit3 className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteLembur(l)}
+                                    className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-rose-500 flex items-center justify-center cursor-pointer"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : view === 'nota_dinas' ? (
+          <div className="space-y-6">
+            <div className="rounded-3xl bg-gradient-to-br from-[#53D3D1] to-[#2BB8B5] text-white p-6 shadow-md flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <span className="inline-block px-3 py-1 rounded-full bg-white/20 text-[11px] font-bold mb-2">
+                  Usulan Pencairan Anggaran • Mekanisme UP / GU / TU / LS
+                </span>
+                <h2 className="text-xl sm:text-2xl font-extrabold">
+                  Nota Dinas Pengajuan Pencairan Anggaran
+                </h2>
+                <p className="text-xs sm:text-sm text-white/95 mt-1">
+                  Dari Bidang ke Kepala Dinas Perhubungan Kab. Lampung Selatan Cq. Kasubag Perencanaan dan Keuangan.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openCreateNota}
+                className="soft-pill px-5 py-3 rounded-full bg-white text-[#1E293B] font-extrabold text-xs sm:text-sm shadow-sm flex items-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4 text-[#0F8B8D]" /> Buat Nota Dinas Pencairan
+              </button>
+            </div>
+
+            {groupedNotaByMonth.length === 0 ? (
+              <div className="soft-card rounded-3xl p-10 text-center space-y-3 border border-[#D4E6F8]">
+                <div className="font-extrabold text-lg text-[#1E293B]">
+                  Belum ada Nota Dinas Pencairan
+                </div>
+                <button
+                  type="button"
+                  onClick={openCreateNota}
+                  className="soft-pill inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#53D3D1] text-white font-bold text-sm cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Buat Nota Dinas Pertama
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {groupedNotaByMonth.map((group) => {
+                  const isCollapsed = !expandedNotaMonths[group.key];
+                  return (
+                    <section key={group.key} className="space-y-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedNotaMonths((prev) => ({
+                            ...prev,
+                            [group.key]: !prev[group.key],
+                          }))
+                        }
+                        className="w-full rounded-2xl px-5 py-3.5 bg-gradient-to-r from-[#E8FBF9] via-[#F2FDFB] to-[#EAF6FF] border-[1.5px] border-[#9FE4E2] flex flex-wrap items-center justify-between gap-3 cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="w-10 h-10 rounded-xl bg-[#53D3D1] text-white flex items-center justify-center">
+                            <FileSpreadsheet className="w-5 h-5" />
+                          </span>
+                          <div className="text-left">
+                            <div className="font-extrabold text-sm sm:text-base text-[#0B2A4A]">
+                              {group.label}
+                            </div>
+                            <div className="text-xs font-semibold text-slate-600">
+                              {group.items.length} Nota Dinas • Total Usulan{' '}
+                              <span className="text-[#0F8B8D] font-extrabold">
+                                {formatRupiah(group.totalUsulan)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 border ${
+                            isCollapsed
+                              ? 'bg-[#53D3D1] text-white border-[#53D3D1]'
+                              : 'bg-white text-[#1E293B] border-[#9FE4E2]'
+                          }`}
+                        >
+                          {isCollapsed ? (
+                            <>
+                              <Eye className="w-3.5 h-3.5" /> Show <ChevronDown className="w-3.5 h-3.5" />
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="w-3.5 h-3.5" /> Hide <ChevronUp className="w-3.5 h-3.5" />
+                            </>
+                          )}
+                        </span>
+                      </button>
+
+                      {!isCollapsed && (
+                        <div className="grid md:grid-cols-2 gap-4">
+                          {group.items.map((n) => {
+                            const total = hitungTotalNotaDinas(n);
+                            const cardStyle = getBidangCardStyle(n.bidangId);
+                            return (
+                              <div
+                                key={n.id}
+                                style={{
+                                  background: cardStyle.bg,
+                                  borderColor: cardStyle.border,
+                                  borderTopColor: '#53D3D1',
+                                }}
+                                className="rounded-3xl p-5 border-[1.5px] border-t-4 shadow-sm flex flex-col justify-between gap-4"
+                              >
+                                <div className="space-y-2.5">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2">
+                                      {getBidangPill(n.bidangId)}
+                                      <span className="px-2.5 py-0.5 rounded-full bg-[#0B2A4A] text-white text-[10px] font-extrabold">
+                                        {n.mekanismeDefault}
+                                      </span>
+                                    </div>
+                                    <span className="text-[11px] font-semibold text-slate-500">
+                                      {formatTanggalID(n.tanggalNota)}
+                                    </span>
+                                  </div>
+                                  <h4
+                                    onClick={() => openDocNota(n)}
+                                    className="font-extrabold text-base text-[#1E293B] hover:text-[#0F8B8D] cursor-pointer line-clamp-2"
+                                  >
+                                    {n.hal}
+                                  </h4>
+                                  <div className="text-xs text-slate-600 space-y-1">
+                                    <div className="truncate">Sub Kegiatan: {n.namaSubKegiatan}</div>
+                                    <div>
+                                      {n.rincianBelanja.length} jenis belanja • Total:{' '}
+                                      <strong className="text-[#0F8B8D]">{formatRupiah(total)}</strong>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="pt-3 border-t border-slate-200/70 flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => openDocNota(n)}
+                                    className="soft-pill flex-1 py-2.5 px-4 rounded-full bg-[#53D3D1] hover:bg-[#36C2BF] text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                                  >
+                                    <Printer className="w-3.5 h-3.5" /> Buka &amp; Cetak Nota Dinas
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditNota(n)}
+                                    className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-600 hover:text-[#1C7ED6] flex items-center justify-center cursor-pointer"
+                                  >
+                                    <Edit3 className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteNota(n)}
+                                    className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-rose-500 flex items-center justify-center cursor-pointer"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         ) : view === 'master' ? (
           <MasterDataView
             user={user}
@@ -539,93 +1102,126 @@ export default function App() {
             {view === 'beranda' && (
               <div className="grid lg:grid-cols-12 gap-5">
                 {/* Sky Blue Hero Banner matching "Find a course you want to learn! [Check Now]" */}
-                <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#4FB6F8] to-[#349FE8] text-white p-6 sm:p-7 shadow-[0_14px_34px_rgba(79,182,248,0.28)] flex items-center justify-between gap-4 overflow-hidden relative">
+                <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#4FB6F8] to-[#2F98E6] text-white p-6 sm:p-7 border-2 border-[#7CC8FA]/70 shadow-[0_14px_34px_rgba(79,182,248,0.3)] flex items-center justify-between gap-4 overflow-hidden relative">
                   <div className="space-y-3 z-10 max-w-sm">
                     <span className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-xs text-white text-[11px] font-bold px-3 py-1 rounded-full">
                       <Sparkles className="w-3.5 h-3.5" /> 1× Input → 7 Berkas Resmi A4
                     </span>
                     <h2 className="text-xl sm:text-2xl font-extrabold leading-snug">
-                      Buat SPJ SPPD Lebih Cepat &amp; Rapi!
+                      Buat SPPD, Lembur &amp; Nota Dinas Lebih Cepat!
                     </h2>
                     <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
-                      Dasar surat otomatis tersimpan per bidang. Pilih penandatangan (termasuk alur
-                      SRIKANDI Bupati) dan langsung cetak 7 berkas.
+                      SI-JALAN — kelola 7 berkas SPPD, 4 berkas Laporan Lembur, dan Nota Dinas
+                      Pencairan Anggaran dalam satu pintu.
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => openCreatePage()}
-                      className="soft-pill inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-[#1E293B] font-bold text-xs sm:text-sm shadow-sm hover:bg-slate-50 cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4 text-[#4FB6F8]" />
-                      Buat SPJ Sekarang
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openCreatePage()}
+                        className="soft-pill inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white text-[#1E293B] font-bold text-xs shadow-sm hover:bg-slate-50 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5 text-[#4FB6F8]" />
+                        Buat SPPD
+                      </button>
+                      <button
+                        type="button"
+                        onClick={openCreateLembur}
+                        className="soft-pill inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/20 hover:bg-white/30 text-white font-bold text-xs backdrop-blur-xs cursor-pointer"
+                      >
+                        <Timer className="w-3.5 h-3.5" />
+                        Laporan Lembur
+                      </button>
+                      <button
+                        type="button"
+                        onClick={openCreateNota}
+                        className="soft-pill inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/20 hover:bg-white/30 text-white font-bold text-xs backdrop-blur-xs cursor-pointer"
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5" />
+                        Nota Dinas
+                      </button>
+                    </div>
                   </div>
-                  <HeroBannerIllustration className="hidden sm:block w-44 h-36 shrink-0" />
+                  <HeroBannerIllustration className="hidden sm:block w-52 h-44 shrink-0" />
                 </div>
 
-                {/* 3 Colorful Pastel Stat Cards with Cute Icons & Official SRIKANDI Logo */}
+                {/* 3 Colorful Pastel Stat Cards with Big Animated Cute Icons & Official SRIKANDI Logo */}
                 <div className="lg:col-span-6 grid sm:grid-cols-3 gap-4">
-                  {/* Periwinkle Card — Total SPJ + Cute Folder Mascot */}
+                  {/* Periwinkle Card — Total SPJ + Big Animated Cute Folder Mascot */}
                   <button
                     type="button"
                     onClick={() => {
                       setStatusFilter('all');
                       setView('arsip');
                     }}
-                    className="soft-pill text-left rounded-3xl bg-gradient-to-br from-[#7482D6] to-[#6170CB] text-white p-5 shadow-[0_12px_28px_rgba(116,130,214,0.28)] flex flex-col justify-between min-h-[168px] cursor-pointer relative overflow-hidden"
+                    className="soft-pill text-left rounded-3xl bg-gradient-to-br from-[#7482D6] to-[#5B6AC4] text-white p-5 border-2 border-[#9CA7E8]/70 shadow-[0_12px_28px_rgba(116,130,214,0.3)] flex flex-col justify-between min-h-[196px] cursor-pointer relative overflow-hidden"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <CuteTotalSpjIcon className="w-16 h-16 -ml-1 -mt-1 drop-shadow-sm shrink-0" />
-                      <span className="text-4xl font-extrabold leading-none mt-1">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">
+                        SPPD
+                      </span>
+                      <span className="text-4xl font-extrabold leading-none">
                         {stats.total}
                       </span>
                     </div>
-                    <div className="mt-3">
+                    <div className="my-2 flex justify-center">
+                      <CuteTotalSpjIcon className="w-24 h-24 drop-shadow-md" />
+                    </div>
+                    <div>
                       <div className="font-extrabold text-base">Total SPJ</div>
-                      <div className="text-xs text-white/90 font-medium mt-0.5">
+                      <div className="text-xs text-white/90 font-semibold mt-0.5">
                         {formatRupiah(stats.totalDana)}
                       </div>
                     </div>
                   </button>
 
-                  {/* Aqua / Mint Card — Terverifikasi + Cute Verified Medal Mascot */}
+                  {/* Aqua / Mint Card — Terverifikasi + Big Animated Cute Verified Medal Mascot */}
                   <button
                     type="button"
                     onClick={() => setStatusFilter('terverifikasi')}
-                    className="soft-pill text-left rounded-3xl bg-gradient-to-br from-[#53D3D1] to-[#36C2BF] text-white p-5 shadow-[0_12px_28px_rgba(83,211,209,0.28)] flex flex-col justify-between min-h-[168px] cursor-pointer relative overflow-hidden"
+                    className="soft-pill text-left rounded-3xl bg-gradient-to-br from-[#53D3D1] to-[#2BB8B5] text-white p-5 border-2 border-[#8EE6E4]/70 shadow-[0_12px_28px_rgba(83,211,209,0.3)] flex flex-col justify-between min-h-[196px] cursor-pointer relative overflow-hidden"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <CuteVerifiedIcon className="w-16 h-16 -ml-1 -mt-1 drop-shadow-sm shrink-0" />
-                      <span className="text-4xl font-extrabold leading-none mt-1">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">
+                        LENGKAP
+                      </span>
+                      <span className="text-4xl font-extrabold leading-none">
                         {stats.verified}
                       </span>
                     </div>
-                    <div className="mt-3">
+                    <div className="my-2 flex justify-center">
+                      <CuteVerifiedIcon className="w-24 h-24 drop-shadow-md" />
+                    </div>
+                    <div>
                       <div className="font-extrabold text-base">Terverifikasi</div>
-                      <div className="text-xs text-white/90 font-medium mt-0.5">
+                      <div className="text-xs text-white/90 font-semibold mt-0.5">
                         7 berkas siap arsip
                       </div>
                     </div>
                   </button>
 
-                  {/* Warm Amber Card — Antrean SRIKANDI + Official SRIKANDI Logo */}
-                  <div className="rounded-3xl bg-gradient-to-br from-[#F6B744] to-[#F0A422] text-white p-5 shadow-[0_12px_28px_rgba(246,183,68,0.28)] flex flex-col justify-between min-h-[168px] relative overflow-hidden">
+                  {/* Warm Amber Card — Antrean SRIKANDI + Big Animated Official SRIKANDI Logo */}
+                  <div className="rounded-3xl bg-gradient-to-br from-[#F6B744] to-[#E89B1C] text-white p-5 border-2 border-[#FAD37F]/80 shadow-[0_12px_28px_rgba(246,183,68,0.3)] flex flex-col justify-between min-h-[196px] relative overflow-hidden">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="w-16 h-16 rounded-2xl bg-white/95 p-1.5 shadow-sm flex items-center justify-center shrink-0">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">
+                        TTE BUPATI
+                      </span>
+                      <span className="text-4xl font-extrabold leading-none">
+                        {stats.srikandiPending}
+                      </span>
+                    </div>
+                    <div className="my-2 flex justify-center">
+                      <div className="animate-cute-float-badge w-24 h-24 rounded-3xl bg-white/98 p-2 flex items-center justify-center border-2 border-white">
                         <img
                           src="/logo-srikandi.png"
                           alt="Logo Resmi SRIKANDI"
                           className="w-full h-full object-contain"
                         />
                       </div>
-                      <span className="text-4xl font-extrabold leading-none mt-1">
-                        {stats.srikandiPending}
-                      </span>
                     </div>
-                    <div className="mt-3">
+                    <div>
                       <div className="font-extrabold text-base">Antrean SRIKANDI</div>
                       <div className="flex items-center justify-between gap-2 mt-1">
-                        <span className="text-xs text-white/95 font-medium">TTD Bupati</span>
+                        <span className="text-xs text-white/95 font-semibold">TTD Bupati</span>
                         <a
                           href={master.instansi.srikandiUrl || 'https://srikandi.arsip.go.id'}
                           target="_blank"
@@ -839,11 +1435,7 @@ export default function App() {
             {/* SPJ Cards Grouped by Month */}
             {filteredSpj.length === 0 ? (
               <div className="soft-card rounded-3xl p-10 text-center space-y-3 border border-[#D4E6F8]">
-                <img
-                  src="/logo-sitransisi.png"
-                  alt="Logo SITRANSISI"
-                  className="w-40 h-auto mx-auto object-contain"
-                />
+                <AnimatedLogo size="md" />
                 <div className="font-extrabold text-lg text-[#1E293B]">
                   Belum ada data SPJ SPPD
                 </div>
@@ -1053,12 +1645,13 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile Floating Bottom Navigation Bar (exact signature from uploaded mockup!) */}
-      <nav className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-100 px-3 py-2.5 flex items-center justify-around shadow-[0_-6px_24px_rgba(30,64,115,0.06)]">
+      {/* Mobile Floating Bottom Navigation Bar */}
+      <nav className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-100 px-2 py-2.5 flex items-center justify-around shadow-[0_-6px_24px_rgba(30,64,115,0.06)]">
         {[
           { id: 'beranda', label: 'Beranda', icon: Home, onClick: () => { setSelectedSpj(null); setView('beranda'); } },
-          { id: 'arsip', label: 'Arsip', icon: FolderOpen, onClick: () => { setSelectedSpj(null); setView('arsip'); } },
-          { id: 'form', label: 'Buat SPJ', icon: Plus, onClick: () => openCreatePage() },
+          { id: 'lembur', label: 'Lembur', icon: Timer, onClick: () => { setSelectedLembur(null); setView('lembur'); } },
+          { id: 'nota_dinas', label: 'Nota', icon: FileSpreadsheet, onClick: () => { setSelectedNota(null); setView('nota_dinas'); } },
+          { id: 'form', label: 'SPPD', icon: Plus, onClick: () => openCreatePage() },
           { id: 'master', label: 'Master', icon: Database, onClick: () => { setSelectedSpj(null); setView('master'); } },
         ].map((nav) => {
           const Icon = nav.icon;

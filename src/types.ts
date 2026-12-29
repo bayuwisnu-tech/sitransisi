@@ -187,6 +187,83 @@ export interface BusyScheduleEntry {
   tempatTujuan: string;
 }
 
+export type LemburDocType = 'spt' | 'absen' | 'tanda_terima' | 'foto' | 'all';
+
+export interface LemburPegawaiItem extends Pegawai {
+  jumlahJam: number;
+  tarifPerJam: number;
+  uangMakan: number;
+  pphPersen: number;
+}
+
+export interface LemburRecord {
+  id: string;
+  bidangId: BidangId;
+  nomorSPT: string;
+  tanggalSurat: string;
+  penandatanganId: PenandatanganId;
+  srikandiStatus: SrikandiStatus;
+  srikandiNomor: string;
+  tanggalMulai: string;
+  tanggalSelesai: string;
+  jamMulai: string;
+  jamSelesai: string;
+  jumlahHari: number;
+  jamPerHari: number;
+  peruntukan: string;
+  lokasi: string;
+  dasarSuratList: string[];
+  keteranganSPT: string[];
+  kodeRekening: string;
+  subKegiatan: string;
+  pakaiPph: boolean;
+  pegawai: LemburPegawaiItem[];
+  fotoLembur: FotoKegiatan[];
+  statusVerifikasi: StatusVerifikasi;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type MekanismePencairan = 'UP' | 'GU' | 'TU' | 'LS';
+
+export interface NotaDinasItem {
+  id: string;
+  kodeRekening: string;
+  jenisBelanja: string;
+  uraian: string;
+  mekanisme: MekanismePencairan;
+  jumlah: number;
+}
+
+export interface NotaDinasRecord {
+  id: string;
+  bidangId: BidangId;
+  nomorNota: string;
+  kodeKlasifikasi: string;
+  nomorUrut: string;
+  kodeOpd: string;
+  tanggalNota: string;
+  bulanPencairan: number; // 1..12
+  tahunAnggaran: number;
+  sifat: string;
+  lampiran: string;
+  hal: string;
+  ythTujuan: string;
+  dariPengirim: string;
+  tembusan: string[];
+  namaSubKegiatan: string;
+  mekanismeDefault: MekanismePencairan;
+  rincianBelanja: NotaDinasItem[];
+  pptkNama: string;
+  pptkNip: string;
+  pptkPangkat: string;
+  pptkJabatan: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface MasterData {
   bidangList: BidangInfo[];
   instansi: InstansiConfig;

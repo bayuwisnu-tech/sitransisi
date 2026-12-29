@@ -4,12 +4,12 @@ import React from 'react';
  * Cute friendly mascot for the Hero Banner ("Buat SPJ SPPD Lebih Cepat & Rapi!")
  */
 export const HeroBannerIllustration: React.FC<{ className?: string }> = ({
-  className = 'w-44 h-36',
+  className = 'w-52 h-44',
 }) => (
   <svg
     viewBox="0 0 220 170"
-    className={`${className} animate-sitransisi-float`}
-    aria-label="Maskot Lucu SITRANSISI"
+    className={`${className} animate-cute-bounce`}
+    aria-label="Maskot Lucu SI-JALAN"
   >
     {/* Soft glowing backdrop circles */}
     <circle cx="118" cy="88" r="68" fill="#FFFFFF" opacity="0.18" />
@@ -125,9 +125,13 @@ export const HeroBannerIllustration: React.FC<{ className?: string }> = ({
  * Cute Kawaii Folder/Document Mascot for Total SPJ Card
  */
 export const CuteTotalSpjIcon: React.FC<{ className?: string }> = ({
-  className = 'w-16 h-16',
+  className = 'w-24 h-24',
 }) => (
-  <svg viewBox="0 0 88 88" className={className} aria-label="Ikon Lucu Total SPJ">
+  <svg
+    viewBox="0 0 88 88"
+    className={`${className} animate-cute-bounce`}
+    aria-label="Ikon Lucu Total SPJ"
+  >
     {/* Sparkles */}
     <path d="M74 14 L76 19 L81 21 L76 23 L74 28 L72 23 L67 21 L72 19 Z" fill="#FFE082" />
     <circle cx="14" cy="24" r="3.5" fill="#FFFFFF" opacity="0.85" />
@@ -181,9 +185,13 @@ export const CuteTotalSpjIcon: React.FC<{ className?: string }> = ({
  * Cute Kawaii Verified Medal/Star Mascot for Terverifikasi Card
  */
 export const CuteVerifiedIcon: React.FC<{ className?: string }> = ({
-  className = 'w-16 h-16',
+  className = 'w-24 h-24',
 }) => (
-  <svg viewBox="0 0 88 88" className={className} aria-label="Ikon Lucu Terverifikasi">
+  <svg
+    viewBox="0 0 88 88"
+    className={`${className} animate-cute-wiggle`}
+    aria-label="Ikon Lucu Terverifikasi"
+  >
     {/* Sparkles */}
     <path d="M16 14 L18 19 L23 21 L18 23 L16 28 L14 23 L9 21 L14 19 Z" fill="#FFE082" />
     <circle cx="74" cy="22" r="3.5" fill="#FFFFFF" opacity="0.9" />

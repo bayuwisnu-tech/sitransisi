@@ -311,7 +311,12 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
             icon: BookOpen,
             color: '#F6B744',
           },
-          { id: 'instansi', label: 'Kop Surat, PPK & Bendahara', icon: Building2, color: '#53D3D1' },
+          {
+            id: 'instansi',
+            label: 'Kop Surat, PPK, Bendahara & PPTK',
+            icon: Building2,
+            color: '#53D3D1',
+          },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = subTab === tab.id;
@@ -1206,6 +1211,70 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                 }
                 className={`mt-1 ${inputCls}`}
               />
+            </div>
+          </div>
+
+          {/* PPTK per Bidang (untuk Nota Dinas & Absen/Tanda Terima Lembur) */}
+          <div className="soft-card p-6 rounded-3xl space-y-4">
+            <div>
+              <h3 className="font-extrabold text-sm sm:text-base text-[#1E293B]">
+                Pejabat Pelaksana Teknis Kegiatan (PPTK) per Bidang
+              </h3>
+              <p className="text-xs text-slate-400">
+                Digunakan otomatis sebagai penandatangan pada Nota Dinas Pencairan &amp; Laporan Lembur.
+              </p>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-4">
+              {master.bidangList.map((b) => {
+                const cur = instansiForm.pptk?.[b.id] || {
+                  nama: '',
+                  nip: '',
+                  jabatan: `PPTK ${b.nama}`,
+                  pangkat: '',
+                };
+                const patchPptk = (patch: Partial<typeof cur>) =>
+                  setInstansiForm({
+                    ...instansiForm,
+                    pptk: {
+                      ...instansiForm.pptk,
+                      [b.id]: { ...cur, ...patch },
+                    },
+                  });
+                return (
+                  <div
+                    key={b.id}
+                    className="p-4 rounded-2xl bg-[#F8FBFF] border border-slate-200/80 space-y-2.5"
+                  >
+                    <div className="font-extrabold text-xs text-[#1C7ED6]">{b.nama}</div>
+                    <input
+                      type="text"
+                      disabled={!canEditMaster}
+                      value={cur.nama}
+                      onChange={(e) => patchPptk({ nama: e.target.value })}
+                      placeholder="Nama Lengkap PPTK"
+                      className={inputCls}
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        disabled={!canEditMaster}
+                        value={cur.pangkat || ''}
+                        onChange={(e) => patchPptk({ pangkat: e.target.value })}
+                        placeholder="Pangkat / Golongan"
+                        className={inputCls}
+                      />
+                      <input
+                        type="text"
+                        disabled={!canEditMaster}
+                        value={cur.nip}
+                        onChange={(e) => patchPptk({ nip: e.target.value })}
+                        placeholder="NIP PPTK"
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
           {canEditMaster && (

@@ -83,7 +83,7 @@ function formatNomorSuratPresisi(nomor: string): string {
   );
 }
 
-const KopSurat: React.FC<{
+export const KopSurat: React.FC<{
   instansi: InstansiConfig;
   jenis: 'bupati' | 'setda' | 'dishub';
   compact?: boolean;

@@ -1470,7 +1470,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                       <p className="text-xs text-[#9A5B04]/85 mt-0.5 leading-relaxed">
                         Pengajuan nomor dan tanda tangan elektronik (TTE) Surat Tugas Bupati
                         dilakukan melalui <strong>Aplikasi SRIKANDI</strong>. Dokumen SPPD lainnya
-                        tetap otomatis dibuat oleh SITRANSISI.
+                        tetap otomatis dibuat oleh SI-JALAN.
                       </p>
                     </div>
                   </div>

@@ -43,7 +43,8 @@ interface MasterDataViewProps {
 
 export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, onRefresh }) => {
   const isSuperAdmin = user.role === 'super_admin';
-  const canEditMaster = isSuperAdmin || user.role === 'admin_sekretariat';
+  const canEditMaster = isSuperAdmin;
+  const canSwitchDasarBidang = isSuperAdmin || user.role === 'admin_sekretariat';
 
   const [subTab, setSubTab] = useState<'pegawai' | 'pejabat' | 'dasar' | 'instansi'>(
     isSuperAdmin ? 'pegawai' : 'dasar'
@@ -175,7 +176,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
     const cleaned = itemsToSave.map((x) => x.trim()).filter(Boolean);
     setSaving(true);
     try {
-      await api.saveDasarSurat(canEditMaster ? dasarBidangId : user.bidangId, cleaned);
+      await api.saveDasarSurat(canSwitchDasarBidang ? dasarBidangId : user.bidangId, cleaned);
       setDasarItems(cleaned);
       onRefresh();
       notify('Dasar Surat bidang berhasil disimpan untuk surat berikutnya!');
@@ -590,11 +591,12 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
           ) : (
             <div className="p-4 rounded-2xl bg-[#EAF6FF] text-xs font-bold text-[#1C7ED6] flex items-center gap-2">
               <Lock className="w-4 h-4 shrink-0" />
-              Generate massal pegawai dari dokumen Excel/Word dikelola oleh akun <strong>Admin Utama</strong> (@admin). Seluruh pegawai di bawah ini otomatis muncul di pencarian saat Anda membuat Surat Tugas!
+              Mode Lihat Saja — Penambahan, perubahan, generate dokumen, dan penghapusan <strong>Data Pegawai</strong> hanya dapat dilakukan oleh <strong>Admin Utama</strong> (@admin).
             </div>
           )}
 
-          {/* Manual Single Add Form (collapsible or compact) */}
+          {/* Manual Single Add Form (Admin Utama ONLY) */}
+          {canEditMaster && (
           <form onSubmit={handleAddPegawai} className="soft-card rounded-3xl p-6 space-y-4">
             <div className="font-extrabold text-base text-[#1E293B]">
               Tambah Pegawai Manual {canEditMaster ? '(Semua Bidang)' : `(${user.bidangNama})`}
@@ -669,6 +671,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
               </button>
             </div>
           </form>
+          )}
 
           {/* Search & Filter Directory */}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -842,8 +845,8 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                       </span>
                     )}
                   </div>
-                  <div className="flex flex-col gap-1.5 shrink-0">
-                    {canEditMaster && (
+                  {canEditMaster && (
+                    <div className="flex flex-col gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => setEditingPegawai(p)}
@@ -852,8 +855,6 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
-                    )}
-                    {(canEditMaster || p.bidangId === user.bidangId) && (
                       <button
                         type="button"
                         onClick={() => handleDeletePegawai(p.id)}
@@ -862,8 +863,8 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -990,7 +991,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                 Cukup input satu kali — otomatis muncul pada setiap Surat Tugas berikutnya. Bisa ditambah atau dikurangi kapan saja.
               </p>
             </div>
-            {canEditMaster && (
+            {canSwitchDasarBidang && (
               <div className="flex flex-wrap gap-1.5">
                 {master.bidangList.map((b) => (
                   <button

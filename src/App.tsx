@@ -79,7 +79,8 @@ export default function App() {
 
   const [filterBidang, setFilterBidang] = useState<string>('all');
   const [monthFilter, setMonthFilter] = useState<string>('all');
-  const [collapsedMonths, setCollapsedMonths] = useState<Record<string, boolean>>({});
+  // Prioritas default: semua bulan HIDE, hanya SHOW ketika diklik
+  const [expandedMonths, setExpandedMonths] = useState<Record<string, boolean>>({});
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -802,18 +803,18 @@ export default function App() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setCollapsedMonths({})}
+                    onClick={() => {
+                      const next: Record<string, boolean> = {};
+                      for (const g of groupedSpjByMonth) next[g.key] = true;
+                      setExpandedMonths(next);
+                    }}
                     className="soft-pill px-3.5 py-1.5 rounded-full bg-[#EAF6FF] hover:bg-[#4FB6F8] text-[#1C7ED6] hover:text-white border border-[#BFE0FA] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5" /> Show Semua Bulan
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      const next: Record<string, boolean> = {};
-                      for (const g of groupedSpjByMonth) next[g.key] = true;
-                      setCollapsedMonths(next);
-                    }}
+                    onClick={() => setExpandedMonths({})}
                     className="soft-pill px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <EyeOff className="w-3.5 h-3.5" /> Hide Semua Bulan
@@ -848,14 +849,14 @@ export default function App() {
             ) : (
               <div className="space-y-6">
                 {groupedSpjByMonth.map((group) => {
-                  const isCollapsed = Boolean(collapsedMonths[group.key]);
+                  const isCollapsed = !expandedMonths[group.key];
                   return (
                     <section key={group.key} className="space-y-3.5">
                       {/* Month Group Header (Colored Pastel Bar with Explicit Show/Hide Button) */}
                       <button
                         type="button"
                         onClick={() =>
-                          setCollapsedMonths((prev) => ({
+                          setExpandedMonths((prev) => ({
                             ...prev,
                             [group.key]: !prev[group.key],
                           }))

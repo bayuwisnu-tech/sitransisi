@@ -45,7 +45,7 @@ const BIDANG_ACCOUNTS = [
     username: 'sekretariat',
     label: 'Sekretariat',
     kode: 'SEK',
-    desc: 'SPJ Sekretariat + Koordinator & Master Data',
+    desc: 'SPJ Sekretariat + Monitoring Bidang',
     dot: '#4FB6F8',
     softBg: '#EAF6FF',
   },

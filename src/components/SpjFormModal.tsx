@@ -104,7 +104,8 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
   onMasterRefresh,
 }) => {
   const isEdit = Boolean(initialSpj);
-  const isAdmin = user.role === 'super_admin' || user.role === 'admin_sekretariat';
+  const isSuperAdmin = user.role === 'super_admin';
+  const isAdmin = isSuperAdmin || user.role === 'admin_sekretariat';
 
   const [activeTab, setActiveTab] = useState<FormStep>('utama');
   const [saving, setSaving] = useState(false);
@@ -478,7 +479,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
       tanggalLahir: quickTglLahir.trim() || '-',
       bidangId,
     };
-    if (saveToMaster) {
+    if (isSuperAdmin && saveToMaster) {
       try {
         const res = await api.addPegawai({
           nama: newPeg.nama,
@@ -1161,15 +1162,21 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                           placeholder="Tanggal Lahir (opsional, untuk Pengikut SPD)"
                           className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium w-72"
                         />
-                        <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={saveToMaster}
-                            onChange={(e) => setSaveToMaster(e.target.checked)}
-                            className="rounded accent-[#4FB6F8]"
-                          />
-                          Simpan ke daftar pegawai {currentBidangName}
-                        </label>
+                        {isSuperAdmin ? (
+                          <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={saveToMaster}
+                              onChange={(e) => setSaveToMaster(e.target.checked)}
+                              className="rounded accent-[#4FB6F8]"
+                            />
+                            Simpan ke daftar master pegawai {currentBidangName}
+                          </label>
+                        ) : (
+                          <span className="text-[11px] font-semibold text-slate-400">
+                            Hanya untuk SPJ ini (Data Master Pegawai dikelola Admin Utama)
+                          </span>
+                        )}
                       </div>
                       <button
                         type="button"

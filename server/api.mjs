@@ -919,6 +919,10 @@ export async function handleApiRequest(req, res) {
   }
 
   if (pathname === '/api/master/pegawai' && method === 'POST') {
+    if (sessionUser.role !== 'super_admin') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat menambah data pegawai.' });
+      return true;
+    }
     try {
       const body = await readBody(req);
       const nama = String(body.nama || '').trim();
@@ -926,10 +930,7 @@ export async function handleApiRequest(req, res) {
         sendJson(res, 400, { error: 'Nama pegawai wajib diisi.' });
         return true;
       }
-      const canChooseBidang =
-        sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
-      const targetBidang =
-        canChooseBidang && body.bidangId ? body.bidangId : sessionUser.bidangId;
+      const targetBidang = body.bidangId || sessionUser.bidangId;
       const nipVal = String(body.nip || '-').trim() || '-';
       const item = {
         id: `peg-${crypto.randomUUID().slice(0, 8)}`,
@@ -952,7 +953,7 @@ export async function handleApiRequest(req, res) {
   }
 
   if (pathname.startsWith('/api/master/pegawai/') && method === 'PUT') {
-    if (sessionUser.role !== 'super_admin' && sessionUser.role !== 'admin_sekretariat') {
+    if (sessionUser.role !== 'super_admin') {
       sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat mengubah data pegawai.' });
       return true;
     }
@@ -987,16 +988,14 @@ export async function handleApiRequest(req, res) {
   }
 
   if (pathname.startsWith('/api/master/pegawai/') && method === 'DELETE') {
+    if (sessionUser.role !== 'super_admin') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat menghapus data pegawai.' });
+      return true;
+    }
     const id = pathname.replace('/api/master/pegawai/', '');
     const idx = db.pegawai.findIndex((p) => p.id === id);
     if (idx === -1) {
       sendJson(res, 404, { error: 'Pegawai tidak ditemukan.' });
-      return true;
-    }
-    const isElevated =
-      sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
-    if (!isElevated && db.pegawai[idx].bidangId !== sessionUser.bidangId) {
-      sendJson(res, 403, { error: 'Anda hanya dapat menghapus pegawai bidang Anda sendiri.' });
       return true;
     }
     db.pegawai.splice(idx, 1);
@@ -1006,8 +1005,8 @@ export async function handleApiRequest(req, res) {
   }
 
   if (pathname === '/api/master/instansi' && method === 'PUT') {
-    if (sessionUser.role !== 'super_admin' && sessionUser.role !== 'admin_sekretariat') {
-      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat mengubah pengaturan instansi & kop surat.' });
+    if (sessionUser.role !== 'super_admin') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat mengubah pengaturan Kop Surat, PPK & Bendahara.' });
       return true;
     }
     try {
@@ -1023,8 +1022,8 @@ export async function handleApiRequest(req, res) {
   }
 
   if (pathname === '/api/master/pejabat' && method === 'PUT') {
-    if (sessionUser.role !== 'super_admin' && sessionUser.role !== 'admin_sekretariat') {
-      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat mengubah data pejabat penandatangan.' });
+    if (sessionUser.role !== 'super_admin') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat mengubah data Pejabat TTD.' });
       return true;
     }
     try {

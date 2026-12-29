@@ -189,11 +189,22 @@ export interface BusyScheduleEntry {
 
 export type LemburDocType = 'spt' | 'absen' | 'tanda_terima' | 'foto' | 'all';
 
+export interface LemburHariItem {
+  tanggal: string; // YYYY-MM-DD
+  jamMulai: string;
+  jamSelesai: string;
+  jumlahJam: number;
+  isLibur: boolean; // true for Sabtu/Minggu/Tanggal Merah (tampil merah di tabel)
+  pakaiTarifBiasa?: boolean; // opsional: hari libur tapi memakai tarif 1x hari biasa
+}
+
 export interface LemburPegawaiItem extends Pegawai {
   jumlahJam: number;
   tarifPerJam: number;
   uangMakan: number;
   pphPersen: number;
+  /** Opsional override jam per tanggal: { 'YYYY-MM-DD': jam } */
+  jamPerTanggal?: Record<string, number>;
 }
 
 export interface LemburRecord {
@@ -210,6 +221,11 @@ export interface LemburRecord {
   jamSelesai: string;
   jumlahHari: number;
   jamPerHari: number;
+  /** Jadwal per hari yang dipilih (untuk generate Daftar Hadir per hari & kolom Tanggal Tanda Terima) */
+  jadwalHarian?: LemburHariItem[];
+  penanggungJawabJabatan?: string;
+  penanggungJawabNama?: string;
+  penanggungJawabNip?: string;
   peruntukan: string;
   lokasi: string;
   dasarSuratList: string[];

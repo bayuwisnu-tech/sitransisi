@@ -256,6 +256,69 @@ export const CuteVerifiedIcon: React.FC<{ className?: string }> = ({
   </svg>
 );
 
+/**
+ * Cute Kawaii Nota Dinas / Pencairan Anggaran Mascot
+ */
+export const CuteNotaDinasIcon: React.FC<{ className?: string }> = ({
+  className = 'w-24 h-24',
+}) => (
+  <svg
+    viewBox="0 0 88 88"
+    className={`${className} animate-cute-bounce`}
+    aria-label="Ikon Lucu Nota Dinas"
+  >
+    {/* Sparkles */}
+    <path d="M74 14 L76 19 L81 21 L76 23 L74 28 L72 23 L67 21 L72 19 Z" fill="#FFFFFF" />
+    <circle cx="15" cy="20" r="3.5" fill="#FFF7E6" opacity="0.9" />
+
+    {/* Main Cute Nota Sheet */}
+    <rect
+      x="18"
+      y="14"
+      width="48"
+      height="60"
+      rx="12"
+      fill="#FFFFFF"
+      stroke="#1E293B"
+      strokeWidth="2.6"
+    />
+    {/* Header bar */}
+    <rect x="27" y="24" width="30" height="6" rx="3" fill="#FDE68A" />
+    <rect x="27" y="34" width="20" height="4.5" rx="2.2" fill="#E2E8F0" />
+
+    {/* Kawaii Face */}
+    <circle cx="34" cy="50" r="3.5" fill="#1E293B" />
+    <circle cx="32.8" cy="48.8" r="1.2" fill="#FFFFFF" />
+    <circle cx="50" cy="50" r="3.5" fill="#1E293B" />
+    <circle cx="48.8" cy="48.8" r="1.2" fill="#FFFFFF" />
+    {/* Rosy Cheeks */}
+    <ellipse cx="27" cy="56" rx="4" ry="2.2" fill="#FDA4AF" opacity="0.85" />
+    <ellipse cx="57" cy="56" rx="4" ry="2.2" fill="#FDA4AF" opacity="0.85" />
+    {/* Cute Smile */}
+    <path
+      d="M38 56 Q42 61 46 56"
+      fill="none"
+      stroke="#1E293B"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+    />
+
+    {/* Cute Gold Coin Rp Badge floating bottom-right */}
+    <circle cx="67" cy="61" r="13" fill="#F59E0B" stroke="#FFFFFF" strokeWidth="2.8" />
+    <text
+      x="67"
+      y="65.5"
+      textAnchor="middle"
+      fill="#FFFFFF"
+      fontSize="11"
+      fontWeight="800"
+      fontFamily="sans-serif"
+    >
+      Rp
+    </text>
+  </svg>
+);
+
 export const UserAvatar: React.FC<{ kode: string; color?: string }> = ({
   kode,
   color = '#4FB6F8',

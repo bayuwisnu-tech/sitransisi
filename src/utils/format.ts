@@ -1,4 +1,12 @@
-import type { LemburPegawaiItem, LemburRecord, NotaDinasRecord, Pegawai, RincianBiaya, SpjRecord } from '../types';
+import type {
+  LemburHariItem,
+  LemburPegawaiItem,
+  LemburRecord,
+  NotaDinasRecord,
+  Pegawai,
+  RincianBiaya,
+  SpjRecord,
+} from '../types';
 
 const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const BULAN_ID = [
@@ -460,8 +468,108 @@ export function hitungDurasiJam(jamMulai?: string, jamSelesai?: string): number 
   return Math.max(1, Math.round((diff / 60) * 10) / 10);
 }
 
+export function extractShortGolongan(pangkatRaw?: string): string {
+  const p = String(pangkatRaw || '').trim();
+  if (!p || p === '-') return '-';
+  const parenMatch = p.match(/\b(IV|III|II|I)\s*\/\s*([a-e])\b/i);
+  if (parenMatch) {
+    return `${parenMatch[1].toUpperCase()}/${parenMatch[2].toLowerCase()}`;
+  }
+  if (/\bpppk\b|\bp3k\b/i.test(p)) return 'PPPK';
+  const pppkGol = p.match(/golongan\s+(xvii|xvi|xv|xiv|xiii|xii|xi|x|ix|viii|vii|vi|v|iv|iii|ii|i)\b/i);
+  if (pppkGol) return `Gol. ${pppkGol[1].toUpperCase()}`;
+  return p;
+}
+
+export function getMaxJamForDate(dateISO: string, isLibur: boolean): number {
+  if (isLibur) return 8;
+  const d = parseDateLocal(dateISO);
+  if (!d) return 3;
+  const dow = d.getDay();
+  if (dow === 0 || dow === 6) return 8;
+  if (dow === 5) return 2;
+  return 3;
+}
+
+export function buildDefaultLemburHari(dateISO: string, forceLibur?: boolean): LemburHariItem {
+  const d = parseDateLocal(dateISO);
+  const dow = d ? d.getDay() : 1;
+  const isWeekend = dow === 0 || dow === 6;
+  const isLibur = forceLibur !== undefined ? forceLibur : isWeekend;
+  if (isLibur) {
+    return {
+      tanggal: dateISO,
+      jamMulai: '08.00',
+      jamSelesai: '12.00',
+      jumlahJam: 4,
+      isLibur: true,
+      pakaiTarifBiasa: false,
+    };
+  }
+  if (dow === 5) {
+    return {
+      tanggal: dateISO,
+      jamMulai: '16.00',
+      jamSelesai: '18.00',
+      jumlahJam: 2,
+      isLibur: false,
+      pakaiTarifBiasa: false,
+    };
+  }
+  return {
+    tanggal: dateISO,
+    jamMulai: '16.00',
+    jamSelesai: '19.00',
+    jumlahJam: 3,
+    isLibur: false,
+    pakaiTarifBiasa: false,
+  };
+}
+
+export function resolveJadwalHarian(
+  lembur: Pick<
+    LemburRecord,
+    'jadwalHarian' | 'tanggalMulai' | 'tanggalSelesai' | 'jamMulai' | 'jamSelesai' | 'jamPerHari' | 'tanggalMerah' | 'pakaiTarifLibur2x'
+  >
+): LemburHariItem[] {
+  if (Array.isArray(lembur.jadwalHarian) && lembur.jadwalHarian.length > 0) {
+    return [...lembur.jadwalHarian].sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+  }
+  const start = parseDateLocal(lembur.tanggalMulai);
+  const end = parseDateLocal(lembur.tanggalSelesai || lembur.tanggalMulai);
+  if (!start || !end) return [];
+  const endSafe = end < start ? start : end;
+  const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  const out: LemburHariItem[] = [];
+  let guard = 0;
+  while (cur <= endSafe && guard < 31) {
+    const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+    const isWeekend = cur.getDay() === 0 || cur.getDay() === 6;
+    const isLibur = Boolean(lembur.tanggalMerah) || isWeekend;
+    const maxJ = getMaxJamForDate(iso, isLibur);
+    out.push({
+      tanggal: iso,
+      jamMulai: lembur.jamMulai || (isLibur ? '08.00' : '16.00'),
+      jamSelesai: lembur.jamSelesai || (isLibur ? '12.00' : '19.00'),
+      jumlahJam: Math.min(maxJ, Math.max(1, Number(lembur.jamPerHari) || maxJ)),
+      isLibur,
+      pakaiTarifBiasa: isLibur && lembur.pakaiTarifLibur2x === false,
+    });
+    cur.setDate(cur.getDate() + 1);
+    guard++;
+  }
+  return out;
+}
+
 export interface LemburPegawaiCalc {
   pegawai: LemburPegawaiItem;
+  jamBiasa: number;
+  tarifBiasa: number;
+  uangBiasa: number;
+  jamLibur: number;
+  tarifLibur: number;
+  uangLibur: number;
+  totalJam: number;
   uangLembur: number;
   uangMakan: number;
   jumlahKotor: number;
@@ -470,7 +578,10 @@ export interface LemburPegawaiCalc {
 }
 
 export interface TotalLemburBreakdown {
+  jadwalHarian: LemburHariItem[];
   perPegawai: LemburPegawaiCalc[];
+  totalUangBiasa: number;
+  totalUangLibur: number;
   totalUangLembur: number;
   totalUangMakan: number;
   totalKotor: number;
@@ -479,18 +590,69 @@ export interface TotalLemburBreakdown {
 }
 
 export function hitungBiayaLembur(
-  lembur: Pick<LemburRecord, 'pegawai' | 'pakaiPph'>
+  lembur: Pick<
+    LemburRecord,
+    'pegawai' | 'pakaiPph' | 'jadwalHarian' | 'tanggalMulai' | 'tanggalSelesai' | 'jamMulai' | 'jamSelesai' | 'jamPerHari' | 'tanggalMerah' | 'pakaiTarifLibur2x'
+  >
 ): TotalLemburBreakdown {
+  const jadwalHarian = resolveJadwalHarian(lembur);
+
   const perPegawai: LemburPegawaiCalc[] = (lembur.pegawai || []).map((p) => {
-    const uangLembur = Math.round((Number(p.jumlahJam) || 0) * (Number(p.tarifPerJam) || 0));
+    const kat = getKategoriGolonganLembur(p.pangkat);
+    const tarifBiasa =
+      jadwalHarian.length > 0
+        ? kat.tarifDasar
+        : Number(p.tarifPerJam) || kat.tarifDasar;
+    const tarifLibur = tarifBiasa * 2;
+
+    let jamBiasa = 0;
+    let jamLibur = 0;
+
+    if (jadwalHarian.length > 0) {
+      for (const h of jadwalHarian) {
+        const j =
+          p.jamPerTanggal && p.jamPerTanggal[h.tanggal] !== undefined
+            ? Number(p.jamPerTanggal[h.tanggal]) || 0
+            : Number(h.jumlahJam) || 0;
+        if (h.isLibur && !h.pakaiTarifBiasa) {
+          jamLibur += j;
+        } else {
+          jamBiasa += j;
+        }
+      }
+    } else {
+      jamBiasa = Number(p.jumlahJam) || 0;
+    }
+
+    const totalJam = Math.round((jamBiasa + jamLibur) * 10) / 10;
+    const uangBiasa = Math.round(jamBiasa * tarifBiasa);
+    const uangLibur = Math.round(jamLibur * tarifLibur);
+    const uangLembur = uangBiasa + uangLibur;
     const uangMakan = Math.round(Number(p.uangMakan) || 0);
     const jumlahKotor = uangLembur + uangMakan;
-    const pphRate = lembur.pakaiPph ? Number(p.pphPersen) || 0 : 0;
-    const potonganPph = Math.round((uangLembur * pphRate) / 100);
+    const pphRate = lembur.pakaiPph ? Number(p.pphPersen ?? kat.pphPersen) || 0 : 0;
+    const potonganPph = Math.round((jumlahKotor * pphRate) / 100);
     const jumlahDiterima = Math.max(0, jumlahKotor - potonganPph);
-    return { pegawai: p, uangLembur, uangMakan, jumlahKotor, potonganPph, jumlahDiterima };
+
+    return {
+      pegawai: p,
+      jamBiasa,
+      tarifBiasa,
+      uangBiasa,
+      jamLibur,
+      tarifLibur,
+      uangLibur,
+      totalJam,
+      uangLembur,
+      uangMakan,
+      jumlahKotor,
+      potonganPph,
+      jumlahDiterima,
+    };
   });
 
+  const totalUangBiasa = perPegawai.reduce((s, x) => s + x.uangBiasa, 0);
+  const totalUangLibur = perPegawai.reduce((s, x) => s + x.uangLibur, 0);
   const totalUangLembur = perPegawai.reduce((s, x) => s + x.uangLembur, 0);
   const totalUangMakan = perPegawai.reduce((s, x) => s + x.uangMakan, 0);
   const totalKotor = perPegawai.reduce((s, x) => s + x.jumlahKotor, 0);
@@ -498,7 +660,10 @@ export function hitungBiayaLembur(
   const totalBersih = perPegawai.reduce((s, x) => s + x.jumlahDiterima, 0);
 
   return {
+    jadwalHarian,
     perPegawai,
+    totalUangBiasa,
+    totalUangLibur,
     totalUangLembur,
     totalUangMakan,
     totalKotor,

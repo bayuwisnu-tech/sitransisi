@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Calendar,
   Camera,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
-  Clock,
   FileText,
   Plus,
   Search,
@@ -15,11 +17,11 @@ import {
   Upload,
   Wallet,
   X,
-  AlertTriangle,
 } from 'lucide-react';
 import type {
   BidangId,
   FotoKegiatan,
+  LemburHariItem,
   LemburPegawaiItem,
   LemburRecord,
   MasterData,
@@ -28,13 +30,16 @@ import type {
   UserSession,
 } from '../types';
 import {
-  analisisJadwalLembur,
+  buildDefaultLemburHari,
+  extractShortGolongan,
   formatHariTanggalID,
   formatRupiah,
   getDefaultTarifLemburByPangkat,
+  getMaxJamForDate,
+  getNamaHari,
   hitungBiayaLembur,
   hitungDurasiJam,
-  hitungLamaHari,
+  resolveJadwalHarian,
   sortPegawaiByHierarchy,
   terbilangRupiah,
   todayISO,
@@ -48,6 +53,22 @@ interface LemburFormPageProps {
   onClose: () => void;
   onSaved: (lembur: LemburRecord) => void;
 }
+
+const BULAN_NAMA = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+const HARI_MINI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
 async function compressImage(file: File, maxWidth = 1280): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -72,6 +93,10 @@ async function compressImage(file: File, maxWidth = 1280): Promise<string> {
   });
 }
 
+function toISO(y: number, m0: number, d: number): string {
+  return `${y}-${String(m0 + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
 export const LemburFormPage: React.FC<LemburFormPageProps> = ({
   user,
   master,
@@ -89,17 +114,27 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
 
   const [bidangId, setBidangId] = useState<BidangId>(initialLembur?.bidangId || user.bidangId);
   const bidangObj = master.bidangList.find((b) => b.id === bidangId) || master.bidangList[0];
+  const pptkDefault = master.instansi.pptk?.[bidangId];
 
   const [penandatanganId, setPenandatanganId] = useState<PenandatanganId>(
     initialLembur?.penandatanganId || 'kadishub'
   );
   const [tanggalSurat, setTanggalSurat] = useState(initialLembur?.tanggalSurat || todayISO());
-  const [tanggalMulai, setTanggalMulai] = useState(initialLembur?.tanggalMulai || todayISO());
-  const [tanggalSelesai, setTanggalSelesai] = useState(
-    initialLembur?.tanggalSelesai || initialLembur?.tanggalMulai || todayISO()
-  );
-  const [jamMulai, setJamMulai] = useState(initialLembur?.jamMulai || '16.00');
-  const [jamSelesai, setJamSelesai] = useState(initialLembur?.jamSelesai || '19.00');
+
+  // Multi-date schedule (generate per hari Daftar Hadir & kolom Tanggal Tanda Terima!)
+  const [jadwalHarian, setJadwalHarian] = useState<LemburHariItem[]>(() => {
+    if (initialLembur) {
+      const resolved = resolveJadwalHarian(initialLembur);
+      if (resolved.length > 0) return resolved;
+    }
+    return [buildDefaultLemburHari(todayISO())];
+  });
+
+  // Mini calendar month view
+  const firstDateRef = jadwalHarian[0]?.tanggal || todayISO();
+  const [calYear, setCalYear] = useState<number>(() => Number(firstDateRef.slice(0, 4)) || 2026);
+  const [calMonth, setCalMonth] = useState<number>(() => (Number(firstDateRef.slice(5, 7)) || 1) - 1);
+
   const [peruntukan, setPeruntukan] = useState(initialLembur?.peruntukan || '');
   const [lokasi, setLokasi] = useState(
     initialLembur?.lokasi || 'Kantor Dinas Perhubungan Kab. Lampung Selatan'
@@ -111,40 +146,30 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
   const [kodeRekening, setKodeRekening] = useState(
     initialLembur?.kodeRekening || '2.15.01.2.06.09.5.1.02.02.01.0071'
   );
-  const [tanggalMerah, setTanggalMerah] = useState<boolean>(
-    initialLembur?.tanggalMerah ?? false
+
+  const [penanggungJawabJabatan, setPenanggungJawabJabatan] = useState(
+    initialLembur?.penanggungJawabJabatan || pptkDefault?.jabatan || `Kepala ${bidangObj.nama}`
   );
-  const [pakaiTarifLibur2x, setPakaiTarifLibur2x] = useState<boolean>(() => {
-    if (initialLembur?.pakaiTarifLibur2x !== undefined) return initialLembur.pakaiTarifLibur2x;
-    return true; // Default 2x saat Sabtu/Minggu/Tanggal Merah (bisa dipilih 1x hari biasa)
-  });
-  const [pakaiUangMakan, setPakaiUangMakan] = useState<boolean>(() => {
-    if (initialLembur?.pakaiUangMakan !== undefined) return initialLembur.pakaiUangMakan;
-    return (initialLembur?.pegawai || []).some((p) => (Number(p.uangMakan) || 0) > 0);
-  });
+  const [penanggungJawabNama, setPenanggungJawabNama] = useState(
+    initialLembur?.penanggungJawabNama || pptkDefault?.nama || ''
+  );
+  const [penanggungJawabNip, setPenanggungJawabNip] = useState(
+    initialLembur?.penanggungJawabNip || pptkDefault?.nip || ''
+  );
+
+  const [pakaiUangMakan, setPakaiUangMakan] = useState<boolean>(
+    initialLembur?.pakaiUangMakan ?? false
+  );
   const [uangMakanDefault, setUangMakanDefault] = useState<number>(
     initialLembur?.uangMakanDefault ?? 35000
   );
-  const [pakaiPph, setPakaiPph] = useState(initialLembur?.pakaiPph ?? false);
+  const [pakaiPph, setPakaiPph] = useState<boolean>(initialLembur?.pakaiPph ?? true);
 
   const [dasarSuratList, setDasarSuratList] = useState<string[]>(() => {
     if (initialLembur?.dasarSuratList?.length) return [...initialLembur.dasarSuratList];
     return [...(master.dasarSuratPerBidang?.[user.bidangId] || [])];
   });
   const [newDasar, setNewDasar] = useState('');
-
-  const jumlahHari = hitungLamaHari(tanggalMulai, tanggalSelesai);
-  const jadwalInfo = useMemo(
-    () => analisisJadwalLembur(tanggalMulai, tanggalSelesai, tanggalMerah),
-    [tanggalMulai, tanggalSelesai, tanggalMerah]
-  );
-  const activeMultiplier: 1 | 2 = jadwalInfo.adaHariLibur && pakaiTarifLibur2x ? 2 : 1;
-  const rawJamPerHari = hitungDurasiJam(jamMulai, jamSelesai);
-  const jamPerHari = Math.min(rawJamPerHari, jadwalInfo.maxJamHariPertama);
-  const defaultTotalJam = Math.max(
-    1,
-    Math.min(Math.round(jumlahHari * rawJamPerHari * 10) / 10, jadwalInfo.maxTotalJam)
-  );
 
   const [pegawaiList, setPegawaiList] = useState<LemburPegawaiItem[]>(
     initialLembur?.pegawai || []
@@ -166,6 +191,62 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
     return () => document.removeEventListener('mousedown', onOutside);
   }, []);
 
+  const sortedJadwal = useMemo(
+    () => [...jadwalHarian].sort((a, b) => a.tanggal.localeCompare(b.tanggal)),
+    [jadwalHarian]
+  );
+
+  const selectedDateSet = useMemo(
+    () => new Set(sortedJadwal.map((j) => j.tanggal)),
+    [sortedJadwal]
+  );
+
+  const miniCalCells = useMemo(() => {
+    const first = new Date(calYear, calMonth, 1);
+    const offset = (first.getDay() + 6) % 7;
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const cells: { iso: string; day: number; isWeekend: boolean }[] = [];
+    for (let i = 0; i < offset; i++) cells.push({ iso: `empty-${i}`, day: 0, isWeekend: false });
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dt = new Date(calYear, calMonth, d);
+      const dow = dt.getDay();
+      cells.push({ iso: toISO(calYear, calMonth, d), day: d, isWeekend: dow === 0 || dow === 6 });
+    }
+    return cells;
+  }, [calYear, calMonth]);
+
+  const toggleDate = (iso: string) => {
+    setJadwalHarian((prev) => {
+      const exists = prev.some((x) => x.tanggal === iso);
+      if (exists) {
+        if (prev.length <= 1) return prev; // minimal 1 tanggal
+        return prev.filter((x) => x.tanggal !== iso);
+      }
+      return [...prev, buildDefaultLemburHari(iso)].sort((a, b) =>
+        a.tanggal.localeCompare(b.tanggal)
+      );
+    });
+  };
+
+  const updateHari = (tanggal: string, patch: Partial<LemburHariItem>) => {
+    setJadwalHarian((prev) =>
+      prev.map((h) => {
+        if (h.tanggal !== tanggal) return h;
+        const next = { ...h, ...patch };
+        const maxJam = getMaxJamForDate(next.tanggal, next.isLibur);
+        if (patch.jamMulai !== undefined || patch.jamSelesai !== undefined) {
+          const calcJam = hitungDurasiJam(next.jamMulai, next.jamSelesai);
+          next.jumlahJam = Math.min(maxJam, Math.max(0.5, calcJam));
+        } else if (patch.jumlahJam !== undefined) {
+          next.jumlahJam = Math.min(maxJam, Math.max(0.5, Number(patch.jumlahJam) || 0.5));
+        } else if (patch.isLibur !== undefined) {
+          next.jumlahJam = Math.min(maxJam, next.jumlahJam);
+        }
+        return next;
+      })
+    );
+  };
+
   const availablePegawai = useMemo(() => {
     const q = pegQuery.trim().toLowerCase();
     const list = master.pegawai.filter((p) => {
@@ -180,20 +261,27 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
     return sortPegawaiByHierarchy(list);
   }, [master.pegawai, pegQuery]);
 
+  const totalJamJadwal = useMemo(
+    () => sortedJadwal.reduce((s, h) => s + (Number(h.jumlahJam) || 0), 0),
+    [sortedJadwal]
+  );
+
   const toLemburPegawai = (p: Pegawai): LemburPegawaiItem => {
-    const def = getDefaultTarifLemburByPangkat(p.pangkat, activeMultiplier);
+    const def = getDefaultTarifLemburByPangkat(p.pangkat, 1);
     return {
       ...p,
-      jumlahJam: defaultTotalJam,
-      tarifPerJam: def.tarifPerJam,
-      uangMakan: pakaiUangMakan ? uangMakanDefault * jumlahHari : 0,
+      jumlahJam: totalJamJadwal,
+      tarifPerJam: def.tarifDasar,
+      uangMakan: pakaiUangMakan ? uangMakanDefault * sortedJadwal.length : 0,
       pphPersen: def.pphPersen,
     };
   };
 
   const togglePegawai = (p: Pegawai) => {
     setPegawaiList((prev) => {
-      const exists = prev.some((x) => x.id === p.id || x.nama.toLowerCase() === p.nama.toLowerCase());
+      const exists = prev.some(
+        (x) => x.id === p.id || x.nama.toLowerCase() === p.nama.toLowerCase()
+      );
       if (exists) {
         return prev.filter((x) => x.id !== p.id && x.nama.toLowerCase() !== p.nama.toLowerCase());
       }
@@ -201,54 +289,31 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
     });
   };
 
-  const syncAllJamDanTarif = (
-    overrideMultiplier?: 1 | 2,
-    overridePakaiMakan?: boolean,
-    overrideNominalMakan?: number
-  ) => {
-    const mult = overrideMultiplier ?? activeMultiplier;
-    const useMakan = overridePakaiMakan ?? pakaiUangMakan;
-    const nominalMakan = overrideNominalMakan ?? uangMakanDefault;
+  const syncUangMakanAll = (enabled: boolean, nominalPerHari: number) => {
     setPegawaiList((prev) =>
-      prev.map((p) => {
-        const def = getDefaultTarifLemburByPangkat(p.pangkat, mult);
-        return {
-          ...p,
-          jumlahJam: Math.min(defaultTotalJam, jadwalInfo.maxTotalJam),
-          tarifPerJam: def.tarifPerJam,
-          uangMakan: useMakan ? nominalMakan * jumlahHari : 0,
-          pphPersen: def.pphPersen,
-        };
-      })
+      prev.map((p) => ({
+        ...p,
+        uangMakan: enabled ? nominalPerHari * sortedJadwal.length : 0,
+      }))
     );
   };
 
-  // Otomatis sesuaikan batas maksimal jam & tarif ketika tanggal / tanggal merah / opsi 2x berubah (pada form baru atau setelah diubah user)
-  const didMountRef = useRef(false);
-  useEffect(() => {
-    if (!didMountRef.current) {
-      didMountRef.current = true;
-      return;
-    }
-    setPegawaiList((prev) =>
-      prev.map((p) => {
-        const def = getDefaultTarifLemburByPangkat(p.pangkat, activeMultiplier);
-        return {
-          ...p,
-          jumlahJam: Math.min(
-            Math.max(1, Math.min(p.jumlahJam || defaultTotalJam, jadwalInfo.maxTotalJam)),
-            jadwalInfo.maxTotalJam
-          ),
-          tarifPerJam: def.tarifPerJam,
-          uangMakan: pakaiUangMakan ? uangMakanDefault * jumlahHari : 0,
-        };
-      })
-    );
-  }, [tanggalMulai, tanggalSelesai, tanggalMerah, activeMultiplier, pakaiUangMakan, uangMakanDefault, jumlahHari, jadwalInfo.maxTotalJam, defaultTotalJam]);
+  const firstHari = sortedJadwal[0] || buildDefaultLemburHari(todayISO());
+  const lastHari = sortedJadwal[sortedJadwal.length - 1] || firstHari;
 
   const calc = useMemo(
-    () => hitungBiayaLembur({ pegawai: pegawaiList, pakaiPph }),
-    [pegawaiList, pakaiPph]
+    () =>
+      hitungBiayaLembur({
+        pegawai: pegawaiList,
+        pakaiPph,
+        jadwalHarian: sortedJadwal,
+        tanggalMulai: firstHari.tanggal,
+        tanggalSelesai: lastHari.tanggal,
+        jamMulai: firstHari.jamMulai,
+        jamSelesai: firstHari.jamSelesai,
+        jamPerHari: firstHari.jumlahJam,
+      }),
+    [pegawaiList, pakaiPph, sortedJadwal, firstHari, lastHari]
   );
 
   const handleUploadFoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -263,9 +328,11 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
         uploaded.push({
           id: `fl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           url: res.url,
-          caption: peruntukan ? `Dokumentasi Lembur: ${peruntukan.slice(0, 75)}` : 'Dokumentasi Kerja Lembur',
+          caption: peruntukan
+            ? `Dokumentasi Lembur: ${peruntukan.slice(0, 75)}`
+            : 'Dokumentasi Kerja Lembur',
           lokasi: lokasi || 'Kantor Dinas Perhubungan',
-          waktu: `${formatHariTanggalID(tanggalMulai)} (${jamMulai} - ${jamSelesai} WIB)`,
+          waktu: `${formatHariTanggalID(firstHari.tanggal)} (${firstHari.jamMulai} - ${firstHari.jamSelesai} WIB)`,
         });
       }
       setFotoLembur((prev) => [...prev, ...uploaded]);
@@ -285,41 +352,46 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
       setError('Pilih minimal 1 pegawai yang melaksanakan lembur.');
       return;
     }
+    if (sortedJadwal.length === 0) {
+      setStep('utama');
+      setError('Pilih minimal 1 tanggal lembur.');
+      return;
+    }
     if (!peruntukan.trim()) {
       setStep('utama');
-      setError('Isi uraian / peruntukan lembur terlebih dahulu.');
+      setError('Isi uraian / peruntukan kegiatan lembur terlebih dahulu.');
       return;
     }
-    const overLimit = pegawaiList.find((p) => (Number(p.jumlahJam) || 0) > jadwalInfo.maxTotalJam);
-    if (overLimit) {
-      setStep('tarif');
-      setError(
-        `Jam lembur ${overLimit.nama} (${overLimit.jumlahJam} jam) melebihi batas maksimal ${jadwalInfo.jenisLabel} (${jadwalInfo.batasJamLabel}).`
-      );
-      return;
-    }
+
     const payload: Partial<LemburRecord> = {
       bidangId,
       nomorSPT: nomorSPT.trim(),
       tanggalSurat,
       penandatanganId,
-      tanggalMulai,
-      tanggalSelesai: tanggalSelesai < tanggalMulai ? tanggalMulai : tanggalSelesai,
-      jamMulai: jamMulai.trim() || '16.00',
-      jamSelesai: jamSelesai.trim() || '19.00',
-      jumlahHari,
-      jamPerHari,
+      tanggalMulai: firstHari.tanggal,
+      tanggalSelesai: lastHari.tanggal,
+      jamMulai: firstHari.jamMulai,
+      jamSelesai: firstHari.jamSelesai,
+      jumlahHari: sortedJadwal.length,
+      jamPerHari: firstHari.jumlahJam,
+      jadwalHarian: sortedJadwal,
+      penanggungJawabJabatan: penanggungJawabJabatan.trim(),
+      penanggungJawabNama: penanggungJawabNama.trim(),
+      penanggungJawabNip: penanggungJawabNip.trim(),
       peruntukan: peruntukan.trim(),
       lokasi: lokasi.trim() || 'Kantor Dinas Perhubungan Kab. Lampung Selatan',
       dasarSuratList: dasarSuratList.map((d) => d.trim()).filter(Boolean),
       subKegiatan: subKegiatan.trim() || bidangObj.subKegiatan,
       kodeRekening: kodeRekening.trim(),
-      tanggalMerah,
-      pakaiTarifLibur2x: jadwalInfo.adaHariLibur && pakaiTarifLibur2x,
+      tanggalMerah: sortedJadwal.some((h) => h.isLibur),
+      pakaiTarifLibur2x: sortedJadwal.some((h) => h.isLibur && !h.pakaiTarifBiasa),
       pakaiUangMakan,
       uangMakanDefault: pakaiUangMakan ? uangMakanDefault : 0,
       pakaiPph,
-      pegawai: pegawaiList,
+      pegawai: pegawaiList.map((p) => ({
+        ...p,
+        jumlahJam: totalJamJadwal,
+      })),
       fotoLembur,
     };
 
@@ -338,7 +410,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
   };
 
   const inputCls =
-    'w-full px-4 py-3 rounded-2xl bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-sm font-semibold text-[#1E293B] transition';
+    'w-full px-3.5 py-2.5 rounded-2xl bg-[#F4F8FD] border border-[#D2E2F3] focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-sm font-semibold text-[#1E293B] transition';
 
   return (
     <div className="space-y-6 no-print">
@@ -347,7 +419,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="soft-pill w-10 h-10 rounded-full bg-white shadow-sm border border-slate-200 text-slate-600 hover:text-[#4FB6F8] flex items-center justify-center cursor-pointer"
+            className="soft-pill w-10 h-10 rounded-full bg-white shadow-sm border border-[#C8DCF2] text-slate-600 hover:text-[#4FB6F8] flex items-center justify-center cursor-pointer"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -356,15 +428,15 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
               {isEdit ? 'Edit Laporan Lembur' : 'Buat Laporan Lembur Baru'} • {bidangObj.nama}
             </div>
             <h2 className="text-xl sm:text-2xl font-extrabold text-[#1E293B]">
-              Formulir Laporan Lembur (4 Berkas Resmi)
+              Formulir Laporan Lembur (ST • Daftar Hadir per Hari • Tanda Terima • Foto)
             </h2>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
           {[
-            { id: 'utama', label: '1. SPT & Pegawai', icon: FileText, color: '#7482D6' },
-            { id: 'tarif', label: '2. Tarif & Tanda Terima', icon: Wallet, color: '#F6B744' },
+            { id: 'utama', label: '1. Pegawai & Tanggal Lembur', icon: FileText, color: '#7482D6' },
+            { id: 'tarif', label: '2. Rincian Tanda Terima', icon: Wallet, color: '#F6B744' },
             { id: 'foto', label: `3. Foto Lembur (${fotoLembur.length})`, icon: Camera, color: '#53D3D1' },
           ].map((t) => {
             const Icon = t.icon;
@@ -374,10 +446,10 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                 key={t.id}
                 type="button"
                 onClick={() => setStep(t.id as any)}
-                className={`soft-pill pl-1.5 pr-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 cursor-pointer ${
+                className={`soft-pill pl-1.5 pr-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 cursor-pointer border ${
                   active
-                    ? 'bg-[#7482D6] text-white shadow-[0_8px_20px_rgba(116,130,214,0.32)]'
-                    : 'bg-white text-slate-600 border border-slate-100'
+                    ? 'bg-[#7482D6] text-white border-[#7482D6] shadow-sm'
+                    : 'bg-white text-slate-600 border-[#C8DCF2]'
                 }`}
               >
                 <span
@@ -406,7 +478,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
         {step === 'utama' && (
           <div className="space-y-5">
             {isAdmin && !isEdit && (
-              <div className="soft-card rounded-3xl p-5 border border-slate-100">
+              <div className="soft-card rounded-3xl p-5">
                 <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">
                   Pilih Bidang Pelaksana Lembur
                 </label>
@@ -418,6 +490,12 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                       onClick={() => {
                         setBidangId(b.id);
                         setSubKegiatan(b.subKegiatan);
+                        const p = master.instansi.pptk?.[b.id];
+                        if (p) {
+                          setPenanggungJawabJabatan(p.jabatan || `Kepala ${b.nama}`);
+                          setPenanggungJawabNama(p.nama || '');
+                          setPenanggungJawabNip(p.nip || '');
+                        }
                       }}
                       className={`soft-pill px-4 py-2.5 rounded-2xl text-xs font-bold cursor-pointer ${
                         bidangId === b.id
@@ -432,15 +510,17 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
               </div>
             )}
 
-            {/* Pegawai Picker */}
-            <div className="soft-card rounded-3xl p-6 space-y-4 border border-slate-100" ref={dropdownRef}>
+            {/* 1. PEGAWAI */}
+            <div className="soft-card rounded-3xl p-6 space-y-4" ref={dropdownRef}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-extrabold text-base text-[#1E293B]">
-                    1. Pegawai yang Melaksanakan Lembur
+                    1. Nama Pegawai yang Melaksanakan Lembur
                   </h3>
-                  <p className="text-xs text-slate-400">
-                    Ketik nama pegawai lalu klik — otomatis urut pangkat &amp; jabatan tertinggi.
+                  <p className="text-xs text-slate-500">
+                    Tarif otomatis per golongan: Gol IV <strong>Rp 25.000/jam</strong> • Gol III{' '}
+                    <strong>Rp 20.000/jam</strong> • Gol II &amp; PPPK <strong>Rp 17.000/jam</strong>{' '}
+                    (Weekend/Libur 2× atau 1×).
                   </p>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-[#F0F2FD] text-[#5562B8] text-xs font-bold">
@@ -458,8 +538,8 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                     setPegQuery(e.target.value);
                     setDropdownOpen(true);
                   }}
-                  placeholder="Ketik nama / NIP / jabatan pegawai untuk mencari..."
-                  className="w-full pl-11 pr-12 py-3 rounded-2xl bg-[#F4F8FD] border-2 border-transparent focus:bg-white focus:border-[#7482D6] focus:outline-none text-sm font-semibold"
+                  placeholder="Ketik nama / NIP / jabatan pegawai lalu klik..."
+                  className="w-full pl-11 pr-12 py-3 rounded-2xl bg-[#F4F8FD] border border-[#D2E2F3] focus:bg-white focus:border-[#7482D6] focus:outline-none text-sm font-semibold"
                 />
                 <button
                   type="button"
@@ -471,9 +551,12 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
               </div>
 
               {dropdownOpen && (
-                <div className="rounded-2xl bg-white border border-slate-200 shadow-lg max-h-60 overflow-y-auto divide-y divide-slate-100">
+                <div className="rounded-2xl bg-white border border-[#C8DCF2] shadow-lg max-h-60 overflow-y-auto divide-y divide-slate-100">
                   {availablePegawai.map((p) => {
-                    const picked = pegawaiList.some((x) => x.id === p.id || x.nama.toLowerCase() === p.nama.toLowerCase());
+                    const picked = pegawaiList.some(
+                      (x) => x.id === p.id || x.nama.toLowerCase() === p.nama.toLowerCase()
+                    );
+                    const def = getDefaultTarifLemburByPangkat(p.pangkat, 1);
                     return (
                       <button
                         key={p.id}
@@ -491,7 +574,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                             {p.nama}
                           </div>
                           <div className="text-[11px] text-slate-500 truncate">
-                            {p.jabatan} • {p.pangkat} • NIP. {p.nip}
+                            {p.jabatan} • {p.pangkat} ({formatRupiah(def.tarifDasar)}/jam)
                           </div>
                         </div>
                         <span
@@ -508,7 +591,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
               )}
 
               {pegawaiList.length > 0 && (
-                <div className="rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden bg-[#F8FBFF]">
+                <div className="rounded-2xl border border-[#C8DCF2] divide-y divide-slate-100 overflow-hidden bg-[#F8FBFF]">
                   {pegawaiList.map((p, idx) => (
                     <div key={p.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
                       <div className="flex items-center gap-3 min-w-0">
@@ -516,9 +599,14 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                           {idx + 1}
                         </span>
                         <div className="min-w-0">
-                          <div className="font-bold text-[#1E293B] truncate">{p.nama}</div>
+                          <div className="font-bold text-[#1E293B] truncate">
+                            {p.nama}{' '}
+                            <span className="font-semibold text-[#5260B8]">
+                              ({extractShortGolongan(p.pangkat)})
+                            </span>
+                          </div>
                           <div className="text-[11px] text-slate-500 truncate">
-                            {p.pangkat} • {p.jabatan} • {p.jumlahJam} jam × {formatRupiah(p.tarifPerJam)}
+                            {p.jabatan} • NIP. {p.nip}
                           </div>
                         </div>
                       </div>
@@ -535,180 +623,252 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
               )}
             </div>
 
-            {/* Jadwal, Penandatangan, Peruntukan */}
-            <div className="grid lg:grid-cols-12 gap-5">
-              <div className="lg:col-span-5 soft-card rounded-3xl p-6 space-y-4 border border-slate-100">
-                <h3 className="font-extrabold text-base text-[#1E293B]">
-                  2. Tanggal &amp; Jam Lembur
-                </h3>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1 flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-[#7482D6]" /> Tgl Mulai
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      value={tanggalMulai}
-                      onChange={(e) => {
-                        setTanggalMulai(e.target.value);
-                        if (tanggalSelesai < e.target.value) setTanggalSelesai(e.target.value);
-                      }}
-                      className={inputCls}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1 flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-[#7482D6]" /> Tgl Selesai
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      min={tanggalMulai}
-                      value={tanggalSelesai}
-                      onChange={(e) => setTanggalSelesai(e.target.value)}
-                      className={inputCls}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-[#4FB6F8]" /> Jam Mulai
-                    </label>
-                    <input
-                      type="text"
-                      value={jamMulai}
-                      onChange={(e) => setJamMulai(e.target.value)}
-                      placeholder="16.00"
-                      className={inputCls}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-[#4FB6F8]" /> Jam Selesai
-                    </label>
-                    <input
-                      type="text"
-                      value={jamSelesai}
-                      onChange={(e) => setJamSelesai(e.target.value)}
-                      placeholder="19.00"
-                      className={inputCls}
-                    />
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-2xl bg-[#F0F2FD] border border-[#C7CEF0] space-y-2.5 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-[#5260B8]">
-                    <span>{jadwalInfo.jenisLabel}</span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#C7CEF0]">
-                      {jadwalInfo.batasJamLabel}
-                    </span>
-                  </div>
-                  {rawJamPerHari > jadwalInfo.maxJamHariPertama && (
-                    <div className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl">
-                      Durasi jam ({rawJamPerHari} jam) melebihi batas — otomatis dibatasi ke{' '}
-                      <strong>{jadwalInfo.maxJamHariPertama} jam/hari</strong>.
-                    </div>
-                  )}
-                  <label className="inline-flex items-center gap-2 text-xs font-bold text-[#1E293B] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={tanggalMerah}
-                      onChange={(e) => setTanggalMerah(e.target.checked)}
-                      className="rounded accent-[#7482D6]"
-                    />
-                    Tanggal Merah / Hari Libur Nasional (Maks. 8 jam/hari)
-                  </label>
-
-                  {jadwalInfo.adaHariLibur && (
-                    <div className="pt-1.5 border-t border-[#D6DBF5] space-y-1.5">
-                      <div className="text-[11px] font-bold text-slate-500">
-                        Pilihan Tarif Hari Weekend / Tanggal Merah:
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPakaiTarifLibur2x(true);
-                            syncAllJamDanTarif(2);
-                          }}
-                          className={`px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer transition border ${
-                            pakaiTarifLibur2x
-                              ? 'bg-[#7482D6] text-white border-[#7482D6]'
-                              : 'bg-white text-slate-600 border-slate-200'
-                          }`}
-                        >
-                          Tarif Libur 2× (50rb / 40rb / 34rb)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPakaiTarifLibur2x(false);
-                            syncAllJamDanTarif(1);
-                          }}
-                          className={`px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer transition border ${
-                            !pakaiTarifLibur2x
-                              ? 'bg-[#4FB6F8] text-white border-[#4FB6F8]'
-                              : 'bg-white text-slate-600 border-slate-200'
-                          }`}
-                        >
-                          Tarif Hari Biasa 1× (25rb / 20rb / 17rb)
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
+            {/* 2. PILIH TANGGAL LEMBUR (MULTI-TANGGAL — GENERATE DAFTAR HADIR PER HARI) */}
+            <div className="soft-card rounded-3xl p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1">
-                    Pejabat Penandatangan SPT Lembur
-                  </label>
-                  <select
-                    value={penandatanganId}
-                    onChange={(e) => setPenandatanganId(e.target.value as PenandatanganId)}
-                    className={inputCls}
-                  >
-                    {master.pejabatPenandatangan.map((pj) => (
-                      <option key={pj.id} value={pj.id}>
-                        {pj.jabatanLabel} — {pj.nama}
-                      </option>
-                    ))}
-                  </select>
+                  <h3 className="font-extrabold text-base text-[#1E293B] flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-[#7482D6]" />
+                    2. Pilih Tanggal &amp; Jam Kerja Lembur (Daftar Hadir Otomatis per Hari)
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Klik tanggal-tanggal lembur pada kalender. Senin–Kamis maks. <strong>3 jam</strong>,
+                    Jumat maks. <strong>2 jam</strong>, Sabtu/Minggu/Tanggal Merah maks.{' '}
+                    <strong>8 jam</strong> (otomatis merah &amp; tarif 2× atau bisa pilih 1×).
+                  </p>
                 </div>
+                <span className="px-3 py-1 rounded-full bg-[#EAF6FF] text-[#1C7ED6] text-xs font-extrabold">
+                  {sortedJadwal.length} Hari • {totalJamJadwal} Jam Total
+                </span>
               </div>
 
-              <div className="lg:col-span-7 soft-card rounded-3xl p-6 space-y-4 border border-slate-100">
+              <div className="grid lg:grid-cols-12 gap-5">
+                {/* Mini Clickable Calendar */}
+                <div className="lg:col-span-5 rounded-2xl bg-[#F8FBFF] border border-[#C8DCF2] p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (calMonth === 0) {
+                          setCalMonth(11);
+                          setCalYear((y) => y - 1);
+                        } else {
+                          setCalMonth((m) => m - 1);
+                        }
+                      }}
+                      className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center cursor-pointer hover:border-[#4FB6F8]"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <div className="font-extrabold text-sm text-[#0B2A4A]">
+                      {BULAN_NAMA[calMonth]} {calYear}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (calMonth === 11) {
+                          setCalMonth(0);
+                          setCalYear((y) => y + 1);
+                        } else {
+                          setCalMonth((m) => m + 1);
+                        }
+                      }}
+                      className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center cursor-pointer hover:border-[#4FB6F8]"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-extrabold">
+                    {HARI_MINI.map((h, i) => (
+                      <div key={h} className={i >= 5 ? 'text-rose-500' : 'text-slate-400'}>
+                        {h}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-1">
+                    {miniCalCells.map((c) => {
+                      if (c.day === 0) return <div key={c.iso} />;
+                      const picked = selectedDateSet.has(c.iso);
+                      const pickedObj = sortedJadwal.find((x) => x.tanggal === c.iso);
+                      const isRed = pickedObj ? pickedObj.isLibur : c.isWeekend;
+                      return (
+                        <button
+                          key={c.iso}
+                          type="button"
+                          onClick={() => toggleDate(c.iso)}
+                          className={`h-9 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                            picked
+                              ? isRed
+                                ? 'bg-rose-500 text-white border-rose-600 shadow-xs'
+                                : 'bg-[#4FB6F8] text-white border-[#2F98E6] shadow-xs'
+                              : c.isWeekend
+                                ? 'bg-[#FFF5F7] text-rose-600 border-[#FBD3DC] hover:bg-rose-100'
+                                : 'bg-white text-[#1E293B] border-[#D5E6F7] hover:bg-[#EAF6FF]'
+                          }`}
+                        >
+                          {c.day}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 pt-1">
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-sm bg-[#4FB6F8]" /> Hari Biasa
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-sm bg-rose-500" /> Weekend / Tgl Merah
+                    </span>
+                  </div>
+                </div>
+
+                {/* Per-Day Config Table */}
+                <div className="lg:col-span-7 space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                  {sortedJadwal.map((h) => {
+                    const maxJ = getMaxJamForDate(h.tanggal, h.isLibur);
+                    return (
+                      <div
+                        key={h.tanggal}
+                        className={`rounded-2xl p-3 border text-xs flex flex-wrap items-center justify-between gap-2 ${
+                          h.isLibur
+                            ? 'bg-[#FFF5F7] border-[#F8C6D0]'
+                            : 'bg-[#F8FBFF] border-[#D2E2F3]'
+                        }`}
+                      >
+                        <div className="min-w-[140px]">
+                          <div
+                            className={`font-extrabold ${
+                              h.isLibur ? 'text-rose-600' : 'text-[#1E293B]'
+                            }`}
+                          >
+                            {getNamaHari(h.tanggal)}, {h.tanggal.split('-').reverse().join('/')}
+                          </div>
+                          <div className="text-[10px] font-semibold text-slate-500">
+                            Maks. {maxJ} jam •{' '}
+                            {h.isLibur
+                              ? h.pakaiTarifBiasa
+                                ? 'Libur (Tarif 1× Biasa)'
+                                : 'Libur (Tarif 2×)'
+                              : 'Hari Biasa (1×)'}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={h.jamMulai}
+                            onChange={(e) => updateHari(h.tanggal, { jamMulai: e.target.value })}
+                            className="w-16 px-2 py-1 rounded-lg bg-white border border-slate-200 text-center font-bold"
+                            title="Jam Mulai"
+                          />
+                          <span className="text-slate-400 font-bold">–</span>
+                          <input
+                            type="text"
+                            value={h.jamSelesai}
+                            onChange={(e) => updateHari(h.tanggal, { jamSelesai: e.target.value })}
+                            className="w-16 px-2 py-1 rounded-lg bg-white border border-slate-200 text-center font-bold"
+                            title="Jam Selesai"
+                          />
+                          <input
+                            type="number"
+                            min={0.5}
+                            max={maxJ}
+                            step={0.5}
+                            value={h.jumlahJam}
+                            onChange={(e) =>
+                              updateHari(h.tanggal, { jumlahJam: Number(e.target.value) })
+                            }
+                            className="w-16 px-2 py-1 rounded-lg bg-white border border-slate-200 text-center font-extrabold text-[#1C7ED6]"
+                            title={`Jumlah Jam (maks ${maxJ})`}
+                          />
+                          <span className="text-[11px] font-bold text-slate-500">jam</span>
+
+                          <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-[10px] font-bold cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={h.isLibur}
+                              onChange={(e) =>
+                                updateHari(h.tanggal, { isLibur: e.target.checked })
+                              }
+                              className="rounded accent-rose-500"
+                            />
+                            Libur/Tgl Merah
+                          </label>
+
+                          {h.isLibur && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateHari(h.tanggal, { pakaiTarifBiasa: !h.pakaiTarifBiasa })
+                              }
+                              className={`px-2 py-1 rounded-lg text-[10px] font-extrabold cursor-pointer border ${
+                                h.pakaiTarifBiasa
+                                  ? 'bg-[#4FB6F8] text-white border-[#4FB6F8]'
+                                  : 'bg-rose-500 text-white border-rose-500'
+                              }`}
+                              title="Klik untuk ganti antara Tarif Libur 2× dan Tarif Hari Biasa 1×"
+                            >
+                              {h.pakaiTarifBiasa ? 'Tarif 1×' : 'Tarif 2×'}
+                            </button>
+                          )}
+
+                          {sortedJadwal.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => toggleDate(h.tanggal)}
+                              className="p-1 rounded-lg text-slate-400 hover:bg-rose-100 hover:text-rose-600 cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* 3. URAIAN, PENANDATANGAN ST & PENANGGUNG JAWAB DAFTAR HADIR */}
+            <div className="grid lg:grid-cols-12 gap-5">
+              <div className="lg:col-span-7 soft-card rounded-3xl p-6 space-y-4">
                 <h3 className="font-extrabold text-base text-[#1E293B]">
-                  3. Uraian Tugas Lembur &amp; Rekening
+                  3. Uraian Kegiatan Lembur &amp; Penandatangan ST
                 </h3>
                 <div>
                   <label className="block text-xs font-bold text-slate-500 mb-1">
-                    Peruntukan / Uraian Kerja Lembur (Wajib)
+                    Peruntukan / Kegiatan Lembur (Wajib)
                   </label>
                   <textarea
                     required
                     rows={3}
                     value={peruntukan}
                     onChange={(e) => setPeruntukan(e.target.value)}
-                    placeholder="Contoh: Penyelesaian Laporan Keuangan & Rekapitulasi SPJ Bulan Desember 2026..."
+                    placeholder="Contoh: Monitoring dan evaluasi Pelaksanaan Penjagaan dan Pengelolaan Perlintasan Sebidang KA di wilayah Kabupaten Lampung Selatan"
                     className={inputCls}
                   />
                 </div>
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1">Lokasi Lembur</label>
-                    <input
-                      type="text"
-                      value={lokasi}
-                      onChange={(e) => setLokasi(e.target.value)}
+                    <label className="block text-xs font-bold text-slate-500 mb-1">
+                      Pejabat Penandatangan Surat Tugas (ST)
+                    </label>
+                    <select
+                      value={penandatanganId}
+                      onChange={(e) => setPenandatanganId(e.target.value as PenandatanganId)}
                       className={inputCls}
-                    />
+                    >
+                      {master.pejabatPenandatangan.map((pj) => (
+                        <option key={pj.id} value={pj.id}>
+                          {pj.jabatanLabel} — {pj.nama}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-500 mb-1">
-                      Tanggal Ditetapkan SPT
+                      Tanggal Ditetapkan ST
                     </label>
                     <input
                       type="date"
@@ -718,11 +878,11 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1">Nama Sub Kegiatan</label>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Lokasi Lembur</label>
                     <input
                       type="text"
-                      value={subKegiatan}
-                      onChange={(e) => setSubKegiatan(e.target.value)}
+                      value={lokasi}
+                      onChange={(e) => setLokasi(e.target.value)}
                       className={inputCls}
                     />
                   </div>
@@ -739,18 +899,27 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                   </div>
                 </div>
 
-                <details className="pt-1">
+                <details>
                   <summary className="text-xs font-bold text-[#7482D6] cursor-pointer">
-                    + Dasar Surat &amp; Nomor SPT (Opsional)
+                    + Dasar Surat, Sub Kegiatan &amp; Nomor ST (Opsional)
                   </summary>
                   <div className="mt-3 space-y-2.5">
-                    <input
-                      type="text"
-                      value={nomorSPT}
-                      onChange={(e) => setNomorSPT(e.target.value)}
-                      placeholder="Nomor SPT (kosongkan untuk format standar 00.1.2.3/  /IV.14/2026)"
-                      className={inputCls}
-                    />
+                    <div className="grid sm:grid-cols-2 gap-2.5">
+                      <input
+                        type="text"
+                        value={nomorSPT}
+                        onChange={(e) => setNomorSPT(e.target.value)}
+                        placeholder="Nomor ST (00.1.2.3/          /IV.14/2026)"
+                        className={inputCls}
+                      />
+                      <input
+                        type="text"
+                        value={subKegiatan}
+                        onChange={(e) => setSubKegiatan(e.target.value)}
+                        placeholder="Nama Sub Kegiatan"
+                        className={inputCls}
+                      />
+                    </div>
                     {dasarSuratList.map((d, i) => (
                       <div key={i} className="flex items-center gap-2">
                         <input
@@ -797,32 +966,69 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                   </div>
                 </details>
               </div>
+
+              <div className="lg:col-span-5 soft-card rounded-3xl p-6 space-y-3.5">
+                <h3 className="font-extrabold text-base text-[#1E293B]">
+                  4. Penanggung Jawab Lembur (TTD Daftar Hadir)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Akan tercetak di bagian bawah setiap lembar Daftar Hadir Jam Kerja Lembur per hari.
+                </p>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">
+                    Jabatan Penanggung Jawab
+                  </label>
+                  <input
+                    type="text"
+                    value={penanggungJawabJabatan}
+                    onChange={(e) => setPenanggungJawabJabatan(e.target.value)}
+                    placeholder="Contoh: Kepala Bidang Sarana Prasarana dan Keselamatan"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">
+                    Nama Penanggung Jawab
+                  </label>
+                  <input
+                    type="text"
+                    value={penanggungJawabNama}
+                    onChange={(e) => setPenanggungJawabNama(e.target.value)}
+                    placeholder="Nama Lengkap & Gelar"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">NIP</label>
+                  <input
+                    type="text"
+                    value={penanggungJawabNip}
+                    onChange={(e) => setPenanggungJawabNip(e.target.value)}
+                    placeholder="NIP Penanggung Jawab"
+                    className={inputCls}
+                  />
+                </div>
+              </div>
             </div>
           </div>
         )}
 
         {step === 'tarif' && (
           <div className="space-y-5">
-            <div className="rounded-3xl bg-gradient-to-br from-[#7482D6] to-[#5E6CC5] text-white p-6 flex flex-wrap items-center justify-between gap-4 shadow-md">
+            <div className="rounded-3xl bg-gradient-to-br from-[#7482D6] to-[#5B6AC4] text-white p-6 flex flex-wrap items-center justify-between gap-4 border-2 border-[#9CA7E8]/70 shadow-md">
               <div>
                 <div className="text-xs font-semibold text-white/85">
-                  Total Pembayaran Lembur ({pegawaiList.length} pegawai)
+                  Total Diterima Lembur ({pegawaiList.length} pegawai • {sortedJadwal.length} hari)
                 </div>
                 <div className="text-3xl font-extrabold mt-0.5">
                   {formatRupiah(calc.totalBersih)}
                 </div>
                 <div className="text-xs italic text-white/90 mt-1">
+                  Bruto: {formatRupiah(calc.totalKotor)} • PPh: {formatRupiah(calc.totalPph)} •
                   Terbilang: {terbilangRupiah(calc.totalBersih)}
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => syncAllJamDanTarif()}
-                  className="soft-pill px-4 py-2 rounded-full bg-white text-[#1E293B] text-xs font-bold cursor-pointer"
-                >
-                  Terapkan Tarif Otomatis ({defaultTotalJam} jam • {activeMultiplier}×)
-                </button>
                 <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/15 text-xs font-bold cursor-pointer">
                   <input
                     type="checkbox"
@@ -830,7 +1036,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                     onChange={(e) => {
                       const next = e.target.checked;
                       setPakaiUangMakan(next);
-                      syncAllJamDanTarif(activeMultiplier, next, uangMakanDefault);
+                      syncUangMakanAll(next, uangMakanDefault);
                     }}
                     className="rounded accent-[#53D3D1]"
                   />
@@ -843,61 +1049,43 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                     onChange={(e) => setPakaiPph(e.target.checked)}
                     className="rounded accent-[#F6B744]"
                   />
-                  Potongan PPh 21
+                  Potongan PPh 21 (Gol III 5%, Gol IV 15%)
                 </label>
               </div>
             </div>
 
-            {/* Info Standar Resmi Tarif & Batas Jam + Input Nominal Uang Makan Opsional */}
-            <div className="soft-card rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="space-y-1">
-                <div className="font-extrabold text-[#1E293B]">
-                  Standar Tarif Lembur Aktif ({jadwalInfo.jenisLabel} • {jadwalInfo.batasJamLabel})
-                </div>
-                <div className="text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
-                  <span>
-                    Golongan IV: <strong>{formatRupiah(25000 * activeMultiplier)}/jam</strong>
-                  </span>
-                  <span>
-                    Golongan III: <strong>{formatRupiah(20000 * activeMultiplier)}/jam</strong>
-                  </span>
-                  <span>
-                    Golongan II &amp; PPPK:{' '}
-                    <strong>{formatRupiah(17000 * activeMultiplier)}/jam</strong>
-                  </span>
-                </div>
+            {pakaiUangMakan && (
+              <div className="soft-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span className="font-bold text-[#0F8B8D]">
+                  Nominal Uang Makan Lembur per Hari (dikalikan {sortedJadwal.length} hari):
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  step={1000}
+                  value={uangMakanDefault}
+                  onChange={(e) => {
+                    const val = Number(e.target.value) || 0;
+                    setUangMakanDefault(val);
+                    syncUangMakanAll(true, val);
+                  }}
+                  className="w-36 px-3 py-1.5 rounded-xl bg-[#F4F8FD] border border-[#D2E2F3] font-extrabold text-right"
+                />
               </div>
-              {pakaiUangMakan && (
-                <div className="flex items-center gap-2 bg-[#EBFBF9] border border-[#9FE4E2] px-3.5 py-2 rounded-2xl">
-                  <span className="font-bold text-[#0F8B8D]">Uang Makan/Hari:</span>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1000}
-                    value={uangMakanDefault}
-                    onChange={(e) => {
-                      const val = Number(e.target.value) || 0;
-                      setUangMakanDefault(val);
-                      syncAllJamDanTarif(activeMultiplier, true, val);
-                    }}
-                    className="w-28 px-2.5 py-1 rounded-xl bg-white border border-[#9FE4E2] font-extrabold text-[#1E293B] text-right"
-                  />
-                </div>
-              )}
-            </div>
+            )}
 
-            <div className="soft-card rounded-3xl p-5 overflow-x-auto border border-slate-100">
+            <div className="soft-card rounded-3xl p-5 overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="text-left text-slate-400 border-b border-slate-200">
-                    <th className="py-2 pr-3">Nama &amp; Golongan</th>
-                    <th className="py-2 px-2 w-28">
-                      Jml Jam (Maks {jadwalInfo.maxTotalJam})
-                    </th>
-                    <th className="py-2 px-2 w-32">Tarif / Jam (Rp)</th>
-                    {pakaiUangMakan && <th className="py-2 px-2 w-32">Uang Makan (Rp)</th>}
-                    {pakaiPph && <th className="py-2 px-2 w-20">PPh (%)</th>}
-                    <th className="py-2 pl-2 text-right">Diterima (Rp)</th>
+                  <tr className="text-left text-slate-500 border-b border-slate-200">
+                    <th className="py-2 pr-3">Nama &amp; Gol</th>
+                    <th className="py-2 px-2 text-center">Hari Biasa</th>
+                    <th className="py-2 px-2 text-center">Hari Libur</th>
+                    <th className="py-2 px-2 text-right">U. Lembur</th>
+                    {pakaiUangMakan && <th className="py-2 px-2 w-28 text-right">U. Makan</th>}
+                    <th className="py-2 px-2 text-right">Bruto</th>
+                    <th className="py-2 px-2 text-right">PPh</th>
+                    <th className="py-2 pl-2 text-right">Diterima</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -905,42 +1093,24 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                     <tr key={row.pegawai.id}>
                       <td className="py-2.5 pr-3">
                         <div className="font-bold text-[#1E293B]">{row.pegawai.nama}</div>
-                        <div className="text-[11px] text-slate-400">{row.pegawai.pangkat}</div>
+                        <div className="text-[11px] text-slate-400">
+                          {extractShortGolongan(row.pegawai.pangkat)} • {row.totalJam} jam total
+                        </div>
                       </td>
-                      <td className="py-2.5 px-2">
-                        <input
-                          type="number"
-                          min={0.5}
-                          max={jadwalInfo.maxTotalJam}
-                          step={0.5}
-                          value={row.pegawai.jumlahJam}
-                          onChange={(e) => {
-                            const val = Math.min(
-                              jadwalInfo.maxTotalJam,
-                              Math.max(0, Number(e.target.value))
-                            );
-                            setPegawaiList((prev) =>
-                              prev.map((x, i) => (i === idx ? { ...x, jumlahJam: val } : x))
-                            );
-                          }}
-                          className="w-full px-2.5 py-1.5 rounded-xl bg-[#F4F8FD] font-bold"
-                        />
+                      <td className="py-2.5 px-2 text-center">
+                        {row.jamBiasa}j × {formatRupiah(row.tarifBiasa)}
+                        <div className="font-bold text-[#1E293B]">
+                          {formatRupiah(row.uangBiasa)}
+                        </div>
                       </td>
-                      <td className="py-2.5 px-2">
-                        <input
-                          type="number"
-                          min={0}
-                          step={1000}
-                          value={row.pegawai.tarifPerJam}
-                          onChange={(e) =>
-                            setPegawaiList((prev) =>
-                              prev.map((x, i) =>
-                                i === idx ? { ...x, tarifPerJam: Number(e.target.value) } : x
-                              )
-                            )
-                          }
-                          className="w-full px-2.5 py-1.5 rounded-xl bg-[#F4F8FD] font-bold"
-                        />
+                      <td className="py-2.5 px-2 text-center">
+                        {row.jamLibur}j × {formatRupiah(row.tarifLibur)}
+                        <div className="font-bold text-rose-600">
+                          {formatRupiah(row.uangLibur)}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-bold">
+                        {formatRupiah(row.uangLembur)}
                       </td>
                       {pakaiUangMakan && (
                         <td className="py-2.5 px-2">
@@ -956,28 +1126,16 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                                 )
                               )
                             }
-                            className="w-full px-2.5 py-1.5 rounded-xl bg-[#F4F8FD] font-bold"
+                            className="w-full px-2 py-1 rounded-xl bg-[#F4F8FD] border border-[#D2E2F3] text-right font-bold"
                           />
                         </td>
                       )}
-                      {pakaiPph && (
-                        <td className="py-2.5 px-2">
-                          <input
-                            type="number"
-                            min={0}
-                            max={30}
-                            value={row.pegawai.pphPersen}
-                            onChange={(e) =>
-                              setPegawaiList((prev) =>
-                                prev.map((x, i) =>
-                                  i === idx ? { ...x, pphPersen: Number(e.target.value) } : x
-                                )
-                              )
-                            }
-                            className="w-full px-2.5 py-1.5 rounded-xl bg-[#F4F8FD] font-bold"
-                          />
-                        </td>
-                      )}
+                      <td className="py-2.5 px-2 text-right font-semibold">
+                        {formatRupiah(row.jumlahKotor)}
+                      </td>
+                      <td className="py-2.5 px-2 text-right text-amber-700 font-semibold">
+                        {formatRupiah(row.potonganPph)}
+                      </td>
                       <td className="py-2.5 pl-2 text-right font-extrabold text-[#1C7ED6]">
                         {formatRupiah(row.jumlahDiterima)}
                       </td>
@@ -990,12 +1148,12 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
         )}
 
         {step === 'foto' && (
-          <div className="soft-card rounded-3xl p-6 space-y-4 border border-slate-100">
+          <div className="soft-card rounded-3xl p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-extrabold text-base text-[#1E293B]">Foto Kegiatan Lembur</h3>
-                <p className="text-xs text-slate-400">
-                  Unggah dokumentasi pelaksanaan kerja lembur (otomatis disusun rapi di lembar A4).
+                <p className="text-xs text-slate-500">
+                  Unggah dokumentasi pelaksanaan kerja lembur (2 foto per lembar A4 siap cetak).
                 </p>
               </div>
               <label className="soft-pill px-5 py-2.5 rounded-full bg-[#53D3D1] hover:bg-[#3FC2BF] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer">
@@ -1013,13 +1171,13 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
             </div>
 
             {fotoLembur.length === 0 ? (
-              <div className="p-8 rounded-2xl bg-[#F8FBFF] border border-dashed border-slate-200 text-center text-xs text-slate-400">
-                Belum ada foto lembur. Anda bisa unggah sekarang atau nanti di halaman dokumen.
+              <div className="p-8 rounded-2xl bg-[#F8FBFF] border border-dashed border-[#B7D6F5] text-center text-xs text-slate-500">
+                Belum ada foto lembur. Anda bisa unggah sekarang atau langsung di halaman cetak.
               </div>
             ) : (
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {fotoLembur.map((f, idx) => (
-                  <div key={f.id} className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+                  <div key={f.id} className="rounded-2xl border border-[#C8DCF2] bg-white overflow-hidden">
                     <img src={f.url} alt={f.caption} className="w-full h-44 object-cover" />
                     <div className="p-3 space-y-2">
                       <input
@@ -1030,7 +1188,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                             prev.map((x, i) => (i === idx ? { ...x, caption: e.target.value } : x))
                           )
                         }
-                        className="w-full px-3 py-1.5 rounded-xl bg-[#F4F8FD] text-xs font-semibold"
+                        className="w-full px-3 py-1.5 rounded-xl bg-[#F4F8FD] border border-[#D2E2F3] text-xs font-semibold"
                       />
                       <button
                         type="button"
@@ -1048,11 +1206,11 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
         )}
 
         {/* Bottom Action Bar */}
-        <div className="soft-card rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3 border border-slate-100">
+        <div className="soft-card rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 rounded-full bg-[#F4F8FD] text-slate-600 font-bold text-xs cursor-pointer"
+            className="px-5 py-2.5 rounded-full bg-[#F4F8FD] border border-[#D2E2F3] text-slate-600 font-bold text-xs cursor-pointer"
           >
             Batal
           </button>
@@ -1061,7 +1219,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
               <button
                 type="button"
                 onClick={() => setStep(step === 'utama' ? 'tarif' : 'foto')}
-                className="soft-pill px-5 py-2.5 rounded-full bg-[#EAF6FF] text-[#1C7ED6] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                className="soft-pill px-5 py-2.5 rounded-full bg-[#EAF6FF] text-[#1C7ED6] border border-[#BFE0FA] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
               >
                 Lanjut <ArrowRight className="w-4 h-4" />
               </button>

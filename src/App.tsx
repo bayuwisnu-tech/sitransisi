@@ -46,6 +46,7 @@ import {
 } from './utils/format';
 import { LoginScreen } from './components/LoginScreen';
 import {
+  CuteNotaDinasIcon,
   CuteTotalSpjIcon,
   CuteVerifiedIcon,
   HeroBannerIllustration,
@@ -1098,135 +1099,158 @@ export default function App() {
           />
         ) : (
           <div className="space-y-6">
-            {/* Hero Banner + Stat Cards (Beranda) */}
+            {/* Swapped Layout: 3 Colorful Feature Action Cards (Left) + Big Rekap/Laporan Card (Right) */}
             {view === 'beranda' && (
               <div className="grid lg:grid-cols-12 gap-5">
-                {/* Sky Blue Hero Banner matching "Find a course you want to learn! [Check Now]" */}
-                <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#4FB6F8] to-[#2F98E6] text-white p-6 sm:p-7 border-2 border-[#7CC8FA]/70 shadow-[0_14px_34px_rgba(79,182,248,0.3)] flex items-center justify-between gap-4 overflow-hidden relative">
-                  <div className="space-y-3 z-10 max-w-sm">
-                    <span className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-xs text-white text-[11px] font-bold px-3 py-1 rounded-full">
-                      <Sparkles className="w-3.5 h-3.5" /> 1× Input → 7 Berkas Resmi A4
-                    </span>
-                    <h2 className="text-xl sm:text-2xl font-extrabold leading-snug">
-                      Buat SPPD, Lembur &amp; Nota Dinas Lebih Cepat!
-                    </h2>
-                    <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
-                      SI-JALAN — kelola 7 berkas SPPD, 4 berkas Laporan Lembur, dan Nota Dinas
-                      Pencairan Anggaran dalam satu pintu.
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openCreatePage()}
-                        className="soft-pill inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white text-[#1E293B] font-bold text-xs shadow-sm hover:bg-slate-50 cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5 text-[#4FB6F8]" />
-                        Buat SPPD
-                      </button>
-                      <button
-                        type="button"
-                        onClick={openCreateLembur}
-                        className="soft-pill inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/20 hover:bg-white/30 text-white font-bold text-xs backdrop-blur-xs cursor-pointer"
-                      >
-                        <Timer className="w-3.5 h-3.5" />
-                        Laporan Lembur
-                      </button>
-                      <button
-                        type="button"
-                        onClick={openCreateNota}
-                        className="soft-pill inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/20 hover:bg-white/30 text-white font-bold text-xs backdrop-blur-xs cursor-pointer"
-                      >
-                        <FileSpreadsheet className="w-3.5 h-3.5" />
-                        Nota Dinas
-                      </button>
-                    </div>
-                  </div>
-                  <HeroBannerIllustration className="hidden sm:block w-52 h-44 shrink-0" />
-                </div>
-
-                {/* 3 Colorful Pastel Stat Cards with Big Animated Cute Icons & Official SRIKANDI Logo */}
+                {/* LEFT: 3 Colorful Action Cards (Buat SPPD, Laporan Lembur, Nota Dinas) */}
                 <div className="lg:col-span-6 grid sm:grid-cols-3 gap-4">
-                  {/* Periwinkle Card — Total SPJ + Big Animated Cute Folder Mascot */}
+                  {/* Card 1: Buat SPPD */}
                   <button
                     type="button"
-                    onClick={() => {
-                      setStatusFilter('all');
-                      setView('arsip');
-                    }}
-                    className="soft-pill text-left rounded-3xl bg-gradient-to-br from-[#7482D6] to-[#5B6AC4] text-white p-5 border-2 border-[#9CA7E8]/70 shadow-[0_12px_28px_rgba(116,130,214,0.3)] flex flex-col justify-between min-h-[196px] cursor-pointer relative overflow-hidden"
+                    onClick={() => openCreatePage()}
+                    className="soft-pill text-left rounded-3xl bg-gradient-to-br from-[#7482D6] to-[#5B6AC4] text-white p-5 border-2 border-[#9CA7E8]/75 shadow-[0_12px_28px_rgba(116,130,214,0.3)] flex flex-col justify-between min-h-[214px] cursor-pointer relative overflow-hidden"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">
-                        SPPD
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">
+                        7 BERKAS A4
                       </span>
-                      <span className="text-4xl font-extrabold leading-none">
-                        {stats.total}
+                      <span className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center">
+                        <Plus className="w-4 h-4" />
                       </span>
                     </div>
                     <div className="my-2 flex justify-center">
                       <CuteTotalSpjIcon className="w-24 h-24 drop-shadow-md" />
                     </div>
                     <div>
-                      <div className="font-extrabold text-base">Total SPJ</div>
-                      <div className="text-xs text-white/90 font-semibold mt-0.5">
-                        {formatRupiah(stats.totalDana)}
+                      <div className="font-extrabold text-base leading-tight">Buat SPPD</div>
+                      <div className="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white text-[#5260B8] text-[11px] font-extrabold shadow-xs">
+                        <Plus className="w-3 h-3" /> Buat Sekarang
                       </div>
                     </div>
                   </button>
 
-                  {/* Aqua / Mint Card — Terverifikasi + Big Animated Cute Verified Medal Mascot */}
+                  {/* Card 2: Laporan Lembur */}
                   <button
                     type="button"
-                    onClick={() => setStatusFilter('terverifikasi')}
-                    className="soft-pill text-left rounded-3xl bg-gradient-to-br from-[#53D3D1] to-[#2BB8B5] text-white p-5 border-2 border-[#8EE6E4]/70 shadow-[0_12px_28px_rgba(83,211,209,0.3)] flex flex-col justify-between min-h-[196px] cursor-pointer relative overflow-hidden"
+                    onClick={openCreateLembur}
+                    className="soft-pill text-left rounded-3xl bg-gradient-to-br from-[#53D3D1] to-[#2BB8B5] text-white p-5 border-2 border-[#8EE6E4]/75 shadow-[0_12px_28px_rgba(83,211,209,0.3)] flex flex-col justify-between min-h-[214px] cursor-pointer relative overflow-hidden"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">
-                        LENGKAP
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">
+                        4 BERKAS
                       </span>
-                      <span className="text-4xl font-extrabold leading-none">
-                        {stats.verified}
+                      <span className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center">
+                        <Timer className="w-4 h-4" />
                       </span>
                     </div>
                     <div className="my-2 flex justify-center">
                       <CuteVerifiedIcon className="w-24 h-24 drop-shadow-md" />
                     </div>
                     <div>
-                      <div className="font-extrabold text-base">Terverifikasi</div>
-                      <div className="text-xs text-white/90 font-semibold mt-0.5">
-                        7 berkas siap arsip
+                      <div className="font-extrabold text-base leading-tight">Laporan Lembur</div>
+                      <div className="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white text-[#0F8B8D] text-[11px] font-extrabold shadow-xs">
+                        <Plus className="w-3 h-3" /> Buat Lembur
                       </div>
                     </div>
                   </button>
 
-                  {/* Warm Amber Card — Antrean SRIKANDI + Big Animated Official SRIKANDI Logo */}
-                  <div className="rounded-3xl bg-gradient-to-br from-[#F6B744] to-[#E89B1C] text-white p-5 border-2 border-[#FAD37F]/80 shadow-[0_12px_28px_rgba(246,183,68,0.3)] flex flex-col justify-between min-h-[196px] relative overflow-hidden">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">
-                        TTE BUPATI
+                  {/* Card 3: Nota Dinas */}
+                  <button
+                    type="button"
+                    onClick={openCreateNota}
+                    className="soft-pill text-left rounded-3xl bg-gradient-to-br from-[#F6B744] to-[#E89B1C] text-white p-5 border-2 border-[#FAD37F]/80 shadow-[0_12px_28px_rgba(246,183,68,0.3)] flex flex-col justify-between min-h-[214px] cursor-pointer relative overflow-hidden"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">
+                        UP/GU/TU/LS
                       </span>
-                      <span className="text-4xl font-extrabold leading-none">
-                        {stats.srikandiPending}
+                      <span className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center">
+                        <FileSpreadsheet className="w-4 h-4" />
                       </span>
                     </div>
                     <div className="my-2 flex justify-center">
-                      <div className="animate-cute-float-badge w-24 h-24 rounded-3xl bg-white/98 p-2 flex items-center justify-center border-2 border-white">
-                        <img
-                          src="/logo-srikandi.png"
-                          alt="Logo Resmi SRIKANDI"
-                          className="w-full h-full object-contain"
-                        />
-                      </div>
+                      <CuteNotaDinasIcon className="w-24 h-24 drop-shadow-md" />
                     </div>
                     <div>
-                      <div className="font-extrabold text-base">Antrean SRIKANDI</div>
-                      <div className="flex items-center justify-between gap-2 mt-1">
-                        <span className="text-xs text-white/95 font-semibold">TTD Bupati</span>
+                      <div className="font-extrabold text-base leading-tight">Nota Dinas</div>
+                      <div className="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white text-[#B4690E] text-[11px] font-extrabold shadow-xs">
+                        <Plus className="w-3 h-3" /> Ajukan Dana
+                      </div>
+                    </div>
+                  </button>
+                </div>
+
+                {/* RIGHT: Big Sky-Blue Card — Rekap & Laporan Ringkas + SRIKANDI */}
+                <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#4FB6F8] to-[#2F98E6] text-white p-5 sm:p-6 border-2 border-[#7CC8FA]/75 shadow-[0_14px_34px_rgba(79,182,248,0.3)] flex flex-col justify-between gap-4 overflow-hidden relative">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <span className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-xs text-white text-[11px] font-bold px-3 py-1 rounded-full">
+                        <Sparkles className="w-3.5 h-3.5" /> Rekap &amp; Laporan {user.bidangNama}
+                      </span>
+                      <h2 className="text-xl sm:text-2xl font-extrabold leading-snug">
+                        Ringkasan Pertanggungjawaban
+                      </h2>
+                    </div>
+                    <HeroBannerIllustration className="hidden sm:block w-28 h-24 shrink-0" />
+                  </div>
+
+                  {/* 3 Clean Recap Boxes inside the Big Card */}
+                  <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter('all');
+                        setView('arsip');
+                      }}
+                      className="text-left rounded-2xl bg-white/18 hover:bg-white/26 border border-white/30 p-3 transition cursor-pointer"
+                    >
+                      <div className="text-[10px] font-bold uppercase text-white/85">Total SPPD</div>
+                      <div className="text-2xl sm:text-3xl font-extrabold leading-tight mt-0.5">
+                        {stats.total}
+                      </div>
+                      <div className="text-[11px] font-semibold text-white/95 truncate mt-0.5">
+                        {formatRupiah(stats.totalDana)}
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setStatusFilter('terverifikasi')}
+                      className="text-left rounded-2xl bg-white/18 hover:bg-white/26 border border-white/30 p-3 transition cursor-pointer"
+                    >
+                      <div className="text-[10px] font-bold uppercase text-white/85">
+                        Terverifikasi
+                      </div>
+                      <div className="text-2xl sm:text-3xl font-extrabold leading-tight mt-0.5">
+                        {stats.verified}
+                      </div>
+                      <div className="text-[11px] font-semibold text-white/95 truncate mt-0.5">
+                        {lemburList.length} Lembur • {notaDinasList.length} Nota
+                      </div>
+                    </button>
+
+                    <div className="rounded-2xl bg-white/18 border border-white/30 p-3 flex flex-col justify-between">
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="animate-cute-float-badge w-9 h-9 rounded-xl bg-white p-1 flex items-center justify-center shrink-0">
+                          <img
+                            src="/logo-srikandi.png"
+                            alt="Logo SRIKANDI"
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                        <span className="text-2xl sm:text-3xl font-extrabold leading-none">
+                          {stats.srikandiPending}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold text-white/95 truncate">
+                          SRIKANDI
+                        </span>
                         <a
                           href={master.instansi.srikandiUrl || 'https://srikandi.arsip.go.id'}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white text-[#C27803] text-[10px] font-bold shadow-xs hover:bg-amber-50"
+                          className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-white text-[#1C7ED6] text-[10px] font-extrabold hover:bg-slate-50 shrink-0"
                         >
                           Buka <ExternalLink className="w-2.5 h-2.5" />
                         </a>

@@ -112,7 +112,7 @@ const KopSurat: React.FC<{
     return (
       <div
         className="mb-2"
-        style={{ fontFamily: "'Bookman Old Style', 'URW Bookman', Georgia, 'Times New Roman', serif" }}
+        style={{ fontFamily: "'Bookman Old Style', 'URW Bookman', 'Times New Roman', Times, serif" }}
       >
         <div className="flex items-center gap-3 px-1">
           <img
@@ -222,6 +222,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
   onUpdated,
 }) => {
   const [activeDoc, setActiveDoc] = useState<DocType>('st');
+  const [stFont, setStFont] = useState<'tnr' | 'bookman'>('tnr');
   const [uploading, setUploading] = useState(false);
   const [verifNote, setVerifNote] = useState(spj.catatanVerifikasi || '');
   const [updatingMeta, setUpdatingMeta] = useState(false);
@@ -483,12 +484,36 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
         </div>
       </div>
 
-      {/* Print tip bar */}
+      {/* Print tip bar + SPT Font Switcher */}
       <div className="no-print px-4 py-2.5 rounded-2xl bg-[#EAF6FF] text-xs font-medium text-[#1C7ED6] flex flex-wrap items-center justify-between gap-2">
         <span>
-          <strong>Tips Cetak A4 Presisi:</strong> Di dialog Print / Save as PDF browser, pastikan ukuran kertas <strong>A4</strong>, skala <strong>Default (100%)</strong>, dan matikan <em>Headers and footers</em>.
+          <strong>Tips Cetak A4 Presisi:</strong> Pilih ukuran kertas <strong>A4</strong>, skala <strong>Default (100%)</strong>, dan matikan <em>Headers and footers</em>.
         </span>
-        <span className="font-bold">Ukuran Kertas: 210 × 297 mm</span>
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-[#1E293B]">Font SPT:</span>
+          <div className="inline-flex bg-white p-0.5 rounded-full border border-[#4FB6F8]/30">
+            <button
+              type="button"
+              onClick={() => setStFont('tnr')}
+              className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${
+                stFont === 'tnr' ? 'bg-[#4FB6F8] text-white' : 'text-slate-500 hover:text-[#1E293B]'
+              }`}
+            >
+              Times New Roman
+            </button>
+            <button
+              type="button"
+              onClick={() => setStFont('bookman')}
+              className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${
+                stFont === 'bookman'
+                  ? 'bg-[#4FB6F8] text-white'
+                  : 'text-slate-500 hover:text-[#1E293B]'
+              }`}
+            >
+              Bookman Old Style
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Special SRIKANDI banner if Penandatangan is Bupati */}
@@ -659,10 +684,21 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
           {/* ============================================================== */}
           {show('st') && (
             <div
-              className="a4-page paper-st"
+              className={`a4-page ${stFont === 'tnr' ? 'paper-st-tnr' : 'paper-st'}`}
               style={{
-                padding: stDense ? '11mm 16mm 10mm 16mm' : '14mm 17mm 12mm 17mm',
-                fontSize: stDense ? '9.2pt' : stMed ? '9.8pt' : '10.3pt',
+                padding: stDense ? '11mm 16mm 10mm 16mm' : '13mm 17mm 12mm 17mm',
+                fontSize:
+                  stFont === 'tnr'
+                    ? stDense
+                      ? '10pt'
+                      : stMed
+                        ? '10.8pt'
+                        : '11.2pt'
+                    : stDense
+                      ? '9.2pt'
+                      : stMed
+                        ? '9.8pt'
+                        : '10.3pt',
                 lineHeight: stDense ? 1.32 : 1.4,
               }}
             >
@@ -791,35 +827,37 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                 </tbody>
               </table>
 
-              {/* Signature Block */}
+              {/* Signature Block (shifted right cleanly) */}
               <div
-                className="ml-[49%]"
-                style={{ marginTop: stDense ? '18px' : stMed ? '26px' : '34px' }}
+                className="flex justify-end"
+                style={{ marginTop: stDense ? '16px' : stMed ? '22px' : '30px' }}
               >
-                <div className="mb-2">
-                  {kotaUpper}, {formatTanggalID(spj.tanggalSurat)}
-                </div>
-                {pejabat.atasNama && <div>{pejabat.atasNama}</div>}
-                <div className="whitespace-pre-line">{pejabat.jabatanResmi}</div>
-
-                {pejabat.useSrikandi ? (
-                  <div className="my-3 p-2 border border-black text-center text-[9pt] italic max-w-[240px]">
-                    Ditandatangani secara elektronik melalui
-                    <br />
-                    <strong>APLIKASI SRIKANDI (BSrE)</strong>
+                <div className="w-[74mm] text-left">
+                  <div className="mb-2">
+                    {kotaUpper}, {formatTanggalID(spj.tanggalSurat)}
                   </div>
-                ) : (
-                  <div style={{ height: stDense ? '46px' : '62px' }} />
-                )}
+                  {pejabat.atasNama && <div>{pejabat.atasNama}</div>}
+                  <div className="whitespace-pre-line leading-snug">{pejabat.jabatanResmi}</div>
 
-                <div>{pejabat.nama}</div>
-                {pejabat.pangkat && <div>{pejabat.pangkat}</div>}
-                {pejabat.nip && pejabat.nip !== '-' && <div>NIP. {pejabat.nip}</div>}
+                  {pejabat.useSrikandi ? (
+                    <div className="my-3 p-2 border border-black text-center text-[9pt] italic">
+                      Ditandatangani secara elektronik melalui
+                      <br />
+                      <strong>APLIKASI SRIKANDI (BSrE)</strong>
+                    </div>
+                  ) : (
+                    <div style={{ height: stDense ? '46px' : '60px' }} />
+                  )}
+
+                  <div className="font-bold underline">{pejabat.nama}</div>
+                  {pejabat.pangkat && <div>{pejabat.pangkat}</div>}
+                  {pejabat.nip && pejabat.nip !== '-' && <div>NIP. {pejabat.nip}</div>}
+                </div>
               </div>
 
               <div
                 className="italic"
-                style={{ marginTop: stDense ? '14px' : '24px', fontSize: '9.5pt' }}
+                style={{ marginTop: stDense ? '10px' : '18px', fontSize: '9.5pt' }}
               >
                 1...Arsip-
               </div>

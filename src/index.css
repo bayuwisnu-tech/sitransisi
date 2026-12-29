@@ -88,10 +88,17 @@
 }
 
 .paper-st {
-  font-family: 'Bookman Old Style', 'URW Bookman', Georgia, 'Times New Roman', serif;
+  font-family: 'Bookman Old Style', 'URW Bookman', 'Times New Roman', Times, serif;
   color: #000000;
   line-height: 1.38;
   font-size: 10pt;
+}
+
+.paper-st-tnr {
+  font-family: 'Times New Roman', Times, serif;
+  color: #000000;
+  line-height: 1.4;
+  font-size: 10.8pt;
 }
 
 .paper-excel {
@@ -103,6 +110,7 @@
 
 .paper-sheet table,
 .paper-st table,
+.paper-st-tnr table,
 .paper-excel table {
   border-collapse: collapse;
 }

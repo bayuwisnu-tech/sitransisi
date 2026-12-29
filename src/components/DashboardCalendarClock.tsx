@@ -281,11 +281,11 @@ export const DashboardCalendarClock: React.FC<DashboardCalendarClockProps> = ({
         </div>
 
         {/* Selected Date Detail Card */}
-        <div className="soft-card rounded-3xl p-5 flex-1 flex flex-col justify-between gap-4 border border-slate-100/80">
+        <div className="rounded-3xl p-5 flex-1 flex flex-col justify-between gap-4 bg-gradient-to-br from-[#F1F8FF] via-white to-[#EEFBF9] border border-[#C5DFF8] shadow-[0_10px_28px_rgba(30,64,115,0.07)]">
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#DCEBFA]">
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#1C7ED6]">
                   Jadwal Perjalanan Dinas
                 </div>
                 <div className="font-extrabold text-sm sm:text-base text-[#1E293B] mt-0.5">
@@ -293,10 +293,11 @@ export const DashboardCalendarClock: React.FC<DashboardCalendarClockProps> = ({
                 </div>
               </div>
               <span
-                className="px-2.5 py-1 rounded-full text-[11px] font-extrabold shrink-0"
+                className="px-3 py-1 rounded-full text-[11px] font-extrabold shrink-0 border"
                 style={{
-                  backgroundColor: selectedDayTrips.length > 0 ? theme.softBg : '#F4F8FD',
-                  color: selectedDayTrips.length > 0 ? theme.text : '#64748B',
+                  backgroundColor: selectedDayTrips.length > 0 ? theme.softBg : '#FFFFFF',
+                  color: selectedDayTrips.length > 0 ? theme.text : '#475569',
+                  borderColor: selectedDayTrips.length > 0 ? theme.border : '#CBD5E1',
                 }}
               >
                 {selectedDayTrips.length} SPPD
@@ -304,8 +305,8 @@ export const DashboardCalendarClock: React.FC<DashboardCalendarClockProps> = ({
             </div>
 
             {selectedDayTrips.length === 0 ? (
-              <div className="rounded-2xl bg-[#F8FBFF] border border-dashed border-slate-200 p-4 text-center space-y-2">
-                <div className="text-xs font-semibold text-slate-500">
+              <div className="rounded-2xl bg-white/85 border border-dashed border-[#B7D6F5] p-4 text-center space-y-2">
+                <div className="text-xs font-semibold text-slate-600">
                   Belum ada jadwal perjalanan dinas <strong>{theme.label}</strong> pada tanggal ini.
                 </div>
               </div>
@@ -363,10 +364,10 @@ export const DashboardCalendarClock: React.FC<DashboardCalendarClockProps> = ({
       </div>
 
       {/* Right Column: Big Interactive Monthly Calendar */}
-      <div className="lg:col-span-8 soft-card rounded-3xl p-5 sm:p-6 border border-slate-100/80 flex flex-col justify-between">
+      <div className="lg:col-span-8 rounded-3xl p-5 sm:p-6 bg-white border border-[#C9E1F8] shadow-[0_12px_32px_rgba(30,64,115,0.08)] flex flex-col justify-between">
         <div>
           {/* Calendar Top Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3.5 border-b border-[#E3EFFB]">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-lg sm:text-xl font-extrabold text-[#1E293B]">
@@ -413,12 +414,14 @@ export const DashboardCalendarClock: React.FC<DashboardCalendarClockProps> = ({
           </div>
 
           {/* Weekday Headers */}
-          <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-2">
+          <div className="grid grid-cols-7 gap-2 mb-2.5">
             {HARI_SINGKAT.map((h, idx) => (
               <div
                 key={h}
-                className={`text-center text-[11px] sm:text-xs font-extrabold uppercase tracking-wider py-1.5 rounded-xl ${
-                  idx === 6 ? 'text-rose-500 bg-rose-50/60' : 'text-slate-400 bg-[#F8FBFF]'
+                className={`text-center text-[11px] sm:text-xs font-extrabold uppercase tracking-wider py-2 rounded-xl border ${
+                  idx === 6
+                    ? 'text-rose-600 bg-[#FFF1F3] border-[#FACDD5]'
+                    : 'text-[#1E4E79] bg-[#EAF4FE] border-[#CFE4FA]'
                 }`}
               >
                 {h}
@@ -427,7 +430,7 @@ export const DashboardCalendarClock: React.FC<DashboardCalendarClockProps> = ({
           </div>
 
           {/* Big Day Grid */}
-          <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+          <div className="grid grid-cols-7 gap-2">
             {calendarCells.map((cell) => {
               const dayTrips = tripsByDate.get(cell.iso) || [];
               const hasTrip = dayTrips.length > 0;
@@ -450,17 +453,21 @@ export const DashboardCalendarClock: React.FC<DashboardCalendarClockProps> = ({
                     hasTrip && cell.inCurrentMonth
                       ? {
                           backgroundColor: theme.softBg,
-                          borderColor: isSelected ? '#1E293B' : theme.border,
+                          borderColor: isSelected ? '#0B2A4A' : theme.border,
                         }
                       : undefined
                   }
-                  className={`min-h-[68px] sm:min-h-[84px] p-1.5 sm:p-2 rounded-2xl border text-left flex flex-col justify-between transition cursor-pointer ${
+                  className={`min-h-[68px] sm:min-h-[84px] p-1.5 sm:p-2 rounded-2xl border-[1.5px] text-left flex flex-col justify-between transition cursor-pointer ${
                     !cell.inCurrentMonth
-                      ? 'bg-slate-50/50 border-transparent text-slate-300'
+                      ? 'bg-[#F1F5F9]/80 border-[#E2E8F0] text-slate-400'
                       : hasTrip
-                        ? 'shadow-xs'
-                        : 'bg-white border-slate-100 hover:border-[#4FB6F8]/60 hover:bg-[#F8FBFF]'
-                  } ${isSelected ? 'ring-2 ring-[#1E293B] border-[#1E293B]' : ''}`}
+                        ? 'shadow-sm'
+                        : isToday
+                          ? 'bg-[#E6F4FF] border-[#4FB6F8] shadow-xs'
+                          : cell.isSunday
+                            ? 'bg-[#FFF5F7] border-[#FBD3DC] hover:border-rose-400 hover:bg-[#FFEBF0]'
+                            : 'bg-[#F6FAFF] border-[#D5E6F7] hover:border-[#4FB6F8] hover:bg-[#EAF5FF]'
+                  } ${isSelected ? 'ring-2 ring-[#0B2A4A] border-[#0B2A4A]' : ''}`}
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span

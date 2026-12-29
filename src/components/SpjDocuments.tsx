@@ -16,11 +16,16 @@ import {
   CheckCircle2,
   Upload,
   ShieldCheck,
+  Plus,
+  Save,
+  Trash2,
 } from 'lucide-react';
 import type {
   DocType,
   FotoKegiatan,
   InstansiConfig,
+  LaporanBagianTambahan,
+  LaporanPoinPembahasan,
   MasterData,
   PejabatPenandatangan,
   SpjRecord,
@@ -32,7 +37,6 @@ import {
   formatAngka,
   formatHariTanggalID,
   formatRentangTanggal,
-  formatRupiah,
   formatTanggalID,
   hitungLamaHari,
   hitungTotalBiaya,
@@ -59,56 +63,15 @@ const DOC_CARDS: {
   icon: React.FC<{ className?: string }>;
 }[] = [
   { id: 'st', num: '1', label: 'Surat Tugas (ST)', color: '#4FB6F8', softBg: '#EAF6FF', icon: FileText },
-  { id: 'sppd', num: '2', label: 'Blangko SPPD (SPD I & II)', color: '#7482D6', softBg: '#F0F2FD', icon: ClipboardList },
+  { id: 'sppd', num: '2', label: 'Surat Perjalanan Dinas (SPD)', color: '#7482D6', softBg: '#F0F2FD', icon: ClipboardList },
   { id: 'tanda_terima', num: '3', label: 'Tanda Terima SPPD', color: '#53D3D1', softBg: '#EBFBF9', icon: Receipt },
-  { id: 'rincian', num: '4', label: 'Rincian SPPD & Rampung', color: '#F6B744', softBg: '#FFF7E6', icon: Calculator },
+  { id: 'rincian', num: '4', label: 'Rincian Biaya SPPD', color: '#F6B744', softBg: '#FFF7E6', icon: Calculator },
   { id: 'lampiran', num: '5', label: 'Lampiran (Surat Pernyataan)', color: '#4FB6F8', softBg: '#EAF6FF', icon: Paperclip },
   { id: 'laporan', num: '6', label: 'Laporan Hasil Perjalanan', color: '#53D3D1', softBg: '#EBFBF9', icon: FileCheck2 },
   { id: 'foto', num: '7', label: 'Foto Kegiatan SPPD', color: '#7482D6', softBg: '#F0F2FD', icon: Camera },
 ];
 
-// Official-style SVG crests matching Pemkab Lampung Selatan & Dishub (Perhubungan)
-const LogoPemkabLamsel: React.FC = () => (
-  <svg viewBox="0 0 80 94" className="w-16 h-20 shrink-0" aria-label="Logo Pemkab Lampung Selatan">
-    <path
-      d="M40 3 L74 16 L70 58 C68 74 55 85 40 91 C25 85 12 74 10 58 L6 16 Z"
-      fill="#C62828"
-      stroke="#111"
-      strokeWidth="2.5"
-    />
-    <path
-      d="M40 9 L68 20 L65 56 C63 69 52 79 40 84 C28 79 17 69 15 56 L12 20 Z"
-      fill="#2E7D32"
-      stroke="#FFD54F"
-      strokeWidth="2"
-    />
-    <path d="M14 55 Q40 44 66 55 L64 63 Q40 53 16 63 Z" fill="#1565C0" />
-    <polygon points="40,14 43,21 50,21 44,25 46,32 40,28 34,32 36,25 30,21 37,21" fill="#FFD54F" />
-    <path d="M24 44 L40 28 L56 44 Z" fill="#FFD54F" stroke="#111" strokeWidth="1.2" />
-    <rect x="20" y="66" width="40" height="11" rx="3" fill="#B71C1C" stroke="#FFD54F" strokeWidth="1.2" />
-    <text x="40" y="74" textAnchor="middle" fill="#FFF" fontSize="6" fontWeight="bold" fontFamily="serif">
-      LAMPUNG SELATAN
-    </text>
-  </svg>
-);
-
-const LogoDishub: React.FC = () => (
-  <svg viewBox="0 0 84 84" className="w-16 h-16 shrink-0" aria-label="Logo Perhubungan">
-    <circle cx="42" cy="42" r="37" fill="#1546A0" stroke="#FFD54F" strokeWidth="3.5" />
-    <ellipse cx="42" cy="42" rx="18" ry="35" fill="none" stroke="#FFD54F" strokeWidth="2.2" />
-    <line x1="6" y1="42" x2="78" y2="42" stroke="#FFD54F" strokeWidth="2.2" />
-    <line x1="12" y1="24" x2="72" y2="24" stroke="#FFD54F" strokeWidth="1.8" />
-    <line x1="12" y1="60" x2="72" y2="60" stroke="#FFD54F" strokeWidth="1.8" />
-    <line x1="42" y1="6" x2="42" y2="78" stroke="#FFD54F" strokeWidth="2.2" />
-    {/* Stylized Garuda / Wing silhouette */}
-    <path
-      d="M22 36 Q32 28 42 36 Q52 28 62 36 Q54 47 42 54 Q30 47 22 36 Z"
-      fill="#FFD54F"
-      stroke="#1546A0"
-      strokeWidth="1.5"
-    />
-  </svg>
-);
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 const KopSurat: React.FC<{
   instansi: InstansiConfig;
@@ -118,57 +81,74 @@ const KopSurat: React.FC<{
     return (
       <div className="text-center mb-3">
         <div className="flex flex-col items-center justify-center">
-          <LogoPemkabLamsel />
-          <div className="text-[15pt] font-bold tracking-wide uppercase mt-1">
+          <img
+            src="/logo-lamsel.png"
+            alt="Logo Pemda Lampung Selatan"
+            className="h-[72px] w-auto object-contain mb-1"
+          />
+          <div className="text-[15pt] font-bold tracking-wide uppercase leading-tight">
             BUPATI {instansi.kabupaten.replace(/^KABUPATEN\s+/i, '')}
           </div>
           <div className="text-[9.5pt] mt-0.5">{instansi.alamatSetda}</div>
           <div className="text-[9pt]">{instansi.teleponSetda}</div>
         </div>
-        <div className="kop-divider" />
+        <div className="kop-divider-single" />
       </div>
     );
   }
 
   if (jenis === 'setda') {
+    // Matches Screenshot #2 (ST TTD Asisten / Sekda) pixel-for-pixel!
     return (
-      <div className="mb-3">
-        <div className="flex items-center gap-3">
-          <LogoPemkabLamsel />
-          <div className="flex-1 text-center pr-8">
-            <div className="text-[14pt] tracking-wide uppercase">
+      <div className="mb-2.5">
+        <div className="flex items-center gap-4 px-2">
+          <img
+            src="/logo-lamsel.png"
+            alt="Logo Pemda Lampung Selatan"
+            className="h-[76px] w-auto object-contain shrink-0"
+          />
+          <div className="flex-1 text-center pr-6">
+            <div className="text-[13.5pt] tracking-wide uppercase leading-snug">
               PEMERINTAH {instansi.kabupaten}
             </div>
-            <div className="text-[18pt] font-bold uppercase tracking-wide leading-tight">
+            <div className="text-[19pt] font-bold uppercase tracking-wide leading-tight">
               SEKRETARIAT DAERAH
             </div>
-            <div className="text-[9.5pt] leading-snug mt-0.5">{instansi.alamatSetda}</div>
-            <div className="text-[9.5pt] leading-snug">{instansi.teleponSetda}</div>
+            <div className="text-[9pt] leading-snug mt-0.5">{instansi.alamatSetda}</div>
+            <div className="text-[9pt] leading-snug">{instansi.teleponSetda}</div>
           </div>
         </div>
-        <div className="kop-divider" />
+        <div className="kop-divider-single" />
       </div>
     );
   }
 
-  // Dishub Lampung Selatan Kop Surat (2 logos: Pemkab left, Perhubungan right!)
+  // Matches Screenshot #3 (Dishub Lampung Selatan Kop Surat with BOTH official PNG logos!)
   return (
-    <div className="mb-3">
-      <div className="flex items-center justify-between gap-3">
-        <LogoPemkabLamsel />
+    <div className="mb-2.5">
+      <div className="flex items-center justify-between gap-3 px-2">
+        <img
+          src="/logo-lamsel.png"
+          alt="Logo Pemda Lampung Selatan"
+          className="h-[74px] w-auto object-contain shrink-0"
+        />
         <div className="flex-1 text-center">
-          <div className="text-[13.5pt] font-bold uppercase tracking-wide">
+          <div className="text-[13pt] font-bold uppercase tracking-wide leading-tight">
             PEMERINTAH {instansi.kabupaten}
           </div>
-          <div className="text-[18pt] font-bold uppercase tracking-wide leading-tight">
+          <div className="text-[18pt] font-bold uppercase tracking-wide leading-tight mt-0.5">
             {instansi.dinas}
           </div>
-          <div className="text-[10.5pt] leading-snug mt-0.5">{instansi.alamat}</div>
-          <div className="text-[11.5pt] font-bold uppercase tracking-wide">
+          <div className="text-[9.5pt] font-bold leading-snug mt-0.5">{instansi.alamat}</div>
+          <div className="text-[11pt] font-bold uppercase tracking-wide">
             {instansi.kabupaten.replace(/^KABUPATEN\s+/i, '')}
           </div>
         </div>
-        <LogoDishub />
+        <img
+          src="/logo-dishub.png"
+          alt="Logo Dinas Perhubungan"
+          className="h-[72px] w-auto object-contain shrink-0"
+        />
       </div>
       <div className="kop-divider" />
     </div>
@@ -204,6 +184,13 @@ function splitPangkatGol(pangkatFull: string): { pangkat: string; gol: string } 
   return { pangkat: pangkatFull || '-', gol: '' };
 }
 
+function splitParagraphs(text: string): string[] {
+  return String(text || '')
+    .split(/\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
 export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
   spj,
   master,
@@ -216,6 +203,13 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
   const [uploading, setUploading] = useState(false);
   const [verifNote, setVerifNote] = useState(spj.catatanVerifikasi || '');
   const [updatingMeta, setUpdatingMeta] = useState(false);
+
+  // Quick inline report expander right inside Berkas #6!
+  const [showQuickLaporanEdit, setShowQuickLaporanEdit] = useState(false);
+  const [quickPoinJudul, setQuickPoinJudul] = useState('');
+  const [quickPoinUraian, setQuickPoinUraian] = useState('');
+  const [quickBagianJudul, setQuickBagianJudul] = useState('');
+  const [quickBagianIsi, setQuickBagianIsi] = useState('');
 
   const isAdmin = user.role === 'super_admin' || user.role === 'admin_sekretariat';
   const instansi = master.instansi;
@@ -298,6 +292,62 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
     }
   };
 
+  const handleQuickAddPoinLaporan = async () => {
+    if (!quickPoinJudul.trim() && !quickPoinUraian.trim()) return;
+    setUpdatingMeta(true);
+    try {
+      const existing: LaporanPoinPembahasan[] = spj.laporanHasil.poinPembahasan || [];
+      const next = [
+        ...existing,
+        { judul: quickPoinJudul.trim() || 'Poin Pembahasan', uraian: quickPoinUraian.trim() },
+      ];
+      const res = await api.updateSpj(spj.id, {
+        laporanHasil: { ...spj.laporanHasil, poinPembahasan: next },
+      });
+      onUpdated(res.spj);
+      setQuickPoinJudul('');
+      setQuickPoinUraian('');
+    } finally {
+      setUpdatingMeta(false);
+    }
+  };
+
+  const handleQuickAddBagianLaporan = async () => {
+    if (!quickBagianJudul.trim() && !quickBagianIsi.trim()) return;
+    setUpdatingMeta(true);
+    try {
+      const existing: LaporanBagianTambahan[] = spj.laporanHasil.bagianTambahan || [];
+      const next = [
+        ...existing,
+        { judul: quickBagianJudul.trim() || 'Catatan Tambahan', isi: quickBagianIsi.trim() },
+      ];
+      const res = await api.updateSpj(spj.id, {
+        laporanHasil: { ...spj.laporanHasil, bagianTambahan: next },
+      });
+      onUpdated(res.spj);
+      setQuickBagianJudul('');
+      setQuickBagianIsi('');
+    } finally {
+      setUpdatingMeta(false);
+    }
+  };
+
+  const handleDeletePoinLaporan = async (idx: number) => {
+    const next = (spj.laporanHasil.poinPembahasan || []).filter((_, i) => i !== idx);
+    const res = await api.updateSpj(spj.id, {
+      laporanHasil: { ...spj.laporanHasil, poinPembahasan: next },
+    });
+    onUpdated(res.spj);
+  };
+
+  const handleDeleteBagianLaporan = async (idx: number) => {
+    const next = (spj.laporanHasil.bagianTambahan || []).filter((_, i) => i !== idx);
+    const res = await api.updateSpj(spj.id, {
+      laporanHasil: { ...spj.laporanHasil, bagianTambahan: next },
+    });
+    onUpdated(res.spj);
+  };
+
   const handleQuickPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
@@ -325,7 +375,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
     }
   };
 
-  // Chunk photos 2 per page (exact match to user's uploaded 20-page Foto Kegiatan PDF!)
+  // Chunk photos 2 per page
   const photoPages: FotoKegiatan[][] = [];
   const allPhotos = spj.fotoKegiatan || [];
   if (allPhotos.length === 0) {
@@ -336,13 +386,29 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
     }
   }
 
+  // Build structured report sections cleanly
+  const lap = spj.laporanHasil;
+  const waktuSesi =
+    lap.waktuSesi && lap.waktuSesi.length > 0 ? lap.waktuSesi : [spj.jamPelaksanaan];
+  const pesertaGroups =
+    lap.pesertaHadir && lap.pesertaHadir.length > 0 ? lap.pesertaHadir : [];
+  const poinList: LaporanPoinPembahasan[] =
+    lap.poinPembahasan && lap.poinPembahasan.length > 0
+      ? lap.poinPembahasan
+      : (lap.hasilKegiatan || []).map((item, idx) => ({
+          judul: `Hasil Pelaksanaan #${idx + 1}`,
+          uraian: item,
+        }));
+  const extraSections: LaporanBagianTambahan[] = lap.bagianTambahan || [];
+  let sectionCounter = 1; // I. Informasi Pelaksanaan
+
   const show = (id: DocType) => activeDoc === 'all' || activeDoc === id;
   const kotaUpper = (instansi.kotaKedudukan || 'Kalianda').toUpperCase();
   const kotaTitle = instansi.kotaKedudukan || 'Kalianda';
 
   return (
     <div className="space-y-5">
-      {/* Top Action Bar (hidden when printing) */}
+      {/* Top Action Bar */}
       <div className="no-print soft-card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 rounded-3xl">
         <div className="flex items-center gap-3">
           <button
@@ -435,7 +501,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
         </div>
       )}
 
-      {/* Sekretariat Verification Panel */}
+      {/* Sekretariat / Admin Verification Panel */}
       {isAdmin && (
         <div className="no-print soft-card p-4 rounded-3xl flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -551,37 +617,38 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
         {/* Official Print-Ready Documents */}
         <div className="lg:col-span-9 print-only-container space-y-6">
           {/* ============================================================== */}
-          {/* 1. SURAT TUGAS (ST) — Matched to Uploaded Lampung Selatan ST   */}
+          {/* 1. SURAT TUGAS (ST) — Exact Match to Screenshot #2             */}
           {/* ============================================================== */}
           {show('st') && (
-            <div className="print-page paper-sheet rounded-2xl border border-slate-300 shadow-md p-8 sm:p-12">
+            <div className="print-page paper-st rounded-2xl border border-slate-200 shadow-sm p-8 sm:p-11">
               <KopSurat instansi={instansi} jenis={pejabat.kopJenis} />
 
               <div className="text-center mb-5">
-                <div className="text-[12pt] tracking-wider uppercase">SURAT TUGAS</div>
-                <div className="text-[11pt] mt-0.5">Nomor : {nomorStTampil}</div>
+                <div className="text-[11.5pt] tracking-wider uppercase">SURAT TUGAS</div>
+                <div className="text-[10.5pt] mt-0.5">Nomor : {nomorStTampil}</div>
               </div>
 
               {pejabat.useSrikandi && (
-                <div className="no-print mb-4 p-2.5 border border-dashed border-black bg-amber-50/70 text-[9.5pt] leading-snug">
+                <div className="no-print mb-4 p-2.5 border border-dashed border-black bg-amber-50/70 text-[9.5pt] leading-snug font-sans">
                   <strong>Alur Aplikasi SRIKANDI:</strong> Surat Tugas bertanda tangan{' '}
                   <strong>{pejabat.jabatanLabel}</strong> wajib diajukan &amp; ditandatangani
                   secara elektronik melalui <strong>Aplikasi SRIKANDI</strong>.
                 </div>
               )}
 
-              {/* Dasar */}
-              <table className="w-full mb-3 text-[11pt]">
+              {/* Unified 3-column table so ALL colons align straight vertically! */}
+              <table className="w-full text-[10.5pt] leading-[1.45]">
                 <tbody>
+                  {/* Dasar */}
                   <tr>
-                    <td className="align-top w-32">Dasar</td>
-                    <td className="align-top w-4">:</td>
-                    <td className="align-top">
+                    <td className="align-top w-[122px] pb-3">Dasar</td>
+                    <td className="align-top w-5 pb-3">:</td>
+                    <td className="align-top pb-3">
                       <table className="w-full">
                         <tbody>
                           {dasarItems.map((item, idx) => (
                             <tr key={idx}>
-                              <td className="align-top w-6">{idx + 1}.</td>
+                              <td className="align-top w-6 pb-1">{idx + 1}.</td>
                               <td className="align-top text-justify pb-1">{item}</td>
                             </tr>
                           ))}
@@ -589,25 +656,26 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                       </table>
                     </td>
                   </tr>
-                </tbody>
-              </table>
 
-              <div className="text-center tracking-wider my-3 text-[11pt]">MEMERINTAHKAN :</div>
-
-              {/* Kepada */}
-              <table className="w-full mb-3 text-[11pt]">
-                <tbody>
+                  {/* MEMERINTAHKAN : */}
                   <tr>
-                    <td className="align-top w-32">Kepada</td>
-                    <td className="align-top w-4">:</td>
-                    <td className="align-top">
-                      <div className="space-y-3">
+                    <td colSpan={3} className="text-center py-2.5 tracking-wider">
+                      MEMERINTAHKAN :
+                    </td>
+                  </tr>
+
+                  {/* Kepada */}
+                  <tr>
+                    <td className="align-top pb-3">Kepada</td>
+                    <td className="align-top pb-3">:</td>
+                    <td className="align-top pb-3">
+                      <div className="space-y-3.5">
                         {spj.pegawai.map((p, idx) => (
                           <table key={idx} className="w-full">
                             <tbody>
                               <tr>
                                 <td className="w-6 align-top">{idx + 1}.</td>
-                                <td className="w-36 align-top">N a m a</td>
+                                <td className="w-40 align-top">N a m a</td>
                                 <td className="w-4 align-top">:</td>
                                 <td className="align-top uppercase">{p.nama}</td>
                               </tr>
@@ -636,32 +704,39 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                     </td>
                   </tr>
 
+                  {/* Untuk */}
                   <tr>
-                    <td className="pt-3 align-top">Untuk</td>
-                    <td className="pt-3 align-top">:</td>
-                    <td className="pt-3 align-top text-justify">{spj.peruntukan}</td>
+                    <td className="align-top pt-2 pb-1">Untuk</td>
+                    <td className="align-top pt-2 pb-1">:</td>
+                    <td className="align-top pt-2 pb-1 text-justify">{spj.peruntukan}</td>
                   </tr>
+
+                  {/* Hari/Tanggal */}
                   <tr>
-                    <td className="pt-1 align-top">Hari/Tanggal</td>
-                    <td className="pt-1 align-top">:</td>
-                    <td className="pt-1 align-top">
+                    <td className="align-top py-0.5">Hari/Tanggal</td>
+                    <td className="align-top py-0.5">:</td>
+                    <td className="align-top py-0.5">
                       {formatHariTanggalID(spj.tanggalBerangkat)}
                       {spj.tanggalKembali > spj.tanggalBerangkat
                         ? ` s/d ${formatHariTanggalID(spj.tanggalKembali)}`
                         : ''}
                     </td>
                   </tr>
+
+                  {/* Waktu/Lokasi */}
                   <tr>
-                    <td className="pt-1 align-top">Waktu/Lokasi</td>
-                    <td className="pt-1 align-top">:</td>
-                    <td className="pt-1 align-top">
+                    <td className="align-top py-0.5">Waktu/Lokasi</td>
+                    <td className="align-top py-0.5">:</td>
+                    <td className="align-top py-0.5">
                       {spj.jamPelaksanaan}, {spj.tempatTujuan}
                     </td>
                   </tr>
+
+                  {/* Keterangan */}
                   <tr>
-                    <td className="pt-1 align-top">Keterangan</td>
-                    <td className="pt-1 align-top">:</td>
-                    <td className="pt-1 align-top">
+                    <td className="align-top pt-1">Keterangan</td>
+                    <td className="align-top pt-1">:</td>
+                    <td className="align-top pt-1">
                       <table className="w-full">
                         <tbody>
                           {keteranganST.map((ket, idx) => (
@@ -677,156 +752,192 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                 </tbody>
               </table>
 
-              {/* Signature Block matching uploaded ST */}
-              <div className="flex justify-end mt-8">
-                <div className="w-80 text-[11pt]">
-                  <div className="mb-3">
-                    {kotaUpper}, {formatTanggalID(spj.tanggalSurat)}
-                  </div>
-                  {pejabat.atasNama && <div>{pejabat.atasNama}</div>}
-                  <div className="whitespace-pre-line leading-snug">{pejabat.jabatanResmi}</div>
-
-                  {pejabat.useSrikandi ? (
-                    <div className="my-4 p-2.5 border border-black text-center text-[9.5pt] italic">
-                      Ditandatangani secara elektronik melalui
-                      <br />
-                      <strong>APLIKASI SRIKANDI (BSrE)</strong>
-                    </div>
-                  ) : (
-                    <div className="h-20" />
-                  )}
-
-                  <div>{pejabat.nama}</div>
-                  {pejabat.pangkat && <div>{pejabat.pangkat}</div>}
-                  {pejabat.nip && pejabat.nip !== '-' && <div>NIP. {pejabat.nip}</div>}
+              {/* Right-aligned Signature Block (exact match to Screenshot #2) */}
+              <div className="mt-10 ml-[48%] text-[10.5pt] leading-[1.4]">
+                <div className="mb-3">
+                  {kotaUpper}, {formatTanggalID(spj.tanggalSurat)}
                 </div>
+                {pejabat.atasNama && <div>{pejabat.atasNama}</div>}
+                <div className="whitespace-pre-line">{pejabat.jabatanResmi}</div>
+
+                {pejabat.useSrikandi ? (
+                  <div className="my-4 p-2.5 border border-black text-center text-[9.5pt] italic max-w-xs">
+                    Ditandatangani secara elektronik melalui
+                    <br />
+                    <strong>APLIKASI SRIKANDI (BSrE)</strong>
+                  </div>
+                ) : (
+                  <div className="h-[72px]" />
+                )}
+
+                <div>{pejabat.nama}</div>
+                {pejabat.pangkat && <div>{pejabat.pangkat}</div>}
+                {pejabat.nip && pejabat.nip !== '-' && <div>NIP. {pejabat.nip}</div>}
               </div>
 
-              <div className="mt-8 text-[10.5pt] italic">1...Arsip-</div>
+              <div className="mt-8 text-[10pt] italic">1...Arsip-</div>
             </div>
           )}
 
           {/* ============================================================== */}
-          {/* 2. BLANGKO SPPD (SPD LEMBAR I & II) — Matched to Excel         */}
+          {/* 2. SURAT PERJALANAN DINAS (SPD) — Exact Match to Screenshot #3 */}
           {/* ============================================================== */}
           {show('sppd') && (
             <>
               {/* Lembar I */}
-              <div className="print-page paper-sheet rounded-2xl border border-slate-300 shadow-md p-8 sm:p-10">
+              <div className="print-page paper-sheet rounded-2xl border border-slate-200 shadow-sm p-7 sm:p-10">
                 <KopSurat instansi={instansi} jenis="dishub" />
 
-                <div className="flex justify-end text-[10pt] mb-2">
+                <div className="flex justify-end text-[9.5pt] mb-2">
                   <table>
                     <tbody>
                       <tr>
-                        <td className="pr-2">Lembar ke</td>
+                        <td className="pr-3">Lembar ke</td>
                         <td>:</td>
                       </tr>
                       <tr>
-                        <td className="pr-2">Kode No.</td>
+                        <td className="pr-3">Kode No.</td>
                         <td>:</td>
                       </tr>
                       <tr>
-                        <td className="pr-2">Nomor</td>
+                        <td className="pr-3">Nomor</td>
                         <td>: {spj.nomorSPPD}</td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
 
-                <div className="text-center font-bold text-[12.5pt] underline mb-3">
+                <div className="text-center font-bold text-[12.5pt] underline tracking-wide mb-3">
                   SURAT PERJALANAN DINAS (SPD)
                 </div>
 
+                {/* Exact clean border structure matching Screenshot #3 */}
                 <table className="w-full border border-black text-[10pt]">
                   <tbody>
-                    <tr>
-                      <td className="border border-black p-1.5 w-8 text-center">1.</td>
-                      <td className="border border-black p-1.5 w-2/5">Pejabat Pembuat Komitmen</td>
-                      <td className="border border-black p-1.5 font-bold">{kadishub.nama}</td>
+                    <tr className="border-b border-black">
+                      <td className="border-r border-black px-2 py-1.5 w-8 text-center align-top">1.</td>
+                      <td className="border-r border-black px-2 py-1.5 w-[44%] align-top">
+                        Pejabat Pembuat Komitmen
+                      </td>
+                      <td className="px-2 py-1.5 align-top">
+                        <span className="mr-2">:</span>
+                        {kadishub.nama}
+                      </td>
                     </tr>
-                    <tr>
-                      <td className="border border-black p-1.5 text-center">2.</td>
-                      <td className="border border-black p-1.5">
+                    <tr className="border-b border-black">
+                      <td className="border-r border-black px-2 py-1.5 text-center align-top">2.</td>
+                      <td className="border-r border-black px-2 py-1.5 align-top">
                         Nama/NIP Pegawai yang melaksanakan Perjalanan Dinas
                       </td>
-                      <td className="border border-black p-1.5">
-                        <div className="font-bold uppercase">{ketuaPelaksana.nama}</div>
-                        {ketuaPelaksana.nip && ketuaPelaksana.nip !== '-' && (
-                          <div>NIP. {ketuaPelaksana.nip}</div>
-                        )}
+                      <td className="px-2 py-1.5 align-top">
+                        <div className="flex">
+                          <span className="mr-2">:</span>
+                          <div>
+                            <div className="uppercase">{ketuaPelaksana.nama}</div>
+                            {ketuaPelaksana.nip && ketuaPelaksana.nip !== '-' && (
+                              <div className="text-[9.5pt]">NIP. {ketuaPelaksana.nip}</div>
+                            )}
+                          </div>
+                        </div>
                       </td>
                     </tr>
-                    <tr>
-                      <td className="border border-black p-1.5 text-center align-top">3.</td>
-                      <td className="border border-black p-1.5 align-top">
-                        a. Pangkat dan Golongan
-                        <br />
-                        b. Jabatan/Instansi
-                        <br />
-                        c. Tingkat Biaya Perjalanan Dinas
+                    <tr className="border-b border-black">
+                      <td className="border-r border-black px-2 py-1.5 text-center align-top">3.</td>
+                      <td className="border-r border-black px-2 py-1.5 align-top space-y-1">
+                        <div>a. Pangkat dan Golongan</div>
+                        <div>b. Jabatan/Instansi</div>
+                        <div>c. Tingkat Biaya Perjalanan Dinas</div>
                       </td>
-                      <td className="border border-black p-1.5 align-top">
-                        a. {ketuaPelaksana.pangkat}
-                        <br />
-                        b. {ketuaPelaksana.jabatan}
-                        <br />
-                        c. {spj.tingkatBiaya || 'Tingkat A'}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-black p-1.5 text-center align-top">4.</td>
-                      <td className="border border-black p-1.5 align-top">Maksud Perjalanan Dinas</td>
-                      <td className="border border-black p-1.5 align-top">{spj.peruntukan}</td>
-                    </tr>
-                    <tr>
-                      <td className="border border-black p-1.5 text-center">5.</td>
-                      <td className="border border-black p-1.5">Alat Angkut yang dipergunakan</td>
-                      <td className="border border-black p-1.5">{spj.alatAngkut}</td>
-                    </tr>
-                    <tr>
-                      <td className="border border-black p-1.5 text-center align-top">6.</td>
-                      <td className="border border-black p-1.5 align-top">
-                        a. Tempat Berangkat
-                        <br />
-                        b. Tempat Tujuan
-                      </td>
-                      <td className="border border-black p-1.5 align-top">
-                        a. {spj.tempatBerangkat}
-                        <br />
-                        b. {spj.tempatTujuan}
+                      <td className="px-2 py-1.5 align-top space-y-1">
+                        <div>
+                          <span className="mr-2">:</span>
+                          {ketuaPelaksana.pangkat}
+                        </div>
+                        <div>
+                          <span className="mr-2">:</span>
+                          {ketuaPelaksana.jabatan}
+                        </div>
+                        <div>
+                          <span className="mr-2">:</span>
+                          {spj.tingkatBiaya || 'Tingkat A'}
+                        </div>
                       </td>
                     </tr>
-                    <tr>
-                      <td className="border border-black p-1.5 text-center align-top">7.</td>
-                      <td className="border border-black p-1.5 align-top">
-                        a. Lamanya Perjalanan Dinas
-                        <br />
-                        b. Tanggal Berangkat
-                        <br />
-                        c. Tanggal Harus Kembali/tiba ditempat baru
+                    <tr className="border-b border-black">
+                      <td className="border-r border-black px-2 py-2 text-center align-top">4.</td>
+                      <td className="border-r border-black px-2 py-2 align-top">
+                        Maksud Perjalanan Dinas
                       </td>
-                      <td className="border border-black p-1.5 align-top">
-                        a. {lamaHari} ({terbilangAngka(lamaHari).toLowerCase()}) hari
-                        <br />
-                        b. {formatTanggalID(spj.tanggalBerangkat)}
-                        <br />
-                        c. {formatTanggalID(spj.tanggalKembali)}
+                      <td className="px-2 py-2 align-top">
+                        <div className="flex">
+                          <span className="mr-2">:</span>
+                          <span className="text-justify">{spj.peruntukan}</span>
+                        </div>
                       </td>
                     </tr>
-                    <tr>
-                      <td className="border border-black p-1.5 text-center align-top">8.</td>
-                      <td colSpan={2} className="border border-black p-0">
+                    <tr className="border-b border-black">
+                      <td className="border-r border-black px-2 py-1.5 text-center align-top">5.</td>
+                      <td className="border-r border-black px-2 py-1.5 align-top">
+                        Alat Angkut yang dipergunakan
+                      </td>
+                      <td className="px-2 py-1.5 align-top">
+                        <span className="mr-2">:</span>
+                        {spj.alatAngkut}
+                      </td>
+                    </tr>
+                    <tr className="border-b border-black">
+                      <td className="border-r border-black px-2 py-1.5 text-center align-top">6.</td>
+                      <td className="border-r border-black px-2 py-1.5 align-top space-y-1">
+                        <div>a. Tempat Berangkat</div>
+                        <div>b. Tempat Tujuan</div>
+                      </td>
+                      <td className="px-2 py-1.5 align-top space-y-1">
+                        <div>
+                          <span className="mr-2">:</span>
+                          {spj.tempatBerangkat}
+                        </div>
+                        <div>
+                          <span className="mr-2">:</span>
+                          {spj.tempatTujuan}
+                        </div>
+                      </td>
+                    </tr>
+                    <tr className="border-b border-black">
+                      <td className="border-r border-black px-2 py-1.5 text-center align-top">7.</td>
+                      <td className="border-r border-black px-2 py-1.5 align-top space-y-1">
+                        <div>a. Lamanya Perjalanan Dinas</div>
+                        <div>b. Tanggal Berangkat</div>
+                        <div>c. Tanggal Harus Kembali/tiba ditempat baru</div>
+                      </td>
+                      <td className="px-2 py-1.5 align-top space-y-1">
+                        <div>
+                          <span className="mr-2">:</span>
+                          {lamaHari} ({terbilangAngka(lamaHari).toLowerCase()}) hari
+                        </div>
+                        <div>
+                          <span className="mr-2">:</span>
+                          {formatTanggalID(spj.tanggalBerangkat)}
+                        </div>
+                        <div>
+                          <span className="mr-2">:</span>
+                          {formatTanggalID(spj.tanggalKembali)}
+                        </div>
+                      </td>
+                    </tr>
+                    {/* Row 8: Pengikut with exact 3 sub-columns */}
+                    <tr className="border-b border-black">
+                      <td className="border-r border-black px-2 py-1.5 text-center align-top">8.</td>
+                      <td colSpan={2} className="p-0">
                         <table className="w-full text-[9.5pt]">
                           <thead>
-                            <tr>
-                              <th className="border-b border-r border-black p-1.5 text-left w-1/2">
+                            <tr className="border-b border-black">
+                              <th className="border-r border-black px-2 py-1 text-center font-normal w-[46%]">
                                 PENGIKUT : Nama
                               </th>
-                              <th className="border-b border-r border-black p-1.5 text-left w-1/4">
+                              <th className="border-r border-black px-2 py-1 text-center font-normal w-[24%]">
                                 Tanggal Lahir
                               </th>
-                              <th className="border-b border-black p-1.5 text-left w-1/4">
+                              <th className="px-2 py-1 text-center font-normal w-[30%]">
                                 Keterangan
                               </th>
                             </tr>
@@ -834,20 +945,26 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                           <tbody>
                             {pengikut.length === 0 ? (
                               <tr>
-                                <td className="border-r border-black p-1.5">-</td>
-                                <td className="border-r border-black p-1.5">-</td>
-                                <td className="p-1.5">-</td>
+                                <td className="border-r border-black px-2 py-1.5 text-center">-</td>
+                                <td className="border-r border-black px-2 py-1.5 text-center">-</td>
+                                <td className="px-2 py-1.5 text-center">-</td>
                               </tr>
                             ) : (
                               pengikut.map((pg, idx) => (
-                                <tr key={idx}>
-                                  <td className="border-r border-b border-black/40 p-1.5 uppercase">
-                                    {String(idx + 1).padStart(2, '0')}. {pg.nama}
+                                <tr
+                                  key={idx}
+                                  className={idx < pengikut.length - 1 ? 'border-b border-black/40' : ''}
+                                >
+                                  <td className="border-r border-black px-2 py-1 uppercase">
+                                    <span className="inline-block w-7">
+                                      {String(idx + 1).padStart(2, '0')}.
+                                    </span>
+                                    {pg.nama}
                                   </td>
-                                  <td className="border-r border-b border-black/40 p-1.5">
+                                  <td className="border-r border-black px-2 py-1 text-center">
                                     {pg.tanggalLahir || '-'}
                                   </td>
-                                  <td className="border-b border-black/40 p-1.5">-</td>
+                                  <td className="px-2 py-1 text-center">-</td>
                                 </tr>
                               ))
                             )}
@@ -855,41 +972,56 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                         </table>
                       </td>
                     </tr>
-                    <tr>
-                      <td className="border border-black p-1.5 text-center align-top">9.</td>
-                      <td className="border border-black p-1.5 align-top">
-                        Pembebanan Anggaran
-                        <br />
-                        a. Instansi
-                        <br />
-                        b. Akun
+                    <tr className="border-b border-black">
+                      <td className="border-r border-black px-2 py-1.5 text-center align-top">9.</td>
+                      <td className="border-r border-black px-2 py-1.5 align-top space-y-1">
+                        <div>Pembebanan Anggaran</div>
+                        <div>a. Instansi</div>
+                        <div>b. Akun</div>
                       </td>
-                      <td className="border border-black p-1.5 align-top">
-                        <br />
-                        a. Dinas Perhubungan Kab. Lampung Selatan
-                        <br />
-                        b. {spj.kodeRekening}
+                      <td className="px-2 py-1.5 align-top space-y-1">
+                        <div>&nbsp;</div>
+                        <div>
+                          <span className="mr-2">:</span>Dinas Perhubungan Kab. Lampung Selatan
+                        </div>
+                        <div>
+                          <span className="mr-2">:</span>
+                          {spj.kodeRekening}
+                        </div>
                       </td>
                     </tr>
                     <tr>
-                      <td className="border border-black p-1.5 text-center">10.</td>
-                      <td className="border border-black p-1.5">Keterangan Lain-lain</td>
-                      <td className="border border-black p-1.5">-</td>
+                      <td className="border-r border-black px-2 py-1.5 text-center align-top">10.</td>
+                      <td className="border-r border-black px-2 py-1.5 align-top">
+                        Keterangan Lain-lain
+                      </td>
+                      <td className="px-2 py-1.5 align-top">
+                        <span className="mr-2">:</span>-
+                      </td>
                     </tr>
                   </tbody>
                 </table>
 
                 <div className="flex justify-end mt-5">
-                  <div className="w-80 text-[10pt]">
-                    <div>Dikeluarkan di : {kotaUpper}</div>
-                    <div className="mb-3">Pada Tanggal : {formatTanggalID(spj.tanggalBerangkat)}</div>
-                    <div className="text-center font-bold uppercase">
-                      PEJABAT PEMBUAT KOMITMEN
-                      <br />
-                      DINAS PERHUBUNGAN {instansi.kabupaten}
+                  <div className="w-[330px] text-[10pt]">
+                    <table className="mb-3">
+                      <tbody>
+                        <tr>
+                          <td className="w-28">Dikeluarkan di</td>
+                          <td>: {kotaUpper}</td>
+                        </tr>
+                        <tr>
+                          <td>Pada Tanggal</td>
+                          <td>: {formatTanggalID(spj.tanggalBerangkat)}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                    <div className="text-center uppercase leading-snug">
+                      <div>PEJABAT PEMBUAT KOMITMEN</div>
+                      <div>DINAS PERHUBUNGAN {instansi.kabupaten}</div>
                     </div>
-                    <div className="h-16" />
-                    <div className="text-center">
+                    <div className="h-[62px]" />
+                    <div className="text-center leading-snug">
                       <div className="font-bold underline">{kadishub.nama}</div>
                       <div>{kadishub.pangkat}</div>
                       <div>NIP. {kadishub.nip}</div>
@@ -898,8 +1030,8 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                 </div>
               </div>
 
-              {/* Lembar II (Halaman Belakang / Visum — Matched to Excel Sheet1) */}
-              <div className="print-page paper-sheet rounded-2xl border border-slate-300 shadow-md p-8 sm:p-10">
+              {/* Lembar II (Halaman Belakang / Visum) */}
+              <div className="print-page paper-sheet rounded-2xl border border-slate-200 shadow-sm p-7 sm:p-10">
                 <table className="w-full border border-black text-[9.5pt]">
                   <tbody>
                     <tr>
@@ -1001,28 +1133,38 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
           )}
 
           {/* ============================================================== */}
-          {/* 3. TANDA TERIMA SPPD — Matched to Excel "Bandar Lampung"       */}
+          {/* 3. TANDA TERIMA — Exact Match to Screenshot #4 (Excel Style)   */}
           {/* ============================================================== */}
           {show('tanda_terima') && (
-            <div className="print-page paper-sheet rounded-2xl border border-slate-300 shadow-md p-8 sm:p-10">
-              <div className="text-center font-bold text-[12pt] uppercase mb-1">
+            <div className="print-page paper-excel rounded-2xl border border-slate-200 shadow-sm p-7 sm:p-10">
+              <div className="text-center font-bold text-[12.5pt] uppercase tracking-tight">
                 TANDA TERIMA BIAYA PERJALANAN DINAS DALAM DAERAH
               </div>
-              <div className="text-center font-bold text-[11pt] mb-5">
+              <div className="text-center text-[10.5pt] mt-0.5 mb-5">
                 SPPD NO. {spj.nomorSPPD}
               </div>
 
               <table className="w-full border border-black text-[9.5pt]">
                 <thead>
-                  <tr className="bg-slate-50">
-                    <th className="border border-black p-1.5 w-8">NO</th>
-                    <th className="border border-black p-1.5">NAMA/NIP</th>
-                    <th className="border border-black p-1.5">PANGKAT/GOL</th>
-                    <th className="border border-black p-1.5">JABATAN</th>
-                    <th className="border border-black p-1.5 w-24">LAMA PERJALANAN DINAS</th>
-                    <th className="border border-black p-1.5 w-28">JUMLAH DITERIMA (Rp)</th>
-                    <th className="border border-black p-1.5 w-24">Tanda Tangan</th>
-                    <th className="border border-black p-1.5 w-32">KET</th>
+                  <tr>
+                    <th className="border border-black px-1.5 py-2 w-8 text-center font-bold">NO</th>
+                    <th className="border border-black px-2 py-2 text-center font-bold">NAMA/NIP</th>
+                    <th className="border border-black px-2 py-2 text-center font-bold w-28">
+                      PANGKAT/GOL
+                    </th>
+                    <th className="border border-black px-2 py-2 text-center font-bold">JABATAN</th>
+                    <th className="border border-black px-2 py-2 text-center font-bold w-24 leading-tight">
+                      LAMA PERJALANAN DINAS
+                    </th>
+                    <th className="border border-black px-2 py-2 text-center font-bold w-24 leading-tight">
+                      JUMLAH DITERIMA (Rp)
+                    </th>
+                    <th className="border border-black px-2 py-2 text-center font-bold w-24">
+                      Tanda Tangan
+                    </th>
+                    <th className="border border-black px-2 py-2 text-center font-bold w-32">
+                      KET
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1031,31 +1173,33 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                     const pg = splitPangkatGol(p.pangkat);
                     return (
                       <tr key={idx}>
-                        <td className="border border-black p-1.5 text-center align-top">
+                        <td className="border border-black px-1.5 py-2.5 text-center align-middle">
                           {idx + 1}
                         </td>
-                        <td className="border border-black p-1.5 align-top">
+                        <td className="border border-black px-2 py-2.5 align-middle leading-snug">
                           <div className="uppercase">{p.nama}</div>
                           <div>NIP. {p.nip}</div>
                         </td>
-                        <td className="border border-black p-1.5 text-center align-top">
+                        <td className="border border-black px-2 py-2.5 text-center align-middle leading-snug">
                           <div>{pg.pangkat}</div>
                           {pg.gol && <div>{pg.gol}</div>}
                         </td>
-                        <td className="border border-black p-1.5 align-top">{p.jabatan}</td>
-                        <td className="border border-black p-1.5 text-center align-top">
+                        <td className="border border-black px-2 py-2.5 text-center align-middle">
+                          {p.jabatan}
+                        </td>
+                        <td className="border border-black px-2 py-2.5 text-center align-middle">
                           {lamaHari} ({terbilangAngka(lamaHari).toLowerCase()}) hari
                         </td>
-                        <td className="border border-black p-1.5 text-right align-top">
+                        <td className="border border-black px-2 py-2.5 text-right align-middle">
                           {formatAngka(perOrang)}
                         </td>
-                        <td className="border border-black p-1.5 align-top">
+                        <td className="border border-black px-2 py-2 align-top h-14">
                           {idx + 1}.
                         </td>
                         {idx === 0 && (
                           <td
                             rowSpan={spj.pegawai.length + 1}
-                            className="border border-black p-1.5 align-top text-[9pt]"
+                            className="border border-black px-2 py-2 text-center align-middle leading-snug text-[9pt]"
                           >
                             Perjalanan Dinas ke {spj.tempatTujuan},{' '}
                             {formatRentangTanggal(spj.tanggalBerangkat, spj.tanggalKembali)}
@@ -1064,25 +1208,22 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                       </tr>
                     );
                   })}
-                  <tr className="font-bold">
-                    <td colSpan={5} className="border border-black p-1.5 text-right">
-                      JUMLAH
-                    </td>
-                    <td className="border border-black p-1.5 text-right">
+                  <tr>
+                    <td colSpan={5} className="border border-black px-2 py-1.5" />
+                    <td className="border border-black px-2 py-1.5 text-right font-bold">
                       {formatAngka(biaya.grandTotal)}
                     </td>
-                    <td className="border border-black p-1.5" />
+                    <td className="border border-black px-2 py-1.5" />
                   </tr>
                 </tbody>
               </table>
 
-              {/* Bottom Signatures matching uploaded Excel */}
-              <div className="grid grid-cols-2 gap-8 mt-8 text-[10.5pt]">
+              <div className="grid grid-cols-2 gap-12 mt-8 text-[10pt]">
                 <div className="text-center">
                   <div>&nbsp;</div>
                   <div>Kepala Dinas</div>
-                  <div className="h-16" />
-                  <div className="font-bold">{kadishub.nama}</div>
+                  <div className="h-[68px]" />
+                  <div className="font-bold underline uppercase">{kadishub.nama}</div>
                   <div>NIP. {kadishub.nip}</div>
                 </div>
                 <div className="text-center">
@@ -1090,8 +1231,8 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                     {kotaTitle}, {formatTanggalID(spj.tanggalKembali)}
                   </div>
                   <div>Bendahara Pengeluaran</div>
-                  <div className="h-16" />
-                  <div className="font-bold">{bendahara.nama}</div>
+                  <div className="h-[68px]" />
+                  <div className="font-bold underline uppercase">{bendahara.nama}</div>
                   <div>NIP. {bendahara.nip}</div>
                 </div>
               </div>
@@ -1099,152 +1240,163 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
           )}
 
           {/* ============================================================== */}
-          {/* 4. RINCIAN SPPD — Matched to Excel "NATAR / PALAS / CANDIPURO" */}
+          {/* 4. RINCIAN BIAYA — Exact Match to Screenshot #5 (Excel Style)  */}
           {/* ============================================================== */}
           {show('rincian') && (
-            <div className="print-page paper-sheet rounded-2xl border border-slate-300 shadow-md p-8 sm:p-10">
-              <div className="text-center font-bold text-[13pt] underline mb-4">
+            <div className="print-page paper-excel rounded-2xl border border-slate-200 shadow-sm p-7 sm:p-10">
+              <div className="text-center font-bold text-[15pt] tracking-tight mb-4">
                 RINCIAN BIAYA PERJALANAN DINAS
               </div>
 
-              <div className="text-[10.5pt] mb-3 space-y-0.5">
+              <div className="text-[10.5pt] mb-3 leading-snug">
                 <div>Lampiran SPPD Nomor : {spj.nomorSPPD}</div>
                 <div>Tanggal : {formatTanggalID(spj.tanggalBerangkat)}</div>
               </div>
 
               <table className="w-full border border-black text-[10pt] mb-4">
                 <thead>
-                  <tr className="bg-slate-50">
-                    <th className="border border-black p-2 w-10">NO</th>
-                    <th className="border border-black p-2 text-center">PERINCIAN BIAYA</th>
-                    <th className="border border-black p-2 text-right w-32">JUMLAH (Rp)</th>
-                    <th className="border border-black p-2 text-left w-44">KETERANGAN</th>
+                  <tr>
+                    <th className="border border-black px-2 py-1.5 w-10 text-center font-bold">NO</th>
+                    <th className="border border-black px-2 py-1.5 text-center font-bold">
+                      PERINCIAN BIAYA
+                    </th>
+                    <th className="border border-black px-2 py-1.5 w-32 text-center font-bold">
+                      JUMLAH (Rp)
+                    </th>
+                    <th className="border border-black px-2 py-1.5 w-48 text-center font-bold">
+                      KETERANGAN
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td className="border border-black p-2 text-center align-top">I.</td>
-                    <td className="border border-black p-2 align-top">
+                    <td className="border-r border-black px-2 py-1.5 text-center align-top">
+                      <div>I.</div>
+                      <div className="mt-0.5">a.</div>
+                    </td>
+                    <td className="border-r border-black px-2.5 py-1.5 align-top leading-relaxed">
                       <div className="font-bold">Uang Saku :</div>
                       <div>
-                        a. Uang Saku {biaya.jumlahPegawai} ({terbilangAngka(biaya.jumlahPegawai)})
-                        orang x {biaya.jumlahHari} hari
+                        Uang Saku {biaya.jumlahPegawai} ({terbilangAngka(biaya.jumlahPegawai)}) orang
+                        x {biaya.jumlahHari} hari
                       </div>
-                      <div className="pl-4">
-                        Rp. {formatAngka(spj.rincianBiaya.uangHarianPerOrang)} x{' '}
-                        {biaya.jumlahPegawai} orang x {biaya.jumlahHari} hari
+                      <div className="flex items-center gap-3 pl-1">
+                        <span>Rp.</span>
+                        <span>{formatAngka(spj.rincianBiaya.uangHarianPerOrang)}</span>
+                        <span>x</span>
+                        <span>{biaya.jumlahPegawai} orang</span>
+                        <span>x</span>
+                        <span>{biaya.jumlahHari} hari</span>
                       </div>
+                      {biaya.totalTransport > 0 && (
+                        <div className="mt-2">
+                          <strong>II. Transport / BBM :</strong> {spj.alatAngkut}
+                        </div>
+                      )}
+                      {biaya.totalPenginapan > 0 && (
+                        <div className="mt-1">
+                          <strong>Penginapan :</strong> {biaya.jumlahPegawai} org x{' '}
+                          {spj.rincianBiaya.jumlahMalam} mlm x Rp{' '}
+                          {formatAngka(spj.rincianBiaya.penginapanPerMalam)}
+                        </div>
+                      )}
+                      {biaya.totalRepresentasi > 0 && (
+                        <div className="mt-1">
+                          <strong>Representasi :</strong> {biaya.jumlahHari} hari x Rp{' '}
+                          {formatAngka(spj.rincianBiaya.representasi)}
+                        </div>
+                      )}
+                      <div className="h-4" />
                     </td>
-                    <td className="border border-black p-2 text-right align-bottom">
-                      {formatAngka(biaya.totalUangHarian)}
+                    <td className="border-r border-black px-2.5 py-1.5 text-right align-top leading-relaxed">
+                      <div>&nbsp;</div>
+                      <div>&nbsp;</div>
+                      <div>{formatAngka(biaya.totalUangHarian)}</div>
+                      {biaya.totalTransport > 0 && (
+                        <div className="mt-2">{formatAngka(biaya.totalTransport)}</div>
+                      )}
+                      {biaya.totalPenginapan > 0 && (
+                        <div className="mt-1">{formatAngka(biaya.totalPenginapan)}</div>
+                      )}
+                      {biaya.totalRepresentasi > 0 && (
+                        <div className="mt-1">{formatAngka(biaya.totalRepresentasi)}</div>
+                      )}
                     </td>
-                    <td className="border border-black p-2 align-top">
+                    <td className="px-2 py-1.5 text-center align-top leading-relaxed">
+                      <div>&nbsp;</div>
                       <div>{spj.tempatTujuan}</div>
                       <div>Tanggal {formatTanggalID(spj.tanggalBerangkat)}</div>
                     </td>
                   </tr>
 
-                  {biaya.totalTransport > 0 && (
-                    <tr>
-                      <td className="border border-black p-2 text-center align-top">II.</td>
-                      <td className="border border-black p-2">
-                        Biaya Transportasi / BBM ({spj.alatAngkut})
-                      </td>
-                      <td className="border border-black p-2 text-right">
-                        {formatAngka(biaya.totalTransport)}
-                      </td>
-                      <td className="border border-black p-2">Sesuai Bukti</td>
-                    </tr>
-                  )}
-
-                  {biaya.totalPenginapan > 0 && (
-                    <tr>
-                      <td className="border border-black p-2 text-center align-top">III.</td>
-                      <td className="border border-black p-2">
-                        Biaya Penginapan ({biaya.jumlahPegawai} orang x {spj.rincianBiaya.jumlahMalam}{' '}
-                        malam x Rp {formatAngka(spj.rincianBiaya.penginapanPerMalam)})
-                      </td>
-                      <td className="border border-black p-2 text-right">
-                        {formatAngka(biaya.totalPenginapan)}
-                      </td>
-                      <td className="border border-black p-2">Sesuai Bill</td>
-                    </tr>
-                  )}
-
-                  {biaya.totalRepresentasi > 0 && (
-                    <tr>
-                      <td className="border border-black p-2 text-center align-top">IV.</td>
-                      <td className="border border-black p-2">
-                        Uang Representasi ({biaya.jumlahHari} hari x Rp{' '}
-                        {formatAngka(spj.rincianBiaya.representasi)})
-                      </td>
-                      <td className="border border-black p-2 text-right">
-                        {formatAngka(biaya.totalRepresentasi)}
-                      </td>
-                      <td className="border border-black p-2">-</td>
-                    </tr>
-                  )}
-
-                  <tr className="font-bold">
-                    <td className="border border-black p-2" />
-                    <td className="border border-black p-2">
-                      Jumlah....................................................................
+                  {/* Jumlah Row */}
+                  <tr className="border-t border-black">
+                    <td className="border-r border-black px-2 py-1" />
+                    <td className="border-r border-black px-2.5 py-1 text-right">
+                      Jumlah........................
                     </td>
-                    <td className="border border-black p-2 text-right">
+                    <td className="border-r border-black px-2.5 py-1 text-right font-bold">
                       {formatAngka(biaya.grandTotal)}
                     </td>
-                    <td className="border border-black p-2" />
+                    <td className="px-2 py-1" />
                   </tr>
-                  <tr>
-                    <td className="border border-black p-2" />
-                    <td colSpan={3} className="border border-black p-2 italic">
-                      <strong>Terbilang :</strong> {terbilangRupiah(biaya.grandTotal)}
+
+                  {/* Terbilang Row */}
+                  <tr className="border-t border-black">
+                    <td className="border-r border-black px-2 py-1" />
+                    <td colSpan={3} className="px-2.5 py-1 font-bold italic">
+                      <span className="mr-6">Terbilang :</span>
+                      {terbilangRupiah(biaya.grandTotal)}
                     </td>
                   </tr>
                 </tbody>
               </table>
 
-              <div className="grid grid-cols-2 gap-8 text-[10pt] mb-6">
+              {/* Two-column Payment Confirmation matching Screenshot #5 */}
+              <div className="grid grid-cols-2 gap-10 text-[10pt] mb-6 leading-snug">
                 <div>
-                  <div>
+                  <div className="mb-3">
                     {kotaTitle}, {formatTanggalID(spj.tanggalKembali)}
                   </div>
-                  <div className="mt-2">Telah dibayar jumlah uang sebesar :</div>
-                  <div className="font-bold">{formatRupiah(biaya.grandTotal)}</div>
-                  <div className="italic mb-3">{terbilangRupiah(biaya.grandTotal)}</div>
+                  <div>Telah dibayar jumlah uang sebesar :</div>
+                  <div className="flex items-center justify-between max-w-[170px]">
+                    <span>Rp</span>
+                    <span>{formatAngka(biaya.grandTotal)}</span>
+                  </div>
+                  <div className="mb-3">{terbilangRupiah(biaya.grandTotal)}</div>
                   <div className="text-center">
                     <div>Bendahara Pengeluaran</div>
-                    <div className="h-14" />
-                    <div className="font-bold">{bendahara.nama}</div>
+                    <div className="h-[64px]" />
+                    <div className="font-bold underline uppercase">{bendahara.nama}</div>
                     <div>NIP. {bendahara.nip}</div>
                   </div>
                 </div>
                 <div>
-                  <div>
+                  <div className="mb-3">
                     {kotaTitle}, {formatTanggalID(spj.tanggalKembali)}
                   </div>
-                  <div className="mt-2">Telah menerima jumlah uang sebesar :</div>
-                  <div className="font-bold">{formatRupiah(biaya.grandTotal)}</div>
-                  <div className="italic mb-3">{terbilangRupiah(biaya.grandTotal)}</div>
+                  <div>Telah menerima jumlah uang sebesar :</div>
+                  <div>Rp&nbsp;&nbsp;&nbsp;{formatAngka(biaya.grandTotal)}</div>
+                  <div className="mb-3">{terbilangRupiah(biaya.grandTotal)}</div>
                   <div className="text-center">
                     <div>Yang menerima</div>
-                    <div className="h-14" />
-                    <div className="font-bold uppercase">{ketuaPelaksana.nama}</div>
+                    <div className="h-[64px]" />
+                    <div className="font-bold underline uppercase">{ketuaPelaksana.nama}</div>
                     <div>NIP. {ketuaPelaksana.nip}</div>
                   </div>
                 </div>
               </div>
 
-              {/* Perhitungan SPPD Rampung */}
-              <div className="border-t-2 border-black pt-4">
-                <div className="text-center font-bold underline mb-3">PERHITUNGAN SPPD RAMPUNG</div>
-                <table className="w-full max-w-md mx-auto text-[10.5pt] mb-5">
+              {/* Perhitungan SPPD Rampung matching Screenshot #5 */}
+              <div className="pt-2">
+                <div className="text-center text-[11pt] mb-3">PERHITUNGAN SPPD RAMPUNG</div>
+                <table className="w-full max-w-[400px] text-[10.5pt] mb-5">
                   <tbody>
                     <tr>
-                      <td className="py-0.5">Ditetapkan sejumlah</td>
+                      <td className="py-0.5 w-52">Ditetapkan sejumlah</td>
                       <td className="w-4">:</td>
-                      <td>Rp.</td>
-                      <td className="text-right font-bold">{formatAngka(biaya.grandTotal)}</td>
+                      <td className="w-10">Rp.</td>
+                      <td className="text-right">{formatAngka(biaya.grandTotal)}</td>
                     </tr>
                     <tr>
                       <td className="py-0.5">Yang telah dibayar semua</td>
@@ -1255,17 +1407,15 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                     <tr>
                       <td className="py-0.5">sisa lebih/kurang</td>
                       <td>:</td>
-                      <td colSpan={2} className="font-bold">
-                        Rp. Nihil
-                      </td>
+                      <td colSpan={2}>Rp. Nihil</td>
                     </tr>
                   </tbody>
                 </table>
 
                 <div className="text-center text-[10.5pt]">
-                  <div className="font-bold uppercase">PEJABAT PENATAUSAHAAN KEUANGAN</div>
-                  <div className="h-16" />
-                  <div className="font-bold">{ppkKeuangan.nama}</div>
+                  <div className="uppercase">PEJABAT PENATAUSAHAAN KEUANGAN</div>
+                  <div className="h-[64px]" />
+                  <div className="font-bold underline uppercase">{ppkKeuangan.nama}</div>
                   <div>NIP. {ppkKeuangan.nip}</div>
                 </div>
               </div>
@@ -1273,10 +1423,10 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
           )}
 
           {/* ============================================================== */}
-          {/* 5. LAMPIRAN SPPD (SURAT PERNYATAAN) — Matched to Uploaded PDF  */}
+          {/* 5. LAMPIRAN SPPD (SURAT PERNYATAAN)                            */}
           {/* ============================================================== */}
           {show('lampiran') && (
-            <div className="print-page paper-sheet rounded-2xl border border-slate-300 shadow-md p-8 sm:p-12">
+            <div className="print-page paper-sheet rounded-2xl border border-slate-200 shadow-sm p-8 sm:p-12">
               <KopSurat instansi={instansi} jenis="dishub" />
 
               <div className="text-center font-bold text-[13pt] underline tracking-wide mb-5">
@@ -1363,13 +1513,106 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
           )}
 
           {/* ============================================================== */}
-          {/* 6. LAPORAN HASIL PERJALANAN DINAS — Matched to 4-page PDF      */}
+          {/* 6. LAPORAN HASIL PERJALANAN DINAS — Match Screenshots #6, #7, #8 */}
           {/* ============================================================== */}
           {show('laporan') && (
             <>
-              {/* Halaman 1: Cover Laporan */}
-              <div className="print-page paper-sheet rounded-2xl border border-slate-300 shadow-md p-8 sm:p-12">
-                <div className="text-[11pt] mb-5">
+              {/* Quick inline "Tambah Isi Laporan Lebih Lengkap" Panel */}
+              <div className="no-print soft-card rounded-3xl p-4 space-y-3 border border-[#53D3D1]/40">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-sm text-[#1E293B]">
+                      Perluas &amp; Lengkapi Isi Laporan Perjalanan Dinas
+                    </div>
+                    <div className="text-xs text-slate-400">
+                      Tambah Poin Pembahasan baru atau Bagian Tambahan (seperti Tinjauan Lapangan / Site Visit) langsung dari sini.
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowQuickLaporanEdit((v) => !v)}
+                      className="soft-pill px-4 py-2 rounded-full bg-[#53D3D1] hover:bg-[#3FC2BF] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      {showQuickLaporanEdit ? 'Tutup Form Tambah' : 'Tambah Poin / Bagian Laporan'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onEdit(spj)}
+                      className="soft-pill px-3.5 py-2 rounded-full bg-[#F4F8FD] hover:bg-[#EAF6FF] text-[#1C7ED6] font-bold text-xs cursor-pointer"
+                    >
+                      Edit Semua Bagian
+                    </button>
+                  </div>
+                </div>
+
+                {showQuickLaporanEdit && (
+                  <div className="grid md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                    {/* Add Poin Pembahasan */}
+                    <div className="p-3.5 rounded-2xl bg-[#F8FBFF] space-y-2">
+                      <div className="font-bold text-xs text-[#1C7ED6]">
+                        + Tambah Poin Pembahasan Baru (Nomor {poinList.length + 1})
+                      </div>
+                      <input
+                        type="text"
+                        value={quickPoinJudul}
+                        onChange={(e) => setQuickPoinJudul(e.target.value)}
+                        placeholder="Judul Poin (misal: Kesiapan Legalitas & Lingkungan)"
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold"
+                      />
+                      <textarea
+                        rows={3}
+                        value={quickPoinUraian}
+                        onChange={(e) => setQuickPoinUraian(e.target.value)}
+                        placeholder="Uraian lengkap (bisa multi-paragraf dengan Enter)..."
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={updatingMeta || (!quickPoinJudul.trim() && !quickPoinUraian.trim())}
+                        onClick={handleQuickAddPoinLaporan}
+                        className="soft-pill px-4 py-1.5 rounded-full bg-[#4FB6F8] text-white font-bold text-xs disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                      >
+                        <Save className="w-3.5 h-3.5" /> Tambahkan Poin
+                      </button>
+                    </div>
+
+                    {/* Add Extra Roman Section */}
+                    <div className="p-3.5 rounded-2xl bg-[#F8FBFF] space-y-2">
+                      <div className="font-bold text-xs text-[#5E6CC5]">
+                        + Tambah Bagian Baru (misal: IV. Catatan Hasil Tinjauan Lapangan)
+                      </div>
+                      <input
+                        type="text"
+                        value={quickBagianJudul}
+                        onChange={(e) => setQuickBagianJudul(e.target.value)}
+                        placeholder="Judul Bagian (misal: Catatan Hasil Tinjauan Lapangan)"
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold"
+                      />
+                      <textarea
+                        rows={3}
+                        value={quickBagianIsi}
+                        onChange={(e) => setQuickBagianIsi(e.target.value)}
+                        placeholder="Uraian lengkap bagian ini (pisahkan paragraf dengan Enter)..."
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={updatingMeta || (!quickBagianJudul.trim() && !quickBagianIsi.trim())}
+                        onClick={handleQuickAddBagianLaporan}
+                        className="soft-pill px-4 py-1.5 rounded-full bg-[#7482D6] text-white font-bold text-xs disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                      >
+                        <Save className="w-3.5 h-3.5" /> Tambahkan Bagian
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Halaman 1: Cover Laporan (Exact match to Screenshot #6) */}
+              <div className="print-page paper-sheet rounded-2xl border border-slate-200 shadow-sm p-9 sm:p-12">
+                <div className="text-[11pt] mb-5 leading-snug">
                   <div>Kepada Yth,</div>
                   <div>
                     {spj.penandatanganId === 'kadishub'
@@ -1398,10 +1641,10 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                 </p>
 
                 <div className="text-[11pt] mb-1">Pejabat yang diperintah :</div>
-                <table className="w-full text-[11pt] mb-3">
+                <table className="w-full text-[11pt] mb-3 leading-snug">
                   <tbody>
                     <tr>
-                      <td className="w-44">Nama Pegawai</td>
+                      <td className="w-48">Nama Pegawai</td>
                       <td className="w-4">:</td>
                       <td className="uppercase">{ketuaPelaksana.nama}</td>
                     </tr>
@@ -1427,40 +1670,50 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                 <table className="w-full border border-black text-[10.5pt] mb-5">
                   <thead>
                     <tr>
-                      <th className="border border-black p-1.5 w-10">No</th>
-                      <th className="border border-black p-1.5">Nama/NIP</th>
-                      <th className="border border-black p-1.5 w-40">Pangkat/Gol</th>
-                      <th className="border border-black p-1.5 w-36">Jabatan</th>
+                      <th className="border border-black px-2 py-1 w-10 text-center">No</th>
+                      <th className="border border-black px-2 py-1 text-center">Nama/NIP</th>
+                      <th className="border border-black px-2 py-1 w-40 text-center">Pangkat/Gol</th>
+                      <th className="border border-black px-2 py-1 w-36 text-center">Jabatan</th>
                     </tr>
                   </thead>
                   <tbody>
                     {pengikut.length === 0 ? (
                       <tr>
-                        <td className="border border-black p-1.5 text-center">-</td>
-                        <td className="border border-black p-1.5">-</td>
-                        <td className="border border-black p-1.5 text-center">-</td>
-                        <td className="border border-black p-1.5 text-center">-</td>
+                        <td className="border border-black px-2 py-1.5 text-center">-</td>
+                        <td className="border border-black px-2 py-1.5">-</td>
+                        <td className="border border-black px-2 py-1.5 text-center">-</td>
+                        <td className="border border-black px-2 py-1.5 text-center">-</td>
                       </tr>
                     ) : (
-                      pengikut.map((pg, idx) => (
-                        <tr key={idx}>
-                          <td className="border border-black p-1.5 text-center">{idx + 1}.</td>
-                          <td className="border border-black p-1.5">
-                            <div className="uppercase">{pg.nama}</div>
-                            <div>NIP. {pg.nip}</div>
-                          </td>
-                          <td className="border border-black p-1.5 text-center">{pg.pangkat}</td>
-                          <td className="border border-black p-1.5 text-center">{pg.jabatan}</td>
-                        </tr>
-                      ))
+                      pengikut.map((pg, idx) => {
+                        const splitPg = splitPangkatGol(pg.pangkat);
+                        return (
+                          <tr key={idx}>
+                            <td className="border border-black px-2 py-1.5 text-center align-middle">
+                              {idx + 1}.
+                            </td>
+                            <td className="border border-black px-2 py-1.5 align-middle">
+                              <div className="uppercase">{pg.nama}</div>
+                              <div>NIP. {pg.nip}</div>
+                            </td>
+                            <td className="border border-black px-2 py-1.5 text-center align-middle leading-tight">
+                              <div>{splitPg.pangkat}</div>
+                              {splitPg.gol && <div>{splitPg.gol}</div>}
+                            </td>
+                            <td className="border border-black px-2 py-1.5 text-center align-middle">
+                              {pg.jabatan}
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
 
-                <table className="w-full text-[11pt] mb-8">
+                <table className="w-full text-[11pt] mb-8 leading-snug">
                   <tbody>
                     <tr>
-                      <td className="w-60 align-top py-1">Obyek dan Lokasi yang dikunjungi</td>
+                      <td className="w-64 align-top py-1">Obyek dan Lokasi yang dikunjungi</td>
                       <td className="w-4 align-top py-1">:</td>
                       <td className="align-top py-1">{spj.tempatTujuan}</td>
                     </tr>
@@ -1477,115 +1730,197 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                   </tbody>
                 </table>
 
-                <div className="flex justify-end">
-                  <div className="w-72 text-[11pt]">
-                    <div>
-                      {kotaTitle}, {formatTanggalID(spj.tanggalKembali)}
-                    </div>
-                    <div className="mt-1">Yang Melakukan Perjalanan Dinas</div>
-                    <div className="h-20" />
-                    <div className="font-bold underline">{ketuaPelaksana.nama}</div>
-                    <div>NIP. {ketuaPelaksana.nip}</div>
+                <div className="ml-[55%] text-[11pt] leading-snug">
+                  <div>
+                    {kotaTitle}, {formatTanggalID(spj.tanggalKembali)}
                   </div>
+                  <div className="mt-1">Yang Melakukan Perjalanan Dinas</div>
+                  <div className="h-[72px]" />
+                  <div className="font-bold underline">{ketuaPelaksana.nama}</div>
+                  <div>NIP. {ketuaPelaksana.nip}</div>
                 </div>
               </div>
 
-              {/* Halaman 2: Lampiran Detail Hasil Perjalanan */}
-              <div className="print-page paper-sheet rounded-2xl border border-slate-300 shadow-md p-8 sm:p-12">
-                <div className="text-center font-bold text-[12pt] mb-4">
-                  Agenda: {spj.peruntukan}
+              {/* Halaman 2+: Lampiran Detail Laporan Lengkap (Exact match to Screenshots #7 & #8) */}
+              <div className="print-page paper-sheet rounded-2xl border border-slate-200 shadow-sm p-9 sm:p-12 space-y-5 text-[11pt] leading-[1.5]">
+                <div className="text-center font-bold text-[12pt]">
+                  Agenda: {lap.agenda || spj.peruntukan}
                 </div>
 
-                <div className="font-bold text-[11pt] mb-4">
-                  Instansi Penyelenggara:{' '}
-                  {spj.laporanHasil.instansiPenyelenggara || spj.tempatTujuan}
+                <div className="font-bold">
+                  Instansi Penyelenggara: {lap.instansiPenyelenggara || spj.tempatTujuan}
                 </div>
 
-                <div className="space-y-4 text-[11pt]">
-                  <div>
-                    <div className="font-bold mb-2">I. Informasi Pelaksanaan</div>
-                    <table className="w-full">
-                      <tbody>
-                        <tr>
-                          <td className="w-44 py-1 align-top">Hari / Tanggal</td>
-                          <td className="w-4 py-1 align-top">:</td>
+                {/* I. Informasi Pelaksanaan */}
+                <div>
+                  <div className="font-bold mb-2">I. Informasi Pelaksanaan</div>
+                  <table className="w-full">
+                    <tbody>
+                      <tr>
+                        <td className="w-44 py-1 align-top">Hari / Tanggal</td>
+                        <td className="w-4 py-1 align-top">:</td>
+                        <td className="py-1 align-top">
+                          {formatHariTanggalID(spj.tanggalBerangkat)}
+                          {spj.tanggalKembali > spj.tanggalBerangkat
+                            ? ` s/d ${formatHariTanggalID(spj.tanggalKembali)}`
+                            : ''}
+                        </td>
+                      </tr>
+                      {waktuSesi.map((sesi, idx) => (
+                        <tr key={idx}>
                           <td className="py-1 align-top">
-                            {formatHariTanggalID(spj.tanggalBerangkat)}
-                            {spj.tanggalKembali > spj.tanggalBerangkat
-                              ? ` s/d ${formatHariTanggalID(spj.tanggalKembali)}`
-                              : ''}
+                            {idx === 0 ? 'Waktu Pelaksanaan' : ''}
                           </td>
-                        </tr>
-                        <tr>
-                          <td className="py-1 align-top">Waktu Pelaksanaan</td>
                           <td className="py-1 align-top">:</td>
-                          <td className="py-1 align-top">{spj.jamPelaksanaan}</td>
+                          <td className="py-1 align-top">{sesi}</td>
                         </tr>
+                      ))}
+                      <tr>
+                        <td className="py-1 align-top">Tempat Rapat</td>
+                        <td className="py-1 align-top">:</td>
+                        <td className="py-1 align-top">{lap.tempatRapat || spj.tempatTujuan}</td>
+                      </tr>
+                      {lap.lokasiTinjauan && (
                         <tr>
-                          <td className="py-1 align-top">Tempat / Lokasi</td>
+                          <td className="py-1 align-top">Lokasi Tinjauan</td>
                           <td className="py-1 align-top">:</td>
-                          <td className="py-1 align-top">{spj.tempatTujuan}</td>
+                          <td className="py-1 align-top">{lap.lokasiTinjauan}</td>
                         </tr>
-                        {spj.laporanHasil.pimpinanRapat &&
-                          spj.laporanHasil.pimpinanRapat !== '-' && (
-                            <tr>
-                              <td className="py-1 align-top">Pimpinan Rapat</td>
-                              <td className="py-1 align-top">:</td>
-                              <td className="py-1 align-top">{spj.laporanHasil.pimpinanRapat}</td>
-                            </tr>
-                          )}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <div>
-                    <div className="font-bold mb-1.5">II. Pendahuluan &amp; Pelaksana Tugas</div>
-                    <p className="text-justify mb-2">{spj.laporanHasil.pendahuluan}</p>
-                    <ul className="list-disc pl-6 space-y-0.5">
-                      {spj.pegawai.map((p, idx) => (
-                        <li key={idx}>
-                          {p.nama} ({p.jabatan})
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div>
-                    <div className="font-bold mb-1.5">III. Poin Pembahasan / Hasil Kegiatan</div>
-                    <ol className="list-decimal pl-6 space-y-2 text-justify">
-                      {(spj.laporanHasil.hasilKegiatan || []).map((item, idx) => (
-                        <li key={idx}>{item}</li>
-                      ))}
-                    </ol>
-                  </div>
-
-                  <div>
-                    <div className="font-bold mb-1.5">
-                      IV. Catatan Tinjauan Lapangan, Kesimpulan &amp; Saran
-                    </div>
-                    <p className="text-justify mb-2">
-                      <strong>Kesimpulan:</strong> {spj.laporanHasil.kesimpulan}
-                    </p>
-                    <p className="text-justify">
-                      <strong>Saran / Tindak Lanjut:</strong> {spj.laporanHasil.saran}
-                    </p>
-                  </div>
+                      )}
+                      {lap.pimpinanRapat && lap.pimpinanRapat !== '-' && (
+                        <tr>
+                          <td className="py-1 align-top">Pimpinan Rapat</td>
+                          <td className="py-1 align-top">:</td>
+                          <td className="py-1 align-top">{lap.pimpinanRapat}</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
                 </div>
+
+                {/* II. Peserta Hadir (if filled) */}
+                {pesertaGroups.length > 0 && (() => {
+                  const num = ROMAN[sectionCounter++] || 'II';
+                  return (
+                    <div>
+                      <div className="font-bold mb-2">{num}. Peserta Hadir</div>
+                      <div className="space-y-3">
+                        {pesertaGroups.map((g, gi) => (
+                          <div key={gi}>
+                            {g.kategori && <div className="mb-1">{g.kategori}</div>}
+                            <ul className="space-y-0.5 pl-4">
+                              {g.daftar.map((item, di) => (
+                                <li key={di} className="flex gap-2">
+                                  <span>-</span>
+                                  <span>{item}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* III. Poin Pembahasan / Hasil Kegiatan */}
+                {poinList.length > 0 && (() => {
+                  const num = ROMAN[sectionCounter++] || 'III';
+                  return (
+                    <div>
+                      <div className="font-bold mb-2">
+                        {num}. Poin Pembahasan / Hasil Pelaksanaan Kegiatan
+                      </div>
+                      <div className="space-y-4">
+                        {poinList.map((poin, idx) => (
+                          <div key={idx} className="group relative">
+                            <div className="flex items-start justify-between gap-2 mb-1.5">
+                              <div>
+                                {idx + 1}. {poin.judul}
+                              </div>
+                              {spj.laporanHasil.poinPembahasan && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeletePoinLaporan(idx)}
+                                  className="no-print opacity-0 group-hover:opacity-100 text-rose-400 hover:text-rose-600 p-1 cursor-pointer transition"
+                                  title="Hapus poin ini"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                            <div className="space-y-2 text-justify">
+                              {splitParagraphs(poin.uraian).map((par, pi) => (
+                                <p key={pi}>{par}</p>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* IV.+ Dynamic Extra Sections (Site Visit, Tindak Lanjut, etc.) */}
+                {extraSections.map((bag, idx) => {
+                  const num = ROMAN[sectionCounter++] || String(sectionCounter);
+                  return (
+                    <div key={idx} className="group relative">
+                      <div className="flex items-start justify-between gap-2 font-bold mb-2">
+                        <div>
+                          {num}. {bag.judul}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteBagianLaporan(idx)}
+                          className="no-print opacity-0 group-hover:opacity-100 text-rose-400 hover:text-rose-600 p-1 cursor-pointer transition"
+                          title="Hapus bagian ini"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="space-y-2.5 text-justify">
+                        {splitParagraphs(bag.isi).map((par, pi) => (
+                          <p key={pi}>{par}</p>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {/* Fallback Kesimpulan & Saran if user didn't add extra sections */}
+                {extraSections.length === 0 && (lap.kesimpulan || lap.saran) && (() => {
+                  const num = ROMAN[sectionCounter++] || 'IV';
+                  return (
+                    <div>
+                      <div className="font-bold mb-2">{num}. Kesimpulan dan Saran</div>
+                      {lap.kesimpulan && (
+                        <p className="text-justify mb-2">
+                          <strong>Kesimpulan:</strong> {lap.kesimpulan}
+                        </p>
+                      )}
+                      {lap.saran && (
+                        <p className="text-justify">
+                          <strong>Saran / Tindak Lanjut:</strong> {lap.saran}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </>
           )}
 
           {/* ============================================================== */}
-          {/* 7. FOTO KEGIATAN SPPD — Matched to 20-page Vertical PDF!       */}
+          {/* 7. FOTO KEGIATAN SPPD                                          */}
           {/* ============================================================== */}
           {show('foto') && (
             <>
-              {/* Quick upload bar (hidden when printing) */}
-              <div className="no-print p-3.5 rounded-2xl bg-[#F3EEFF] border-2 border-dashed border-[#8E5CD6] flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-bold text-[#4B2680]">
-                  Upload foto Timemark / dokumentasi kegiatan (otomatis tertata 2 foto per halaman A4 seperti contoh):
+              <div className="no-print p-3.5 rounded-2xl bg-[#F0F2FD] border-2 border-dashed border-[#7482D6]/50 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-[#5260B8]">
+                  Upload foto Timemark / dokumentasi kegiatan (otomatis tertata 2 foto per halaman A4):
                 </div>
-                <label className="tactile-card px-4 py-2 rounded-xl bg-[#8E5CD6] text-white font-display font-bold text-xs border-b-3 border-[#653AA5] cursor-pointer flex items-center gap-1.5">
+                <label className="soft-pill px-4 py-2 rounded-full bg-[#7482D6] text-white font-bold text-xs cursor-pointer flex items-center gap-1.5">
                   <Upload className="w-3.5 h-3.5" />
                   {uploading ? 'Mengunggah...' : '+ Upload Foto Kegiatan'}
                   <input
@@ -1602,9 +1937,8 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
               {photoPages.map((pageFotos, pIdx) => (
                 <div
                   key={pIdx}
-                  className="print-page paper-sheet rounded-2xl border border-slate-300 shadow-md p-8 sm:p-10 flex flex-col items-center"
+                  className="print-page paper-sheet rounded-2xl border border-slate-200 shadow-sm p-8 sm:p-10 flex flex-col items-center"
                 >
-                  {/* Exact centered bold serif header from uploaded 20-page Foto Kegiatan PDF */}
                   <div className="text-center font-bold text-[12pt] leading-snug mb-5 max-w-2xl space-y-1.5">
                     <div>{spj.peruntukan}</div>
                     <div>Tempat : {spj.tempatTujuan}</div>

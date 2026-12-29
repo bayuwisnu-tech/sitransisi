@@ -22,6 +22,9 @@ import {
 import type {
   BidangId,
   FotoKegiatan,
+  LaporanBagianTambahan,
+  LaporanPesertaGroup,
+  LaporanPoinPembahasan,
   MasterData,
   Pegawai,
   PenandatanganId,
@@ -190,12 +193,29 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
   const [representasi, setRepresentasi] = useState(initialSpj?.rincianBiaya?.representasi ?? 0);
   const [pengeluaranRiil] = useState(initialSpj?.rincianBiaya?.pengeluaranRiil || []);
 
-  // Laporan Hasil States
+  // Laporan Hasil States (Rich & Expandable!)
+  const [agendaLaporan, setAgendaLaporan] = useState(initialSpj?.laporanHasil?.agenda || '');
   const [instansiPenyelenggara, setInstansiPenyelenggara] = useState(
     initialSpj?.laporanHasil?.instansiPenyelenggara || ''
   );
+  const [waktuSesiText, setWaktuSesiText] = useState(
+    (initialSpj?.laporanHasil?.waktuSesi || []).join('\n')
+  );
+  const [tempatRapat, setTempatRapat] = useState(initialSpj?.laporanHasil?.tempatRapat || '');
+  const [lokasiTinjauan, setLokasiTinjauan] = useState(
+    initialSpj?.laporanHasil?.lokasiTinjauan || ''
+  );
   const [pimpinanRapat, setPimpinanRapat] = useState(
     initialSpj?.laporanHasil?.pimpinanRapat || ''
+  );
+  const [pesertaHadir, setPesertaHadir] = useState<LaporanPesertaGroup[]>(
+    initialSpj?.laporanHasil?.pesertaHadir || []
+  );
+  const [poinPembahasan, setPoinPembahasan] = useState<LaporanPoinPembahasan[]>(
+    initialSpj?.laporanHasil?.poinPembahasan || []
+  );
+  const [bagianTambahan, setBagianTambahan] = useState<LaporanBagianTambahan[]>(
+    initialSpj?.laporanHasil?.bagianTambahan || []
   );
   const [pendahuluan, setPendahuluan] = useState(initialSpj?.laporanHasil?.pendahuluan || '');
   const [hasilKegiatanText, setHasilKegiatanText] = useState(
@@ -359,7 +379,35 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
     const tujuan = tempatTujuan.trim() || 'lokasi kegiatan';
     const maksud = peruntukan.trim() || 'pelaksanaan tugas dinas';
     const hariTgl = formatHariTanggalID(tanggalBerangkat);
+    setAgendaLaporan(maksud);
     setInstansiPenyelenggara(tujuan);
+    setWaktuSesiText(`${jamPelaksanaan} (Sesi Pelaksanaan Kegiatan)`);
+    setTempatRapat(tujuan);
+    setPimpinanRapat('Pimpinan Instansi / Rapat');
+    if (pesertaHadir.length === 0) {
+      setPesertaHadir([
+        {
+          kategori: 'Unsur Pemerintah Daerah:',
+          daftar: [
+            'Dinas Perhubungan Kabupaten Lampung Selatan',
+            tujuan,
+          ],
+        },
+      ]);
+    }
+    if (poinPembahasan.length === 0) {
+      setPoinPembahasan([
+        {
+          judul: 'Pelaksanaan Kegiatan & Koordinasi Utama',
+          uraian: `Kegiatan "${maksud}" di ${tujuan} telah dilaksanakan sesuai jadwal pada hari ${hariTgl} pukul ${jamPelaksanaan}.\n\nSeluruh agenda pembahasan dan koordinasi bersama pihak terkait berjalan lancar serta terarah.`,
+        },
+        {
+          judul: 'Tindak Lanjut & Rekomendasi Teknis',
+          uraian:
+            'Diperlukan koordinasi berkelanjutan antar perangkat daerah terkait agar hasil kegiatan dapat segera diimplementasikan sesuai kewenangan masing-masing bidang.',
+        },
+      ]);
+    }
     setPendahuluan(
       `Berdasarkan Surat Perintah Tugas yang diterbitkan, telah dilaksanakan perjalanan dinas pada hari ${hariTgl} pukul ${jamPelaksanaan} bertempat di ${tujuan} dalam rangka ${maksud}.`
     );
@@ -367,7 +415,6 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
       [
         `Kegiatan "${maksud}" di ${tujuan} telah dilaksanakan sesuai jadwal pada pukul ${jamPelaksanaan}.`,
         `Telah dilakukan koordinasi serta pengumpulan data dan dokumentasi bersama instansi terkait di lokasi kegiatan.`,
-        `Seluruh sasaran dan agenda penugasan dapat diselesaikan dengan baik tanpa kendala berarti.`,
       ].join('\n')
     );
     setKesimpulan(
@@ -474,8 +521,27 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
         pengeluaranRiil,
       },
       laporanHasil: {
+        agenda: agendaLaporan.trim() || peruntukan.trim(),
         instansiPenyelenggara: instansiPenyelenggara.trim() || tempatTujuan.trim() || '-',
+        waktuSesi: waktuSesiText
+          .split('\n')
+          .map((x) => x.trim())
+          .filter(Boolean),
+        tempatRapat: tempatRapat.trim() || tempatTujuan.trim(),
+        lokasiTinjauan: lokasiTinjauan.trim(),
         pimpinanRapat: pimpinanRapat.trim() || '-',
+        pesertaHadir: pesertaHadir
+          .map((g) => ({
+            kategori: g.kategori.trim(),
+            daftar: g.daftar.map((d) => d.trim()).filter(Boolean),
+          }))
+          .filter((g) => g.kategori || g.daftar.length > 0),
+        poinPembahasan: poinPembahasan
+          .map((p) => ({ judul: p.judul.trim(), uraian: p.uraian.trim() }))
+          .filter((p) => p.judul || p.uraian),
+        bagianTambahan: bagianTambahan
+          .map((b) => ({ judul: b.judul.trim(), isi: b.isi.trim() }))
+          .filter((b) => b.judul || b.isi),
         pendahuluan:
           pendahuluan.trim() ||
           `Berdasarkan Surat Perintah Tugas, telah dilaksanakan perjalanan dinas dalam rangka ${peruntukan.trim()} pada hari ${formatHariTanggalID(tanggalBerangkat)}.`,
@@ -1328,97 +1394,328 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
           </div>
         )}
 
-        {/* STEP 3: LAPORAN HASIL */}
+        {/* STEP 3: LAPORAN HASIL LENGKAP & DINAMIS */}
         {activeTab === 'laporan' && (
-          <div className="soft-card rounded-3xl p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-[#EBFBF9]">
-              <span className="text-xs font-bold text-[#0F8B8D]">
-                Ingin lebih cepat? Isi otomatis draft laporan dari data Surat Tugas Anda.
-              </span>
+          <div className="space-y-5">
+            {/* Auto-fill banner */}
+            <div className="soft-card rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="font-extrabold text-base text-[#1E293B]">
+                  Susun Laporan Hasil Perjalanan Dinas Lengkap
+                </div>
+                <div className="text-xs text-slate-400 mt-0.5">
+                  Anda dapat menambah Peserta Hadir, Poin Pembahasan bernomor, serta Bagian Tambahan (seperti Tinjauan Lapangan / Site Visit) sebanyak yang dibutuhkan.
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={handleGenerateLaporanOtomatis}
-                className="soft-pill px-4 py-2 rounded-full bg-[#53D3D1] text-white font-bold text-xs cursor-pointer flex items-center gap-1.5"
+                className="soft-pill px-4 py-2.5 rounded-full bg-[#53D3D1] hover:bg-[#3FC2BF] text-white font-bold text-xs cursor-pointer flex items-center gap-1.5"
               >
-                <Sparkles className="w-3.5 h-3.5" /> Buat Draft Otomatis
+                <Sparkles className="w-3.5 h-3.5" /> Buat Draft Lengkap Otomatis
               </button>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1.5">
-                  Instansi Penyelenggara
-                </label>
-                <input
-                  type="text"
-                  value={instansiPenyelenggara}
-                  onChange={(e) => setInstansiPenyelenggara(e.target.value)}
-                  placeholder="Contoh: Dinas Lingkungan Hidup Prov. Lampung"
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1.5">
-                  Pimpinan Rapat / Penanggung Jawab
-                </label>
-                <input
-                  type="text"
-                  value={pimpinanRapat}
-                  onChange={(e) => setPimpinanRapat(e.target.value)}
-                  placeholder="Contoh: Kepala Dinas Lingkungan Hidup Prov Lampung"
-                  className={inputCls}
-                />
+            {/* I. Informasi Pelaksanaan */}
+            <div className="soft-card rounded-3xl p-6 space-y-4">
+              <h3 className="font-extrabold text-sm text-[#1E293B]">
+                I. Informasi Pelaksanaan (Header Lampiran Laporan)
+              </h3>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-500 mb-1">
+                    Judul Agenda (kosongkan untuk menggunakan Peruntukan)
+                  </label>
+                  <input
+                    type="text"
+                    value={agendaLaporan}
+                    onChange={(e) => setAgendaLaporan(e.target.value)}
+                    placeholder="Contoh: Persiapan Pembangunan Fasilitas PSEL Lampung Raya"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">
+                    Instansi Penyelenggara
+                  </label>
+                  <input
+                    type="text"
+                    value={instansiPenyelenggara}
+                    onChange={(e) => setInstansiPenyelenggara(e.target.value)}
+                    placeholder="Contoh: Dinas Lingkungan Hidup"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">
+                    Pimpinan Rapat / Penanggung Jawab
+                  </label>
+                  <input
+                    type="text"
+                    value={pimpinanRapat}
+                    onChange={(e) => setPimpinanRapat(e.target.value)}
+                    placeholder="Contoh: Kepala Dinas Lingkungan Hidup Prov Lampung"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">
+                    Tempat Rapat / Kegiatan
+                  </label>
+                  <input
+                    type="text"
+                    value={tempatRapat}
+                    onChange={(e) => setTempatRapat(e.target.value)}
+                    placeholder="Contoh: Ruang Rapat Utama Dinas Lingkungan Hidup"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">
+                    Lokasi Tinjauan Lapangan (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={lokasiTinjauan}
+                    onChange={(e) => setLokasiTinjauan(e.target.value)}
+                    placeholder="Contoh: Calon Tapak PSEL & Akses Koridor TPA Regional"
+                    className={inputCls}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-500 mb-1">
+                    Rincian Waktu Pelaksanaan / Sesi (1 baris = 1 sesi, opsional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={waktuSesiText}
+                    onChange={(e) => setWaktuSesiText(e.target.value)}
+                    placeholder={`09.00 – 12.00 WIB (Sesi Rapat Koordinasi)\n13.30 – 16.30 WIB (Sesi Tinjauan Lapangan)`}
+                    className={inputCls}
+                  />
+                </div>
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1.5">
-                Pendahuluan / Ringkasan Pelaksanaan
-              </label>
-              <textarea
-                rows={2}
-                value={pendahuluan}
-                onChange={(e) => setPendahuluan(e.target.value)}
-                placeholder="Akan diisi otomatis dari peruntukan jika dikosongkan..."
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1.5">
-                Poin Pembahasan / Hasil Kegiatan (1 baris = 1 poin)
-              </label>
-              <textarea
-                rows={5}
-                value={hasilKegiatanText}
-                onChange={(e) => setHasilKegiatanText(e.target.value)}
-                placeholder="Tulis tiap poin pembahasan atau hasil tinjauan lapangan pada baris baru..."
-                className={inputCls}
-              />
-            </div>
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1.5">
-                  Catatan Tinjauan Lapangan / Kesimpulan
-                </label>
-                <textarea
-                  rows={3}
-                  value={kesimpulan}
-                  onChange={(e) => setKesimpulan(e.target.value)}
-                  placeholder="Kesimpulan kegiatan..."
-                  className={inputCls}
-                />
+            {/* II. Peserta Hadir (Dynamic Groups) */}
+            <div className="soft-card rounded-3xl p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-extrabold text-sm text-[#1E293B]">
+                    II. Peserta Hadir (Opsional — Bisa Tambah Beberapa Kelompok)
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Contoh: &ldquo;Unsur Pemerintah Daerah:&rdquo; dan &ldquo;Mitra Kerja &amp; Pemangku Kepentingan Terkait:&rdquo;
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPesertaHadir((prev) => [
+                      ...prev,
+                      { kategori: 'Unsur Pemerintah Daerah:', daftar: [''] },
+                    ])
+                  }
+                  className="soft-pill px-4 py-2 rounded-full bg-[#EAF6FF] text-[#1C7ED6] font-bold text-xs flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Tambah Kelompok Peserta
+                </button>
               </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1.5">
-                  Saran / Tindak Lanjut
-                </label>
-                <textarea
-                  rows={3}
-                  value={saran}
-                  onChange={(e) => setSaran(e.target.value)}
-                  placeholder="Saran tindak lanjut..."
-                  className={inputCls}
-                />
+
+              {pesertaHadir.map((group, gIdx) => (
+                <div key={gIdx} className="p-4 rounded-2xl bg-[#F8FBFF] border border-slate-100 space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={group.kategori}
+                      onChange={(e) =>
+                        setPesertaHadir((prev) =>
+                          prev.map((g, i) => (i === gIdx ? { ...g, kategori: e.target.value } : g))
+                        )
+                      }
+                      placeholder="Judul kelompok (misal: Unsur Pemerintah Daerah:)"
+                      className="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPesertaHadir((prev) => prev.filter((_, i) => i !== gIdx))
+                      }
+                      className="p-2 rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-500 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={group.daftar.join('\n')}
+                    onChange={(e) =>
+                      setPesertaHadir((prev) =>
+                        prev.map((g, i) =>
+                          i === gIdx ? { ...g, daftar: e.target.value.split('\n') } : g
+                        )
+                      )
+                    }
+                    placeholder="Tulis tiap instansi / peserta pada baris baru..."
+                    className="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium"
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* III. Poin Pembahasan (Dynamic Numbered Topics with Multi-Paragraphs) */}
+            <div className="soft-card rounded-3xl p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-extrabold text-sm text-[#1E293B]">
+                    III. Poin Pembahasan / Hasil Rapat (Bisa Tambah Poin Sebanyak Mungkin)
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Tiap poin memiliki Judul (bernomor otomatis 1, 2, 3...) dan Uraian paragraf lengkap.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPoinPembahasan((prev) => [...prev, { judul: '', uraian: '' }])
+                  }
+                  className="soft-pill px-4 py-2 rounded-full bg-[#4FB6F8] text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Tambah Poin Pembahasan
+                </button>
+              </div>
+
+              {poinPembahasan.map((poin, idx) => (
+                <div key={idx} className="p-4 rounded-2xl bg-[#F8FBFF] border border-slate-100 space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-full bg-[#4FB6F8] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <input
+                      type="text"
+                      value={poin.judul}
+                      onChange={(e) =>
+                        setPoinPembahasan((prev) =>
+                          prev.map((p, i) => (i === idx ? { ...p, judul: e.target.value } : p))
+                        )
+                      }
+                      placeholder="Judul Poin Pembahasan (misal: Kepastian Pasokan Bahan Baku...)"
+                      className="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPoinPembahasan((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="p-2 rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-500 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <textarea
+                    rows={4}
+                    value={poin.uraian}
+                    onChange={(e) =>
+                      setPoinPembahasan((prev) =>
+                        prev.map((p, i) => (i === idx ? { ...p, uraian: e.target.value } : p))
+                      )
+                    }
+                    placeholder="Tulis uraian pembahasan lengkap (pisahkan paragraf baru dengan tombol Enter)..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-medium leading-relaxed"
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* IV.+ Bagian Tambahan Laporan (Site Visit, Kesimpulan, Tindak Lanjut, dll) */}
+            <div className="soft-card rounded-3xl p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-extrabold text-sm text-[#1E293B]">
+                    IV.+ Bagian Tambahan Laporan (Tinjauan Lapangan / Catatan / Rekomendasi)
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Tambahkan bab baru (IV, V, VI...) untuk membuat laporan selengkap mungkin.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBagianTambahan((prev) => [
+                      ...prev,
+                      { judul: 'Catatan Hasil Tinjauan Lapangan (Site Visit)', isi: '' },
+                    ])
+                  }
+                  className="soft-pill px-4 py-2 rounded-full bg-[#7482D6] text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Tambah Bagian Laporan
+                </button>
+              </div>
+
+              {bagianTambahan.map((bag, idx) => (
+                <div key={idx} className="p-4 rounded-2xl bg-[#F8FBFF] border border-slate-100 space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={bag.judul}
+                      onChange={(e) =>
+                        setBagianTambahan((prev) =>
+                          prev.map((b, i) => (i === idx ? { ...b, judul: e.target.value } : b))
+                        )
+                      }
+                      placeholder="Judul Bagian (misal: Catatan Hasil Tinjauan Lapangan)"
+                      className="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBagianTambahan((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="p-2 rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-500 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <textarea
+                    rows={5}
+                    value={bag.isi}
+                    onChange={(e) =>
+                      setBagianTambahan((prev) =>
+                        prev.map((b, i) => (i === idx ? { ...b, isi: e.target.value } : b))
+                      )
+                    }
+                    placeholder="Tulis isi bagian ini secara lengkap (pisahkan paragraf dengan Enter)..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-medium leading-relaxed"
+                  />
+                </div>
+              ))}
+
+              {/* Simple fallback Kesimpulan & Saran */}
+              <div className="grid sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">
+                    Kesimpulan Singkat (opsional jika belum ada bagian tambahan)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={kesimpulan}
+                    onChange={(e) => setKesimpulan(e.target.value)}
+                    placeholder="Kesimpulan kegiatan..."
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">
+                    Saran / Tindak Lanjut (opsional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={saran}
+                    onChange={(e) => setSaran(e.target.value)}
+                    placeholder="Saran tindak lanjut..."
+                    className={inputCls}
+                  />
+                </div>
               </div>
             </div>
           </div>

@@ -392,14 +392,65 @@ function createInitialDb() {
           pengeluaranRiil: [],
         },
         laporanHasil: {
-          instansiPenyelenggara: 'Dinas Lingkungan Hidup Prov. Lampung',
+          agenda: 'Persiapan Pembangunan Fasilitas Pengolahan Sampah Menjadi Energi Listrik (PSEL) Lampung Raya',
+          instansiPenyelenggara: 'Dinas Lingkungan Hidup',
+          waktuSesi: [
+            '09.00 – 12.00 WIB (Sesi Rapat Koordinasi)',
+            '13.30 – 16.30 WIB (Sesi Tinjauan Lapangan)',
+          ],
+          tempatRapat: 'Ruang Rapat Utama Dinas Lingkungan Hidup',
+          lokasiTinjauan: 'Calon Tapak Pembangunan PSEL & Akses Koridor TPA Regional Lampung Raya',
           pimpinanRapat: 'Kepala Dinas Lingkungan Hidup Prov Lampung',
+          pesertaHadir: [
+            {
+              kategori: 'Unsur Pemerintah Daerah:',
+              daftar: [
+                'Dinas Lingkungan Hidup (Kepala Dinas, Bidang Pengelolaan Sampah & Limbah B3, Bidang Tata Lingkungan).',
+                'Badan Perencanaan Pembangunan Daerah (Bappeda).',
+                'Dinas Pekerjaan Umum dan Penataan Ruang (PUPR).',
+                'Dinas Penanaman Modal dan Pelayanan Terpadu Satu Pintu (DPMPTSP).',
+                'Badan Pengelola Keuangan dan Aset Daerah (BPKAD).',
+                'Bagian Hukum & Kerjasama Sekretariat Daerah.',
+              ],
+            },
+            {
+              kategori: 'Mitra Kerja & Pemangku Kepentingan Terkait:',
+              daftar: [
+                'Perwakilan PT PLN (Persero) Unit Induk Distribusi / Transmisi.',
+                'Tim Ahli / Konsultan Kelayakan (Feasibility Study) & AMDAL PSEL.',
+                'Pemerintah Daerah Kab. Lampung Selatan (Dishub, Dinas PUPR, DLH).',
+                'Camat Jati Agung.',
+              ],
+            },
+          ],
+          poinPembahasan: [
+            {
+              judul: 'Kepastian Pasokan Bahan Baku dan Komitmen Antardaerah',
+              uraian:
+                'Total estimasi volume timbulan sampah wilayah aglomerasi Lampung Raya mencapai target minimal keekonomian operasional insinerator/gasifikasi (minimal 1.000–1.200 ton/hari).\n\nDiperlukan pembaruan Perjanjian Kerja Sama (PKS) antarkabupaten/kota penyangga terkait kuota harian sampah, titik timbang, serta kesepakatan skema kompensasi jasa pengolahan (tipping fee).',
+            },
+            {
+              judul: 'Kesiapan Legalitas, Tata Ruang, dan Lingkungan',
+              uraian:
+                'Kesesuaian Kegiatan Pemanfaatan Ruang (KKPR) untuk calon tapak fasilitas pengolahan limbah energi terbarukan telah sesuai dengan revisi RTRW.\n\nPenyusunan dokumen Analisis Mengenai Dampak Lingkungan (AMDAL) terintegrasi serta Kajian Lingkungan Hidup Strategis (KLHS) memasuki tahap penyempurnaan kerangka acuan (Scoping), khususnya mitigasi emisi gas buang (dioksin/furan) dan penanganan lindi (leachate).',
+            },
+            {
+              judul: 'Skema Pendanaan dan Kemitraan (KPBU / Swasta)',
+              uraian:
+                'Penegasan struktur proyek mengacu pada skema Kerjasama Pemerintah dan Badan Usaha (KPBU) dengan penjaminan pemerintah.\n\nVerifikasi klausul Power Purchase Agreement (PPA) / Perjanjian Jual Beli Listrik (PJBL) bersama PT PLN dengan batas tarif listrik sesuai regulasi percepatan pengolahan sampah berbasis energi terbarukan.',
+            },
+          ],
+          bagianTambahan: [
+            {
+              judul: 'Catatan Hasil Tinjauan Lapangan (Site Visit)',
+              isi: 'Sesi tinjauan lapangan difokuskan pada pengecekan fisik calon lahan proyek, akses logistik armada truk sampah, serta titik interkoneksi jaringan listrik.\n\nDaya Dukung dan Batas Tapak: Lahan yang disiapkan memiliki luas efektif yang memadai untuk area proses termal, fasilitas pemilahan (pre-treatment), fly ash & bottom ash (FABA) storage, instalasi pengolahan air lindi (IPAL), dan sabuk hijau (green belt / buffer zone). Kondisi batas lahan aman dari sempadan sungai aktif dan tidak berada di kawasan resapan kritis.\n\nAksesibilitas dan Rekayasa Lalu Lintas: Jalan poros penghubung dari jalur lintas utama menuju lokasi memerlukan pelebaran badan jalan minimal 2 meter pada titik belok tertentu dan penguatan struktur perkerasan guna menahan beban muatan sumbu terberat (MST) dari armada truk compactor.\n\nTitik Evakuasi Daya (Grid PLN): Jarak bentang calon gardu PSEL menuju Saluran Udara Tegangan Tinggi/Menengah (SUTT/SUTM) terdekat relatif efisien (kurang dari 5 km), sehingga menekan biaya transmisi interkoneksi jaringan listrik ke gardu induk PLN.\n\nInteraksi Sosial dan Buffer Permukiman: Terdapat radius pengaman alami lebih dari 500 meter ke permukiman penduduk terdekat. Disarankan penguatan zona penyangga vegetasi rimbun untuk mengantisipasi potensi dispersi bau dan kebisingan selama masa konstruksi maupun operasional.',
+            },
+          ],
           pendahuluan: 'Pelaksanaan rapat koordinasi persiapan pembangunan fasilitas Pengolahan Sampah Menjadi Energi Listrik (PSEL) Lampung Raya.',
           hasilKegiatan: [
             'Kepastian pasokan bahan baku dan komitmen antardaerah terkait target minimal keekonomian operasional (1.000–1.200 ton/hari).',
             'Kesiapan legalitas, tata ruang (KKPR sesuai revisi RTRW), dan penyempurnaan AMDAL serta KLHS terintegrasi.',
             'Skema pendanaan dan kemitraan mengacu pada skema KPBU serta verifikasi klausul PPA bersama PT PLN.',
-            'Tinjauan lapangan memastikan aksesibilitas jalan poros dan zona penyangga permukiman > 500 meter.',
           ],
           kesimpulan: 'Koordinasi dan tinjauan lapangan berjalan lancar; perlu pelebaran jalan poros minimal 2 meter pada titik belok tertentu untuk armada compactor.',
           saran: 'Menindaklanjuti dukungan rekayasa lalu lintas serta koordinasi berkelanjutan bersama Bappeda, DLH, dan Dinas PUPR.',

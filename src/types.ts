@@ -104,10 +104,32 @@ export interface RincianBiaya {
   pengeluaranRiil: PengeluaranRiilItem[];
 }
 
+export interface LaporanPesertaGroup {
+  kategori: string;
+  daftar: string[];
+}
+
+export interface LaporanPoinPembahasan {
+  judul: string;
+  uraian: string;
+}
+
+export interface LaporanBagianTambahan {
+  judul: string;
+  isi: string;
+}
+
 export interface LaporanHasil {
+  agenda?: string;
   pendahuluan: string;
   instansiPenyelenggara?: string;
+  waktuSesi?: string[];
+  tempatRapat?: string;
+  lokasiTinjauan?: string;
   pimpinanRapat?: string;
+  pesertaHadir?: LaporanPesertaGroup[];
+  poinPembahasan?: LaporanPoinPembahasan[];
+  bagianTambahan?: LaporanBagianTambahan[];
   hasilKegiatan: string[];
   kesimpulan: string;
   saran: string;

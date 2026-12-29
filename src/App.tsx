@@ -940,7 +940,7 @@ export default function App() {
                   Nota Dinas Pengajuan Pencairan Anggaran
                 </h2>
                 <p className="text-xs sm:text-sm text-white/95 mt-1">
-                  Dari Bidang ke Kepala Dinas Perhubungan Kab. Lampung Selatan Cq. Kasubag Perencanaan dan Keuangan.
+                  Dari Bidang ke Pengguna Anggaran / Kuasa Pengguna Anggaran (PA/KPA) Dinas Perhubungan Kab. Lampung Selatan.
                 </p>
               </div>
               <button

@@ -118,7 +118,11 @@ export const NotaDinasDocument: React.FC<NotaDinasDocumentProps> = ({
                 <tr>
                   <td className="w-[105px] align-top py-0.5">Yth.</td>
                   <td className="w-4 align-top py-0.5">:</td>
-                  <td className="align-top py-0.5 font-semibold">{nota.ythTujuan}</td>
+                  <td className="align-top py-0.5 font-semibold">
+                    {String(nota.ythTujuan || '')
+                      .replace(/\s*Cq\.\s*Kasubag Perencanaan dan Keuangan/gi, '')
+                      .trim()}
+                  </td>
                 </tr>
                 <tr>
                   <td className="align-top py-0.5">Dari</td>

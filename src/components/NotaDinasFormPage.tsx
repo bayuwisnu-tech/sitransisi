@@ -95,8 +95,12 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
     initialNota?.mekanismeDefault || 'GU'
   );
   const [ythTujuan, setYthTujuan] = useState(
-    initialNota?.ythTujuan ||
-      `Pengguna Anggaran / Kuasa Pengguna Anggaran (PA/KPA) Dinas Perhubungan Kab. Lampung Selatan Cq. Kasubag Perencanaan dan Keuangan`
+    (
+      initialNota?.ythTujuan ||
+      'Pengguna Anggaran / Kuasa Pengguna Anggaran (PA/KPA) Dinas Perhubungan Kab. Lampung Selatan'
+    )
+      .replace(/\s*Cq\.\s*Kasubag Perencanaan dan Keuangan/gi, '')
+      .trim()
   );
   const [hal, setHal] = useState(
     initialNota?.hal ||

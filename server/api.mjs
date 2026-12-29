@@ -643,7 +643,7 @@ function createInitialDb() {
         sifat: 'Penting',
         lampiran: '1 (satu) berkas',
         hal: 'Usulan Pencairan Dana Belanja Perjalanan Dinas (SPPD) dan Belanja Lembur',
-        ythTujuan: 'Kepala Dinas Perhubungan Kab. Lampung Selatan (PA/KPA) Cq. Kasubag Perencanaan dan Keuangan',
+        ythTujuan: 'Pengguna Anggaran / Kuasa Pengguna Anggaran (PA/KPA) Dinas Perhubungan Kab. Lampung Selatan',
         dariPengirim: 'Pejabat Pelaksana Teknis Kegiatan (PPTK) Sub Kegiatan Koordinasi dan Penyusunan Laporan Keuangan Akhir Tahun SKPD — Sekretariat',
         tembusan: [
           'Pejabat Penatausahaan Keuangan (PPK-SKPD)',
@@ -1735,7 +1735,7 @@ function findScheduleConflicts(spjList, pegawaiList, tanggalBerangkat, tanggalKe
         hal: String(body.hal || 'Usulan Pencairan Dana Belanja Perjalanan Dinas (SPPD)').trim(),
         ythTujuan:
           String(body.ythTujuan || '').trim() ||
-          'Kepala Dinas Perhubungan Kab. Lampung Selatan (PA/KPA) Cq. Kasubag Perencanaan dan Keuangan',
+          'Pengguna Anggaran / Kuasa Pengguna Anggaran (PA/KPA) Dinas Perhubungan Kab. Lampung Selatan',
         dariPengirim:
           String(body.dariPengirim || '').trim() ||
           `Pejabat Pelaksana Teknis Kegiatan (PPTK) Sub Kegiatan ${body.namaSubKegiatan || bidangObj.subKegiatan} — ${bidangObj.nama}`,

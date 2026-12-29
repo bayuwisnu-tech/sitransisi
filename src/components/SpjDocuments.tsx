@@ -900,14 +900,20 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                   SURAT PERJALANAN DINAS (SPD)
                 </div>
 
-                <table className="w-full border border-black text-[9.5pt]">
+                <table className="w-full table-fixed border-collapse border border-black text-[9.5pt]">
+                  <colgroup>
+                    <col style={{ width: '28px' }} />
+                    <col style={{ width: '44%' }} />
+                    <col style={{ width: '26%' }} />
+                    <col />
+                  </colgroup>
                   <tbody>
                     <tr className="border-b border-black">
-                      <td className="border-r border-black px-1.5 py-1.5 w-7 text-center align-top">1.</td>
-                      <td className="border-r border-black px-2 py-1.5 w-[44%] align-top">
+                      <td className="border-r border-black px-1.5 py-1.5 text-center align-top">1.</td>
+                      <td className="border-r border-black px-2 py-1.5 align-top">
                         Pejabat Pembuat Komitmen
                       </td>
-                      <td className="px-2 py-1.5 align-top">
+                      <td colSpan={2} className="px-2 py-1.5 align-top">
                         <span className="mr-2">:</span>
                         {kadishub.nama}
                       </td>
@@ -917,7 +923,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                       <td className="border-r border-black px-2 py-1.5 align-top">
                         Nama/NIP Pegawai yang melaksanakan Perjalanan Dinas
                       </td>
-                      <td className="px-2 py-1.5 align-top">
+                      <td colSpan={2} className="px-2 py-1.5 align-top">
                         <div className="flex">
                           <span className="mr-2">:</span>
                           <div>
@@ -936,7 +942,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                         <div>b. Jabatan/Instansi</div>
                         <div>c. Tingkat Biaya Perjalanan Dinas</div>
                       </td>
-                      <td className="px-2 py-1.5 align-top space-y-0.5">
+                      <td colSpan={2} className="px-2 py-1.5 align-top space-y-0.5">
                         <div>
                           <span className="mr-2">:</span>
                           {ketuaPelaksana.pangkat}
@@ -956,7 +962,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                       <td className="border-r border-black px-2 py-1.5 align-top">
                         Maksud Perjalanan Dinas
                       </td>
-                      <td className="px-2 py-1.5 align-top">
+                      <td colSpan={2} className="px-2 py-1.5 align-top">
                         <div className="flex">
                           <span className="mr-2">:</span>
                           <span className="text-justify">{spj.peruntukan}</span>
@@ -968,7 +974,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                       <td className="border-r border-black px-2 py-1.5 align-top">
                         Alat Angkut yang dipergunakan
                       </td>
-                      <td className="px-2 py-1.5 align-top">
+                      <td colSpan={2} className="px-2 py-1.5 align-top">
                         <span className="mr-2">:</span>
                         {spj.alatAngkut}
                       </td>
@@ -979,7 +985,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                         <div>a. Tempat Berangkat</div>
                         <div>b. Tempat Tujuan</div>
                       </td>
-                      <td className="px-2 py-1.5 align-top space-y-0.5">
+                      <td colSpan={2} className="px-2 py-1.5 align-top space-y-0.5">
                         <div>
                           <span className="mr-2">:</span>
                           {spj.tempatBerangkat}
@@ -997,7 +1003,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                         <div>b. Tanggal Berangkat</div>
                         <div>c. Tanggal Harus Kembali/tiba ditempat baru</div>
                       </td>
-                      <td className="px-2 py-1.5 align-top space-y-0.5">
+                      <td colSpan={2} className="px-2 py-1.5 align-top space-y-0.5">
                         <div>
                           <span className="mr-2">:</span>
                           {lamaHari} ({terbilangAngka(lamaHari).toLowerCase()}) hari
@@ -1012,53 +1018,52 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                         </div>
                       </td>
                     </tr>
-                    <tr className="border-b border-black">
-                      <td className="border-r border-black px-1.5 py-1 text-center align-top">8.</td>
-                      <td colSpan={2} className="p-0">
-                        <table className="w-full text-[9pt]">
-                          <thead>
-                            <tr className="border-b border-black">
-                              <th className="border-r border-black px-2 py-1 text-center font-normal w-[48%]">
-                                PENGIKUT : Nama
-                              </th>
-                              <th className="border-r border-black px-2 py-1 text-center font-normal w-[24%]">
-                                Tanggal Lahir
-                              </th>
-                              <th className="px-2 py-1 text-center font-normal w-[28%]">
-                                Keterangan
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {pengikut.length === 0 ? (
-                              <tr>
-                                <td className="border-r border-black px-2 py-1 text-center">-</td>
-                                <td className="border-r border-black px-2 py-1 text-center">-</td>
-                                <td className="px-2 py-1 text-center">-</td>
-                              </tr>
-                            ) : (
-                              pengikut.map((pg, idx) => (
-                                <tr
-                                  key={idx}
-                                  className={idx < pengikut.length - 1 ? 'border-b border-black/40' : ''}
-                                >
-                                  <td className="border-r border-black px-2 py-1 uppercase">
-                                    <span className="inline-block w-6">
-                                      {String(idx + 1).padStart(2, '0')}.
-                                    </span>
-                                    {pg.nama}
-                                  </td>
-                                  <td className="border-r border-black px-2 py-1 text-center">
-                                    {resolveTanggalLahir(pg)}
-                                  </td>
-                                  <td className="px-2 py-1 text-center">-</td>
-                                </tr>
-                              ))
-                            )}
-                          </tbody>
-                        </table>
+                    <tr className="border-b border-black text-[9pt]">
+                      <td
+                        rowSpan={Math.max(1, pengikut.length) + 1}
+                        className="border-r border-b border-black px-1.5 py-1 text-center align-top text-[9.5pt]"
+                      >
+                        8.
                       </td>
+                      <td className="border-r border-black px-2 py-1 text-center">
+                        PENGIKUT : Nama
+                      </td>
+                      <td className="border-r border-black px-2 py-1 text-center">
+                        Tanggal Lahir
+                      </td>
+                      <td className="px-2 py-1 text-center">Keterangan</td>
                     </tr>
+                    {pengikut.length === 0 ? (
+                      <tr className="border-b border-black text-[9pt]">
+                        <td className="border-r border-black px-2 py-1 text-center">-</td>
+                        <td className="border-r border-black px-2 py-1 text-center">-</td>
+                        <td className="px-2 py-1 text-center">-</td>
+                      </tr>
+                    ) : (
+                      pengikut.map((pg, idx) => (
+                        <tr
+                          key={idx}
+                          className={`text-[9pt] ${
+                            idx === pengikut.length - 1
+                              ? 'border-b border-black'
+                              : 'border-b border-black/40'
+                          }`}
+                        >
+                          <td className="border-r border-black px-2 py-1 uppercase align-top">
+                            <div className="flex">
+                              <span className="shrink-0 w-6">
+                                {String(idx + 1).padStart(2, '0')}.
+                              </span>
+                              <span>{pg.nama}</span>
+                            </div>
+                          </td>
+                          <td className="border-r border-black px-2 py-1 text-center align-top">
+                            {resolveTanggalLahir(pg)}
+                          </td>
+                          <td className="px-2 py-1 text-center align-top">-</td>
+                        </tr>
+                      ))
+                    )}
                     <tr className="border-b border-black">
                       <td className="border-r border-black px-1.5 py-1.5 text-center align-top">9.</td>
                       <td className="border-r border-black px-2 py-1.5 align-top space-y-0.5">
@@ -1066,7 +1071,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                         <div>a. Instansi</div>
                         <div>b. Akun</div>
                       </td>
-                      <td className="px-2 py-1.5 align-top space-y-0.5">
+                      <td colSpan={2} className="px-2 py-1.5 align-top space-y-0.5">
                         <div>&nbsp;</div>
                         <div>
                           <span className="mr-2">:</span>Dinas Perhubungan Kab. Lampung Selatan
@@ -1082,7 +1087,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                       <td className="border-r border-black px-2 py-1.5 align-top">
                         Keterangan Lain-lain
                       </td>
-                      <td className="px-2 py-1.5 align-top">
+                      <td colSpan={2} className="px-2 py-1.5 align-top">
                         <span className="mr-2">:</span>-
                       </td>
                     </tr>

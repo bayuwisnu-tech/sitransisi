@@ -10,8 +10,9 @@ import type {
 
 const TOKEN_KEY = 'sitransisi_auth_token';
 const USER_KEY = 'sitransisi_auth_user';
-const LOCAL_SPJ_KEY = 'sitransisi_spj_cache_v1';
-const DELETED_SPJ_KEY = 'sitransisi_spj_deleted_v1';
+const LOCAL_SPJ_KEY = 'sitransisi_spj_cache_v2';
+const DELETED_SPJ_KEY = 'sitransisi_spj_deleted_v2';
+const LOCAL_DASAR_KEY = 'sitransisi_dasar_surat_v1';
 
 export function getStoredToken(): string | null {
   try {
@@ -94,6 +95,25 @@ function markLocalSpjDeleted(id: string) {
   }
 }
 
+function getLocalDasarMap(): Record<string, string[]> {
+  try {
+    const raw = localStorage.getItem(LOCAL_DASAR_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalDasar(bidangId: string, items: string[]) {
+  try {
+    const map = getLocalDasarMap();
+    map[bidangId] = items;
+    localStorage.setItem(LOCAL_DASAR_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers: Record<string, string> = {
@@ -139,7 +159,35 @@ export const api = {
     return res;
   },
 
-  getMaster: () => request<MasterData>('/api/master'),
+  getMaster: async () => {
+    const res = await request<MasterData>('/api/master');
+    const localDasar = getLocalDasarMap();
+    const mergedDasar = { ...(res.dasarSuratPerBidang || {}) } as Record<string, string[]>;
+    for (const [bidangId, items] of Object.entries(localDasar)) {
+      if (Array.isArray(items) && items.length > 0) {
+        mergedDasar[bidangId] = items;
+      }
+    }
+    return {
+      ...res,
+      dasarSuratPerBidang: mergedDasar as MasterData['dasarSuratPerBidang'],
+    };
+  },
+
+  saveDasarSurat: async (bidangId: string, items: string[]) => {
+    saveLocalDasar(bidangId, items);
+    try {
+      return await request<{ bidangId: string; items: string[]; dasarSuratPerBidang: MasterData['dasarSuratPerBidang'] }>(
+        '/api/master/dasar-surat',
+        {
+          method: 'PUT',
+          body: JSON.stringify({ bidangId, items }),
+        }
+      );
+    } catch {
+      return { bidangId, items, dasarSuratPerBidang: getLocalDasarMap() as MasterData['dasarSuratPerBidang'] };
+    }
+  },
 
   addPegawai: (payload: Omit<Pegawai, 'id'>) =>
     request<{ pegawai: Pegawai }>('/api/master/pegawai', {
@@ -194,22 +242,28 @@ export const api = {
     return { spjList: sorted };
   },
 
-  createSpj: async (payload: Partial<SpjRecord>) => {
+  createSpj: async (payload: Partial<SpjRecord> & { saveDasarAsDefault?: boolean }) => {
     const res = await request<{ spj: SpjRecord }>('/api/spj', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
     saveLocalSpj(res.spj);
+    if (payload.saveDasarAsDefault !== false && res.spj.dasarSuratList?.length) {
+      saveLocalDasar(res.spj.bidangId, res.spj.dasarSuratList);
+    }
     return res;
   },
 
-  updateSpj: async (id: string, payload: Partial<SpjRecord>) => {
+  updateSpj: async (id: string, payload: Partial<SpjRecord> & { saveDasarAsDefault?: boolean }) => {
     try {
       const res = await request<{ spj: SpjRecord }>(`/api/spj/${id}`, {
         method: 'PUT',
         body: JSON.stringify(payload),
       });
       saveLocalSpj(res.spj);
+      if (payload.saveDasarAsDefault !== false && res.spj.dasarSuratList?.length) {
+        saveLocalDasar(res.spj.bidangId, res.spj.dasarSuratList);
+      }
       return res;
     } catch (err) {
       // Fallback if serverless container cold-started and doesn't have the ephemeral record

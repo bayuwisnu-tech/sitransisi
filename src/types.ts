@@ -45,6 +45,7 @@ export interface Pegawai {
   nip: string;
   pangkat: string;
   jabatan: string;
+  tanggalLahir?: string;
   bidangId?: BidangId;
 }
 
@@ -65,6 +66,7 @@ export interface PejabatRingkas {
   nama: string;
   nip: string;
   jabatan: string;
+  pangkat?: string;
 }
 
 export interface InstansiConfig {
@@ -72,13 +74,18 @@ export interface InstansiConfig {
   kabupaten: string;
   dinas: string;
   alamat: string;
+  alamatSetda: string;
+  teleponSetda: string;
   telepon: string;
   email: string;
   website: string;
   kotaKedudukan: string;
   kodePos: string;
   srikandiUrl: string;
+  logoPemdaUrl?: string;
+  logoDishubUrl?: string;
   bendahara: PejabatRingkas;
+  ppkKeuangan: PejabatRingkas;
   pptk: Record<BidangId, PejabatRingkas>;
 }
 
@@ -99,6 +106,8 @@ export interface RincianBiaya {
 
 export interface LaporanHasil {
   pendahuluan: string;
+  instansiPenyelenggara?: string;
+  pimpinanRapat?: string;
   hasilKegiatan: string[];
   kesimpulan: string;
   saran: string;
@@ -129,7 +138,10 @@ export interface SpjRecord {
   tempatBerangkat: string;
   tempatTujuan: string;
   alatAngkut: string;
+  tingkatBiaya?: string;
   dasarSurat: string;
+  dasarSuratList?: string[];
+  keteranganST?: string[];
   kodeRekening: string;
   rincianBiaya: RincianBiaya;
   laporanHasil: LaporanHasil;
@@ -146,5 +158,6 @@ export interface MasterData {
   instansi: InstansiConfig;
   pejabatPenandatangan: PejabatPenandatangan[];
   pegawai: Pegawai[];
+  dasarSuratPerBidang: Record<BidangId, string[]>;
   allPegawaiCount: number;
 }

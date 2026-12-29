@@ -75,13 +75,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#57B8FF] flex items-center justify-center p-4 sm:p-6 relative">
-      <SkyBackdropDecor />
-
-      <div className="relative z-10 w-full max-w-4xl bg-[#FFFDF7] rounded-[2.25rem] border-[6px] border-[#1B2A4A] shadow-[0_14px_0_rgba(27,42,74,0.22)] overflow-hidden">
-        <div className="grid md:grid-cols-12">
+    <div className="min-h-screen w-full bg-[#FFFDF7] flex flex-col justify-center">
+      <div className="w-full min-h-screen grid lg:grid-cols-12">
           {/* Left Hero / Branding & Quick Bidang Selector */}
-          <div className="md:col-span-7 p-6 sm:p-8 bg-[#FEF9EA] border-b-4 md:border-b-0 md:border-r-4 border-[#1B2A4A]/10 flex flex-col justify-between">
+          <div className="lg:col-span-7 p-6 sm:p-10 lg:p-14 bg-[#FEF9EA] border-b-2 lg:border-b-0 lg:border-r-2 border-[#1B2A4A]/10 flex flex-col justify-between">
             <div>
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -144,7 +141,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           </div>
 
           {/* Right Login Form */}
-          <div className="md:col-span-5 p-6 sm:p-8 flex flex-col justify-center bg-[#FFFDF7]">
+          <div className="lg:col-span-5 p-6 sm:p-10 lg:p-14 flex flex-col justify-center bg-[#FFFDF7]">
             <div className="mb-6">
               <h2 className="font-display text-2xl font-bold text-[#1B2A4A]">Masuk Aplikasi</h2>
               <p className="text-sm text-[#1B2A4A]/65 mt-1">
@@ -219,7 +216,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               </p>
             </div>
           </div>
-        </div>
       </div>
     </div>
   );

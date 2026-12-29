@@ -1,6 +1,22 @@
-import React, { useState } from 'react';
-import { UserPlus, Trash2, Building2, UserCheck, Save, CheckCircle2, Lock } from 'lucide-react';
-import type { BidangId, InstansiConfig, MasterData, PejabatPenandatangan, UserSession } from '../types';
+import React, { useEffect, useState } from 'react';
+import {
+  UserPlus,
+  Trash2,
+  Building2,
+  UserCheck,
+  Save,
+  CheckCircle2,
+  Lock,
+  BookOpen,
+  Plus,
+} from 'lucide-react';
+import type {
+  BidangId,
+  InstansiConfig,
+  MasterData,
+  PejabatPenandatangan,
+  UserSession,
+} from '../types';
 import { api } from '../utils/api';
 
 interface MasterDataViewProps {
@@ -11,18 +27,32 @@ interface MasterDataViewProps {
 
 export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, onRefresh }) => {
   const isAdmin = user.role === 'admin_sekretariat';
-  const [subTab, setSubTab] = useState<'pegawai' | 'pejabat' | 'instansi'>('pegawai');
+  const [subTab, setSubTab] = useState<'dasar' | 'pegawai' | 'pejabat' | 'instansi'>('dasar');
   const [toast, setToast] = useState('');
+
+  // Dasar Surat per Bidang state
+  const [dasarBidangId, setDasarBidangId] = useState<BidangId>(user.bidangId);
+  const [dasarItems, setDasarItems] = useState<string[]>(
+    master.dasarSuratPerBidang?.[user.bidangId] || []
+  );
+  const [newDasar, setNewDasar] = useState('');
+
+  useEffect(() => {
+    setDasarItems(master.dasarSuratPerBidang?.[dasarBidangId] || []);
+  }, [dasarBidangId, master.dasarSuratPerBidang]);
 
   // Add pegawai state
   const [nama, setNama] = useState('');
   const [nip, setNip] = useState('');
   const [pangkat, setPangkat] = useState('');
   const [jabatan, setJabatan] = useState('');
+  const [tanggalLahir, setTanggalLahir] = useState('');
   const [bidangId, setBidangId] = useState<BidangId>(user.bidangId);
 
   // Pejabat & Instansi editable states (Sekretariat only)
-  const [pejabatForm, setPejabatForm] = useState<PejabatPenandatangan[]>(master.pejabatPenandatangan);
+  const [pejabatForm, setPejabatForm] = useState<PejabatPenandatangan[]>(
+    master.pejabatPenandatangan
+  );
   const [instansiForm, setInstansiForm] = useState<InstansiConfig>(master.instansi);
   const [saving, setSaving] = useState(false);
 
@@ -31,16 +61,37 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
     setTimeout(() => setToast(''), 3000);
   };
 
+  const handleSaveDasar = async (itemsToSave: string[]) => {
+    const cleaned = itemsToSave.map((x) => x.trim()).filter(Boolean);
+    setSaving(true);
+    try {
+      await api.saveDasarSurat(isAdmin ? dasarBidangId : user.bidangId, cleaned);
+      setDasarItems(cleaned);
+      onRefresh();
+      notify('Dasar Surat bidang berhasil disimpan untuk surat berikutnya!');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleAddPegawai = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nama.trim()) return;
     setSaving(true);
     try {
-      await api.addPegawai({ nama, nip, pangkat, jabatan, bidangId: isAdmin ? bidangId : user.bidangId });
+      await api.addPegawai({
+        nama,
+        nip,
+        pangkat,
+        jabatan,
+        tanggalLahir,
+        bidangId: isAdmin ? bidangId : user.bidangId,
+      });
       setNama('');
       setNip('');
       setPangkat('');
       setJabatan('');
+      setTanggalLahir('');
       onRefresh();
       notify('Pegawai berhasil ditambahkan.');
     } finally {
@@ -89,6 +140,17 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
+          onClick={() => setSubTab('dasar')}
+          className={`tactile-card px-4 py-2 rounded-2xl font-display font-bold text-sm border-b-4 cursor-pointer flex items-center gap-2 ${
+            subTab === 'dasar'
+              ? 'bg-[#F26444] text-white border-[#B83D20]'
+              : 'bg-white text-[#1B2A4A]/70 border-[#E2DFD5]'
+          }`}
+        >
+          <BookOpen className="w-4 h-4" /> Dasar Surat Bidang ({dasarItems.length})
+        </button>
+        <button
+          type="button"
           onClick={() => setSubTab('pegawai')}
           className={`tactile-card px-4 py-2 rounded-2xl font-display font-bold text-sm border-b-4 cursor-pointer flex items-center gap-2 ${
             subTab === 'pegawai'
@@ -118,9 +180,100 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
               : 'bg-white text-[#1B2A4A]/70 border-[#E2DFD5]'
           }`}
         >
-          <Building2 className="w-4 h-4" /> Kop Surat, Bendahara & PPTK
+          <Building2 className="w-4 h-4" /> Kop Surat, PPK &amp; Bendahara
         </button>
       </div>
+
+      {/* DASAR SURAT PER BIDANG */}
+      {subTab === 'dasar' && (
+        <div className="p-5 sm:p-6 rounded-3xl bg-[#FFF4EE] border-2 border-[#F26444]/50 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display font-bold text-lg text-[#1B2A4A]">
+                Daftar Dasar Surat Standar per Bidang
+              </h3>
+              <p className="text-xs text-[#1B2A4A]/70 mt-0.5">
+                Cukup input satu kali — otomatis muncul pada setiap Surat Tugas berikutnya. Anda bebas menambah atau mengurangi kapan saja.
+              </p>
+            </div>
+            {isAdmin && (
+              <div className="flex flex-wrap gap-1.5">
+                {master.bidangList.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => setDasarBidangId(b.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 cursor-pointer ${
+                      dasarBidangId === b.id
+                        ? 'bg-[#F26444] text-white border-[#B83D20]'
+                        : 'bg-white text-[#1B2A4A] border-[#1B2A4A]/15'
+                    }`}
+                  >
+                    {b.singkatan}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2.5">
+            {dasarItems.map((item, idx) => (
+              <div key={idx} className="flex items-start gap-2">
+                <span className="mt-2.5 w-7 h-7 rounded-xl bg-[#F26444] text-white font-extrabold text-xs flex items-center justify-center shrink-0">
+                  {idx + 1}
+                </span>
+                <textarea
+                  rows={2}
+                  value={item}
+                  onChange={(e) =>
+                    setDasarItems((prev) =>
+                      prev.map((v, i) => (i === idx ? e.target.value : v))
+                    )
+                  }
+                  className="flex-1 px-3.5 py-2 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-medium"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleSaveDasar(dasarItems.filter((_, i) => i !== idx))}
+                  className="mt-1.5 p-2 rounded-xl bg-white border border-[#F26444]/30 text-[#F26444] hover:bg-[#FFE5DF] cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={newDasar}
+              onChange={(e) => setNewDasar(e.target.value)}
+              placeholder="Tambah poin dasar surat baru (misal: DPA / Perda / Surat Undangan)..."
+              className="flex-1 px-4 py-2.5 rounded-xl bg-white border-2 border-[#F26444]/40 text-sm font-semibold"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (!newDasar.trim()) return;
+                const next = [...dasarItems, newDasar.trim()];
+                setNewDasar('');
+                handleSaveDasar(next);
+              }}
+              className="tactile-card px-4 py-2.5 rounded-xl bg-[#3AB879] text-white font-display font-bold text-sm border-b-4 border-[#228B56] cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" /> Tambah &amp; Simpan
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => handleSaveDasar(dasarItems)}
+              className="tactile-card px-4 py-2.5 rounded-xl bg-[#F26444] text-white font-display font-bold text-sm border-b-4 border-[#B83D20] cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <Save className="w-4 h-4" /> Simpan Perubahan
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* PEGAWAI */}
       {subTab === 'pegawai' && (
@@ -132,7 +285,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
             <div className="font-display font-bold text-base text-[#1B2A4A]">
               Tambah Pegawai {isAdmin ? '(Semua Bidang)' : `(${user.bidangNama})`}
             </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
               <input
                 type="text"
                 required
@@ -160,6 +313,13 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                 value={jabatan}
                 onChange={(e) => setJabatan(e.target.value)}
                 placeholder="Jabatan"
+                className="px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-semibold"
+              />
+              <input
+                type="text"
+                value={tanggalLahir}
+                onChange={(e) => setTanggalLahir(e.target.value)}
+                placeholder="Tanggal Lahir (opsional)"
                 className="px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#1B2A4A]/15 text-sm font-semibold"
               />
             </div>
@@ -191,7 +351,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
             </div>
           </form>
 
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {master.pegawai.map((p) => {
               const b = master.bidangList.find((x) => x.id === p.bidangId);
               return (
@@ -205,6 +365,9 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                     <div className="text-xs text-[#1B2A4A]/70">
                       {p.pangkat} • {p.jabatan}
                     </div>
+                    {p.tanggalLahir && p.tanggalLahir !== '-' && (
+                      <div className="text-[11px] text-[#1B2A4A]/55">Tgl Lahir: {p.tanggalLahir}</div>
+                    )}
                     {b && (
                       <span
                         className="inline-block mt-2 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full"
@@ -241,9 +404,14 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
           )}
           <div className="grid sm:grid-cols-2 gap-4">
             {pejabatForm.map((pj, idx) => (
-              <div key={pj.id} className="p-4 rounded-3xl bg-white border-2 border-[#1B2A4A]/15 space-y-2.5">
+              <div
+                key={pj.id}
+                className="p-4 rounded-3xl bg-white border-2 border-[#1B2A4A]/15 space-y-2.5"
+              >
                 <div className="flex items-center justify-between">
-                  <span className="font-display font-bold text-sm text-[#1B2A4A]">{pj.jabatanLabel}</span>
+                  <span className="font-display font-bold text-sm text-[#1B2A4A]">
+                    {pj.jabatanLabel}
+                  </span>
                   {pj.useSrikandi && (
                     <span className="bg-[#F26444] text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">
                       VIA SRIKANDI
@@ -295,14 +463,18 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                   </div>
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-[#1B2A4A]/65">Jabatan Resmi di Surat</label>
-                  <input
-                    type="text"
+                  <label className="text-[11px] font-bold text-[#1B2A4A]/65">
+                    Jabatan Resmi di Surat
+                  </label>
+                  <textarea
+                    rows={2}
                     disabled={!isAdmin}
                     value={pj.jabatanResmi}
                     onChange={(e) =>
                       setPejabatForm((prev) =>
-                        prev.map((x, i) => (i === idx ? { ...x, jabatanResmi: e.target.value } : x))
+                        prev.map((x, i) =>
+                          i === idx ? { ...x, jabatanResmi: e.target.value } : x
+                        )
                       )
                     }
                     className="w-full px-3 py-2 rounded-xl border border-[#1B2A4A]/20 text-xs font-semibold disabled:bg-slate-50"
@@ -329,7 +501,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
         <div className="space-y-4">
           {!isAdmin && (
             <div className="p-3.5 rounded-2xl bg-[#EEF7FF] border-2 border-[#57B8FF] text-xs font-bold text-[#1E5AA8] flex items-center gap-2">
-              <Lock className="w-4 h-4" /> Mode Lihat Saja — Pengaturan Kop Surat & Bendahara dikelola oleh Sekretariat.
+              <Lock className="w-4 h-4" /> Mode Lihat Saja — Pengaturan Kop Surat, PPK &amp; Bendahara dikelola oleh Sekretariat.
             </div>
           )}
           <div className="p-5 rounded-3xl bg-white border-2 border-[#1B2A4A]/15 grid sm:grid-cols-2 gap-3">
@@ -353,8 +525,8 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                 className="w-full mt-1 px-3.5 py-2 rounded-xl border border-[#1B2A4A]/20 text-sm font-bold disabled:bg-slate-50"
               />
             </div>
-            <div className="sm:col-span-2">
-              <label className="text-xs font-bold text-[#1B2A4A]/70">Alamat Lengkap Kop Surat</label>
+            <div>
+              <label className="text-xs font-bold text-[#1B2A4A]/70">Alamat Kop Dinas Perhubungan</label>
               <input
                 type="text"
                 disabled={!isAdmin}
@@ -364,7 +536,17 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-[#1B2A4A]/70">Kota / Ibu Kota Kabupaten (Tempat TTD)</label>
+              <label className="text-xs font-bold text-[#1B2A4A]/70">Alamat Kop Sekretariat Daerah</label>
+              <input
+                type="text"
+                disabled={!isAdmin}
+                value={instansiForm.alamatSetda}
+                onChange={(e) => setInstansiForm({ ...instansiForm, alamatSetda: e.target.value })}
+                className="w-full mt-1 px-3.5 py-2 rounded-xl border border-[#1B2A4A]/20 text-sm font-semibold disabled:bg-slate-50"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-[#1B2A4A]/70">Kota Kedudukan (Tempat TTD)</label>
               <input
                 type="text"
                 disabled={!isAdmin}
@@ -384,7 +566,41 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-[#1B2A4A]/70">Nama Bendahara Pengeluaran</label>
+              <label className="text-xs font-bold text-[#1B2A4A]/70">
+                Pejabat Penatausahaan Keuangan (PPK)
+              </label>
+              <input
+                type="text"
+                disabled={!isAdmin}
+                value={instansiForm.ppkKeuangan?.nama || ''}
+                onChange={(e) =>
+                  setInstansiForm({
+                    ...instansiForm,
+                    ppkKeuangan: { ...instansiForm.ppkKeuangan, nama: e.target.value },
+                  })
+                }
+                className="w-full mt-1 px-3.5 py-2 rounded-xl border border-[#1B2A4A]/20 text-sm font-semibold disabled:bg-slate-50"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-[#1B2A4A]/70">
+                NIP Pejabat Penatausahaan Keuangan
+              </label>
+              <input
+                type="text"
+                disabled={!isAdmin}
+                value={instansiForm.ppkKeuangan?.nip || ''}
+                onChange={(e) =>
+                  setInstansiForm({
+                    ...instansiForm,
+                    ppkKeuangan: { ...instansiForm.ppkKeuangan, nip: e.target.value },
+                  })
+                }
+                className="w-full mt-1 px-3.5 py-2 rounded-xl border border-[#1B2A4A]/20 text-sm font-semibold disabled:bg-slate-50"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-[#1B2A4A]/70">Bendahara Pengeluaran</label>
               <input
                 type="text"
                 disabled={!isAdmin}

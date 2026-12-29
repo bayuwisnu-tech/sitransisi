@@ -55,10 +55,10 @@ export const BIDANG_LIST = [
     kode: 'LL',
     nama: 'Bidang Lalu Lintas',
     singkatan: 'Lalu Lintas',
-    deskripsi: 'Manajemen & rekayasa lalu lintas, APILL, perlengkapan jalan, dan pengawasan lalu lintas.',
+    deskripsi: 'Pengamanan, pengaturan & rekayasa lalu lintas, APILL, dan perlengkapan jalan.',
     color: '#FFD147',
     accent: '#E0A800',
-    kodeRekening: '5.1.02.04.01.0001',
+    kodeRekening: '2.15.01.2.06.09.5.1.02.04.01.0001',
     subKegiatan: 'Penyelenggaraan Manajemen dan Rekayasa Lalu Lintas',
   },
   {
@@ -69,7 +69,7 @@ export const BIDANG_LIST = [
     deskripsi: 'Pengelolaan angkutan jalan, terminal, perizinan trayek, dan angkutan umum.',
     color: '#7378DF',
     accent: '#5459C2',
-    kodeRekening: '5.1.02.04.01.0002',
+    kodeRekening: '2.15.01.2.06.09.5.1.02.04.01.0001',
     subKegiatan: 'Pengendalian dan Pengawasan Ketersediaan Angkutan Umum',
   },
   {
@@ -80,7 +80,7 @@ export const BIDANG_LIST = [
     deskripsi: 'Teknik Sarana, Prasarana & Keselamatan (pengujian kendaraan bermotor & keselamatan jalan).',
     color: '#3AB879',
     accent: '#23945C',
-    kodeRekening: '5.1.02.04.01.0003',
+    kodeRekening: '2.15.01.2.06.09.5.1.02.04.01.0001',
     subKegiatan: 'Pengujian Berkala Kendaraan Bermotor & Keselamatan Jalan',
   },
   {
@@ -88,12 +88,17 @@ export const BIDANG_LIST = [
     kode: 'SEK',
     nama: 'Sekretariat',
     singkatan: 'Sekretariat',
-    deskripsi: 'Koordinasi umum, kepegawaian, keuangan, perencanaan, dan verifikasi SPJ seluruh bidang.',
+    deskripsi: 'Perencanaan, keuangan, umum, kepegawaian, dan verifikasi SPJ seluruh bidang.',
     color: '#1E5AA8',
     accent: '#15417D',
-    kodeRekening: '5.1.02.04.01.0004',
+    kodeRekening: '2.15.01.2.06.09.5.1.02.04.01.0001',
     subKegiatan: 'Administrasi Umum Perangkat Daerah & Penatausahaan Keuangan',
   },
+];
+
+const DEFAULT_DASAR_SURAT = [
+  'Undang-Undang No. 22 Tahun 2009 tentang Lalu Lintas dan Angkutan Jalan;',
+  'Peraturan Daerah Kabupaten Lampung Selatan Nomor 7 Tahun 2016 tentang Pembentukan dan Susunan Perangkat Daerah Kabupaten Lampung Selatan sebagaimana telah diubah dengan Peraturan Daerah Kabupaten Lampung Selatan Nomor 10 Tahun 2020;',
 ];
 
 function createInitialDb() {
@@ -102,36 +107,50 @@ function createInitialDb() {
 
   return {
     secret,
+    dasarSuratPerBidang: {
+      lalulintas: [...DEFAULT_DASAR_SURAT],
+      angkutan: [...DEFAULT_DASAR_SURAT],
+      tspk: [...DEFAULT_DASAR_SURAT],
+      sekretariat: [...DEFAULT_DASAR_SURAT],
+    },
     instansi: {
-      pemerintah: 'PEMERINTAH KABUPATEN',
-      kabupaten: 'KABUPATEN NUSANTARA',
+      pemerintah: 'PEMERINTAH KABUPATEN LAMPUNG SELATAN',
+      kabupaten: 'KABUPATEN LAMPUNG SELATAN',
       dinas: 'DINAS PERHUBUNGAN',
-      alamat: 'Jl. Perhubungan Raya No. 01, Kompleks Perkantoran Pemda',
-      telepon: '(021) 555-0192',
-      email: 'dishub@kabupaten.go.id',
-      website: 'dishub.kabupaten.go.id',
-      kotaKedudukan: 'Kota Nusantara',
-      kodePos: '12345',
+      alamat: 'Jl. Raden Inten II – Kalianda',
+      alamatSetda: 'Jalan Zainal Abidin Pagaralam No. 1 Kalianda Lampung Selatan 35513',
+      teleponSetda: 'Telp (0727) 322070, 322068, 322069, 322300 Fax (0727) 32234',
+      telepon: '(0727) 322070',
+      email: 'dishub@lampungselatankab.go.id',
+      website: 'lampungselatankab.go.id',
+      kotaKedudukan: 'Kalianda',
+      kodePos: '35513',
       srikandiUrl: 'https://srikandi.arsip.go.id',
       bendahara: {
-        nama: 'Rina Marlina, S.E.',
-        nip: '19860412 201001 2 014',
+        nama: 'GEDE MADE MARDITA, MSP, A.Md',
+        nip: '19860501 201503 1 001',
         jabatan: 'Bendahara Pengeluaran',
       },
+      ppkKeuangan: {
+        nama: 'BAYU WISNU SETIAWAN, S.Tr.Tra., M.M',
+        nip: '19971111 202102 1 001',
+        jabatan: 'Pejabat Penatausahaan Keuangan',
+        pangkat: 'Penata Muda Tk. I (III/b)',
+      },
       pptk: {
-        lalulintas: { nama: 'Drs. Hendra Wijaya', nip: '19780520 200501 1 008', jabatan: 'PPTK Bidang Lalu Lintas' },
-        angkutan: { nama: 'Ir. Agus Santoso, M.T.', nip: '19761114 200312 1 005', jabatan: 'PPTK Bidang Angkutan' },
-        tspk: { nama: 'Bambang Suryadi, S.T.', nip: '19800208 200604 1 011', jabatan: 'PPTK Bidang TSPK' },
-        sekretariat: { nama: 'Dra. Siti Rahmawati, M.Si.', nip: '19750903 200003 2 006', jabatan: 'PPTK Sekretariat' },
+        lalulintas: { nama: 'AGUS KURNIAWAN, S.T', nip: '19780809 200901 1 003', jabatan: 'Kepala Bidang Lalu Lintas' },
+        angkutan: { nama: 'Kepala Bidang Angkutan', nip: '-', jabatan: 'PPTK Bidang Angkutan' },
+        tspk: { nama: 'Kepala Bidang TSPK', nip: '-', jabatan: 'PPTK Bidang TSPK' },
+        sekretariat: { nama: 'BAYU WISNU SETIAWAN, S.Tr.Tra., M.M', nip: '19971111 202102 1 001', jabatan: 'Kasubag Perencanaan dan Keuangan' },
       },
     },
     pejabatPenandatangan: [
       {
         id: 'bupati',
         jabatanLabel: 'Bupati',
-        jabatanResmi: 'BUPATI NUSANTARA',
+        jabatanResmi: 'BUPATI LAMPUNG SELATAN',
         atasNama: '',
-        nama: 'H. Ahmad Fauzi, S.H., M.H.',
+        nama: 'Bupati Lampung Selatan',
         pangkat: '',
         nip: '',
         kopJenis: 'bupati',
@@ -141,38 +160,38 @@ function createInitialDb() {
       {
         id: 'sekda',
         jabatanLabel: 'Sekretaris Daerah',
-        jabatanResmi: 'SEKRETARIS DAERAH',
-        atasNama: 'a.n. BUPATI NUSANTARA',
-        nama: 'Dr. H. Supriyanto, M.Si.',
+        jabatanResmi: 'Sekretaris Daerah Kabupaten Lampung Selatan',
+        atasNama: 'a.n. Bupati Lampung Selatan',
+        nama: 'Sekretaris Daerah Kabupaten Lampung Selatan',
         pangkat: 'Pembina Utama Madya (IV/d)',
-        nip: '19690315 199403 1 007',
+        nip: '-',
         kopJenis: 'setda',
         useSrikandi: false,
-        keterangan: 'Penandatanganan melalui Sekretariat Daerah atas nama Bupati.',
+        keterangan: 'Penandatanganan melalui Sekretariat Daerah Kabupaten Lampung Selatan.',
       },
       {
         id: 'asisten_ekbang',
         jabatanLabel: 'Asisten Bidang Ekonomi dan Pembangunan',
-        jabatanResmi: 'ASISTEN BIDANG EKONOMI DAN PEMBANGUNAN',
-        atasNama: 'a.n. SEKRETARIS DAERAH',
-        nama: 'Ir. Budi Hartono, M.M.',
+        jabatanResmi: 'Asisten Perekonomian dan Pembangunan\nSekretariat Daerah Kabupaten Lampung Selatan',
+        atasNama: '',
+        nama: 'Dr. Tri Umaryani, S.P., M.Si.',
         pangkat: 'Pembina Utama Muda (IV/c)',
-        nip: '19710821 199703 1 004',
+        nip: '19751229 199902 2 001',
         kopJenis: 'setda',
         useSrikandi: false,
-        keterangan: 'Penandatanganan oleh Asisten II Bidang Ekonomi dan Pembangunan.',
+        keterangan: 'Asisten Perekonomian dan Pembangunan Setdakab Lampung Selatan.',
       },
       {
         id: 'kadishub',
         jabatanLabel: 'Kepala Dinas Perhubungan',
-        jabatanResmi: 'KEPALA DINAS PERHUBUNGAN',
+        jabatanResmi: 'KEPALA DINAS PERHUBUNGAN\nKABUPATEN LAMPUNG SELATAN',
         atasNama: '',
-        nama: 'Drs. Dedi Kurniawan, M.Si.',
-        pangkat: 'Pembina Utama Muda (IV/c)',
-        nip: '19720410 199803 1 009',
+        nama: 'DJUANDA, S.H., M.M.',
+        pangkat: 'Pembina (IV/a)',
+        nip: '19760514 200902 1 001',
         kopJenis: 'dishub',
         useSrikandi: false,
-        keterangan: 'Penandatanganan internal Kepala Dinas Perhubungan.',
+        keterangan: 'Kepala Dinas Perhubungan / PPK Kabupaten Lampung Selatan.',
       },
     ],
     users: [
@@ -211,256 +230,265 @@ function createInitialDb() {
     ],
     pegawai: [
       {
-        id: 'peg-1',
-        nama: 'Andi Pratama, S.Si.T.',
-        nip: '19880715 201101 1 006',
-        pangkat: 'Penata (III/c)',
-        jabatan: 'Analis Lalu Lintas',
-        bidangId: 'lalulintas',
-      },
-      {
-        id: 'peg-2',
-        nama: 'Dewi Lestari, A.Md.LLAJ.',
-        nip: '19920322 201503 2 009',
+        id: 'peg-sek-1',
+        nama: 'BAYU WISNU SETIAWAN, S.Tr.Tra., M.M',
+        nip: '19971111 202102 1 001',
         pangkat: 'Penata Muda Tk. I (III/b)',
-        jabatan: 'Pengawas Manajemen Lalu Lintas',
-        bidangId: 'lalulintas',
+        jabatan: 'Kasubag Perencanaan dan Keuangan',
+        tanggalLahir: '11 November 1997',
+        bidangId: 'sekretariat',
       },
       {
-        id: 'peg-3',
-        nama: 'Rizky Ramadhan, S.Tr.Tra.',
-        nip: '19951104 201903 1 004',
+        id: 'peg-sek-2',
+        nama: 'RAYDIMAS DARMADILLAH, S.T',
+        nip: '20000726 202203 1 004',
         pangkat: 'Penata Muda (III/a)',
-        jabatan: 'Staf Teknis Bidang Lalu Lintas',
+        jabatan: 'Pelaksana',
+        tanggalLahir: '26 Juli 2000',
+        bidangId: 'sekretariat',
+      },
+      {
+        id: 'peg-ll-1',
+        nama: 'AGUS KURNIAWAN, S.T',
+        nip: '19780809 200901 1 003',
+        pangkat: 'Pembina (IV/a)',
+        jabatan: 'Kepala Bidang Lalu Lintas',
+        tanggalLahir: '09 Agustus 1978',
         bidangId: 'lalulintas',
       },
       {
-        id: 'peg-4',
+        id: 'peg-ll-2',
+        nama: 'SEPTRIAN GIRIARDI, S.A.P',
+        nip: '19830904 200501 1 003',
+        pangkat: 'Penata Tk.I (III/d)',
+        jabatan: 'Analis Kebijakan Ahli Muda',
+        tanggalLahir: '04 September 1983',
+        bidangId: 'lalulintas',
+      },
+      {
+        id: 'peg-ll-3',
+        nama: 'ISMANUDIN, SE., MM',
+        nip: '-',
+        pangkat: 'Penata (III/c)',
+        jabatan: 'Pelaksana',
+        tanggalLahir: '04 September 1983',
+        bidangId: 'lalulintas',
+      },
+      {
+        id: 'peg-ll-4',
+        nama: 'M. ALHAFIZH WIRAJAYA, S.T',
+        nip: '-',
+        pangkat: 'Penata Muda (III/a)',
+        jabatan: 'Pelaksana',
+        tanggalLahir: '25 Maret 2000',
+        bidangId: 'lalulintas',
+      },
+      {
+        id: 'peg-ll-5',
+        nama: 'BAYU ISMOYO SETO, A.Md.Tra',
+        nip: '-',
+        pangkat: 'Pengatur (II/c)',
+        jabatan: 'Pelaksana',
+        tanggalLahir: '11 Mei 2001',
+        bidangId: 'lalulintas',
+      },
+      {
+        id: 'peg-ll-6',
+        nama: 'NURUL FAJRI',
+        nip: '-',
+        pangkat: 'Penata Muda Tk.I (III/b)',
+        jabatan: 'Pelaksana',
+        tanggalLahir: '-',
+        bidangId: 'lalulintas',
+      },
+      {
+        id: 'peg-ll-7',
+        nama: 'M. RIDHO FARIS PAMBUDI, A.Md.Tra',
+        nip: '-',
+        pangkat: 'Pengatur (II/c)',
+        jabatan: 'Pelaksana',
+        tanggalLahir: '05 September 2000',
+        bidangId: 'lalulintas',
+      },
+      {
+        id: 'peg-ang-1',
         nama: 'Fajar Nugroho, S.E.',
         nip: '19870918 201001 1 012',
         pangkat: 'Penata Tk. I (III/d)',
         jabatan: 'Analis Angkutan Darat',
+        tanggalLahir: '18 September 1987',
         bidangId: 'angkutan',
       },
       {
-        id: 'peg-5',
-        nama: 'Nadia Putri, S.H.',
-        nip: '19930610 201801 2 007',
-        pangkat: 'Penata Muda Tk. I (III/b)',
-        jabatan: 'Pengelola Perizinan Trayek',
-        bidangId: 'angkutan',
-      },
-      {
-        id: 'peg-6',
+        id: 'peg-tspk-1',
         nama: 'Wahyu Hidayat, A.Md.PKB.',
         nip: '19890425 201402 1 003',
         pangkat: 'Penata (III/c)',
         jabatan: 'Penguji Kendaraan Bermotor Penyelia',
+        tanggalLahir: '25 April 1989',
         bidangId: 'tspk',
-      },
-      {
-        id: 'peg-7',
-        nama: 'Surya Darma, S.T.',
-        nip: '19910811 201503 1 005',
-        pangkat: 'Penata Muda Tk. I (III/b)',
-        jabatan: 'Pengawas Keselamatan Transportasi',
-        bidangId: 'tspk',
-      },
-      {
-        id: 'peg-8',
-        nama: 'Fitri Handayani, S.Sos.',
-        nip: '19851202 200902 2 008',
-        pangkat: 'Penata Tk. I (III/d)',
-        jabatan: 'Analis Perencanaan & Keuangan',
-        bidangId: 'sekretariat',
-      },
-      {
-        id: 'peg-9',
-        nama: 'Muhammad Iqbal, S.Kom.',
-        nip: '19940219 201903 1 006',
-        pangkat: 'Penata Muda (III/a)',
-        jabatan: 'Pranata Komputer / Operator SPJ',
-        bidangId: 'sekretariat',
       },
     ],
     spjList: [
       {
-        id: 'spj-sample-1',
-        bidangId: 'lalulintas',
-        nomorST: '094/001/ST-LL/DISHUB/XII/2026',
-        nomorSPPD: '094/001/SPPD-LL/DISHUB/XII/2026',
-        tanggalSurat: '2026-12-28',
-        penandatanganId: 'kadishub',
-        srikandiStatus: 'tidak_perlu',
-        srikandiNomor: '',
-        pegawai: [
-          {
-            id: 'peg-1',
-            nama: 'Andi Pratama, S.Si.T.',
-            nip: '19880715 201101 1 006',
-            pangkat: 'Penata (III/c)',
-            jabatan: 'Analis Lalu Lintas',
-          },
-          {
-            id: 'peg-2',
-            nama: 'Dewi Lestari, A.Md.LLAJ.',
-            nip: '19920322 201503 2 009',
-            pangkat: 'Penata Muda Tk. I (III/b)',
-            jabatan: 'Pengawas Manajemen Lalu Lintas',
-          },
-        ],
-        tanggalBerangkat: '2026-12-29',
-        tanggalKembali: '2026-12-29',
-        jamPelaksanaan: '08.30 WIB s.d. Selesai',
-        peruntukan: 'Monitoring dan Evaluasi Simpang APILL serta Pemasangan Rambu Peringatan di Koridor Utara',
-        tempatBerangkat: 'Kantor Dinas Perhubungan',
-        tempatTujuan: 'Kecamatan Utara & Simpang Pasar Induk',
-        alatAngkut: 'Kendaraan Dinas Roda 4',
-        dasarSurat: 'DPA Dinas Perhubungan Tahun Anggaran 2026 Bidang Lalu Lintas',
-        kodeRekening: '5.1.02.04.01.0001',
-        rincianBiaya: {
-          uangHarianPerOrang: 150000,
-          jumlahHari: 1,
-          transportTotal: 150000,
-          penginapanPerMalam: 0,
-          jumlahMalam: 0,
-          representasi: 0,
-          pengeluaranRiil: [
-            { uraian: 'Biaya BBM Kendaraan Dinas (PP)', jumlah: 150000 },
-          ],
-        },
-        laporanHasil: {
-          pendahuluan: 'Berdasarkan Surat Tugas Kepala Dinas Perhubungan, telah dilaksanakan kegiatan monitoring dan evaluasi simpang APILL serta pemasangan rambu peringatan.',
-          hasilKegiatan: [
-            'Kondisi lampu APILL pada 3 titik simpang utama beroperasi normal dengan siklus 90 detik.',
-            'Ditemukan 2 unit rambu larangan parkir yang pudar dan telah didata untuk penggantian.',
-            'Koordinasi dengan petugas kecamatan setempat berjalan lancar terkait rekayasa lalu lintas akhir tahun.',
-          ],
-          kesimpulan: 'Secara umum arus lalu lintas di Koridor Utara terkendali. Diperlukan pemeliharaan berkala pada rambu yang mengalami kerusakan ringan.',
-          saran: 'Segera menjadwalkan penggantian 2 unit rambu pada minggu pertama bulan berikutnya.',
-        },
-        fotoKegiatan: [],
-        statusVerifikasi: 'terverifikasi',
-        catatanVerifikasi: 'Berkas lengkap, siap diarsipkan.',
-        createdBy: 'Admin Bidang Lalu Lintas',
-        createdAt: '2026-12-28T09:15:00.000Z',
-        updatedAt: '2026-12-28T10:30:00.000Z',
-      },
-      {
-        id: 'spj-sample-2',
-        bidangId: 'angkutan',
-        nomorST: '094/001/ST-ANG/SRIKANDI/XII/2026',
-        nomorSPPD: '094/001/SPPD-ANG/DISHUB/XII/2026',
-        tanggalSurat: '2026-12-29',
-        penandatanganId: 'bupati',
-        srikandiStatus: 'menunggu_pengajuan',
-        srikandiNomor: '',
-        pegawai: [
-          {
-            id: 'peg-4',
-            nama: 'Fajar Nugroho, S.E.',
-            nip: '19870918 201001 1 012',
-            pangkat: 'Penata Tk. I (III/d)',
-            jabatan: 'Analis Angkutan Darat',
-          },
-        ],
-        tanggalBerangkat: '2026-12-30',
-        tanggalKembali: '2026-12-31',
-        jamPelaksanaan: '09.00 WIB s.d. Selesai',
-        peruntukan: 'Rapat Koordinasi Penyelenggaraan Angkutan Antar Kota Dalam Provinsi (AKDP) di Dinas Perhubungan Provinsi',
-        tempatBerangkat: 'Kantor Dinas Perhubungan',
-        tempatTujuan: 'Dinas Perhubungan Provinsi (Ibu Kota Provinsi)',
-        alatAngkut: 'Kendaraan Dinas Roda 4',
-        dasarSurat: 'Undangan Kepala Dinas Perhubungan Provinsi perihal Rakor AKDP Tahun 2026',
-        kodeRekening: '5.1.02.04.01.0002',
-        rincianBiaya: {
-          uangHarianPerOrang: 370000,
-          jumlahHari: 2,
-          transportTotal: 350000,
-          penginapanPerMalam: 550000,
-          jumlahMalam: 1,
-          representasi: 0,
-          pengeluaranRiil: [
-            { uraian: 'BBM & Tol Perjalanan Dinas PP', jumlah: 350000 },
-          ],
-        },
-        laporanHasil: {
-          pendahuluan: 'Pelaksanaan koordinasi penyelenggaraan AKDP bersama Dinas Perhubungan Provinsi.',
-          hasilKegiatan: [
-            'Sinkronisasi data izin trayek AKDP lintas kabupaten/kota.',
-            'Kesepakatan peningkatan standar pelayanan minimal (SPM) di terminal tipe B dan C.',
-          ],
-          kesimpulan: 'Diperlukan pemutakhiran data armada angkutan umum secara triwulanan.',
-          saran: 'Melakukan sosialisasi kepada pengusaha PO angkutan di wilayah kabupaten.',
-        },
-        fotoKegiatan: [],
-        statusVerifikasi: 'menunggu_srikandi',
-        catatanVerifikasi: 'Penandatangan Bupati — mohon segera ajukan draft Surat Tugas di Aplikasi SRIKANDI.',
-        createdBy: 'Admin Bidang Angkutan',
-        createdAt: '2026-12-29T08:00:00.000Z',
-        updatedAt: '2026-12-29T08:00:00.000Z',
-      },
-      {
-        id: 'spj-sample-3',
-        bidangId: 'tspk',
-        nomorST: '094/001/ST-TSPK/DISHUB/XII/2026',
-        nomorSPPD: '094/001/SPPD-TSPK/DISHUB/XII/2026',
-        tanggalSurat: '2026-12-29',
+        id: 'spj-sample-sek-1',
+        bidangId: 'sekretariat',
+        nomorST: '00.1.2.3/          /IV.14/2026',
+        nomorSPPD: '00.1.2.3/          /IV.14/2026',
+        tanggalSurat: '2026-10-19',
         penandatanganId: 'asisten_ekbang',
         srikandiStatus: 'tidak_perlu',
         srikandiNomor: '',
         pegawai: [
           {
-            id: 'peg-6',
-            nama: 'Wahyu Hidayat, A.Md.PKB.',
-            nip: '19890425 201402 1 003',
-            pangkat: 'Penata (III/c)',
-            jabatan: 'Penguji Kendaraan Bermotor Penyelia',
+            id: 'peg-sek-1',
+            nama: 'BAYU WISNU SETIAWAN, S.Tr.Tra., M.M',
+            nip: '19971111 202102 1 001',
+            pangkat: 'Penata Muda Tk. I (III/b)',
+            jabatan: 'Kasubag Perencanaan dan Keuangan',
+            tanggalLahir: '11 November 1997',
           },
           {
-            id: 'peg-7',
-            nama: 'Surya Darma, S.T.',
-            nip: '19910811 201503 1 005',
-            pangkat: 'Penata Muda Tk. I (III/b)',
-            jabatan: 'Pengawas Keselamatan Transportasi',
+            id: 'peg-sek-2',
+            nama: 'RAYDIMAS DARMADILLAH, S.T',
+            nip: '20000726 202203 1 004',
+            pangkat: 'Penata Muda (III/a)',
+            jabatan: 'Pelaksana',
+            tanggalLahir: '26 Juli 2000',
           },
         ],
-        tanggalBerangkat: '2026-12-30',
-        tanggalKembali: '2026-12-30',
-        jamPelaksanaan: '08.00 WIB s.d. 15.00 WIB',
-        peruntukan: 'Inspeksi Keselamatan (Ramp Check) Angkutan Penumpang & Barang Menjelang Libur Tahun Baru',
-        tempatBerangkat: 'Kantor Dinas Perhubungan',
-        tempatTujuan: 'Terminal Induk & Pos Uji Kendaraan Bermotor',
-        alatAngkut: 'Kendaraan Operasional Pengujian',
-        dasarSurat: 'Program Kerja Bidang TSPK Dinas Perhubungan Tahun 2026',
-        kodeRekening: '5.1.02.04.01.0003',
+        tanggalBerangkat: '2026-10-20',
+        tanggalKembali: '2026-10-20',
+        jamPelaksanaan: '08.30 WIB s/d Selesai',
+        peruntukan: 'Rapat koordinasi terbaru terkait persiapan pembangunan PSEL (Pengolahan Sampah Menjadi Energi Listrik) Lampung Raya',
+        tempatBerangkat: 'Kalianda',
+        tempatTujuan: 'Dinas Lingkungan Hidup Prov. Lampung (Bandar Lampung)',
+        alatAngkut: 'Kendaraan Dinas Roda 4',
+        tingkatBiaya: 'Tingkat A',
+        dasarSurat: DEFAULT_DASAR_SURAT.join('\n'),
+        dasarSuratList: [...DEFAULT_DASAR_SURAT],
+        keteranganST: [
+          'Berpakaian Dinas Lengkap;',
+          'Berkoordinasi dengan instansi terkait;',
+          'Melaksanakan tugas dengan penuh rasa tanggung jawab;',
+          'Surat Perintah Tugas ini berlaku sejak tanggal ditetapkan.',
+        ],
+        kodeRekening: '2.15.01.2.06.09.5.1.02.04.01.0001',
         rincianBiaya: {
-          uangHarianPerOrang: 150000,
+          uangHarianPerOrang: 380000,
           jumlahHari: 1,
-          transportTotal: 100000,
+          transportTotal: 0,
           penginapanPerMalam: 0,
           jumlahMalam: 0,
           representasi: 0,
-          pengeluaranRiil: [
-            { uraian: 'BBM Kendaraan Operasional Ramp Check', jumlah: 100000 },
-          ],
+          pengeluaranRiil: [],
         },
         laporanHasil: {
-          pendahuluan: 'Kegiatan Ramp Check gabungan dalam rangka memastikan kelaikan jalan armada angkutan.',
+          instansiPenyelenggara: 'Dinas Lingkungan Hidup Prov. Lampung',
+          pimpinanRapat: 'Kepala Dinas Lingkungan Hidup Prov Lampung',
+          pendahuluan: 'Pelaksanaan rapat koordinasi persiapan pembangunan fasilitas Pengolahan Sampah Menjadi Energi Listrik (PSEL) Lampung Raya.',
           hasilKegiatan: [
-            'Sebanyak 24 kendaraan angkutan umum telah diperiksa unsur administrasi dan teknis.',
-            '22 kendaraan dinyatakan laik jalan dan ditempeli stiker inspeksi keselamatan.',
-            '2 kendaraan diberikan teguran tertulis untuk segera memperbaiki sistem lampu utama dan rem tangan.',
+            'Kepastian pasokan bahan baku dan komitmen antardaerah terkait target minimal keekonomian operasional (1.000–1.200 ton/hari).',
+            'Kesiapan legalitas, tata ruang (KKPR sesuai revisi RTRW), dan penyempurnaan AMDAL serta KLHS terintegrasi.',
+            'Skema pendanaan dan kemitraan mengacu pada skema KPBU serta verifikasi klausul PPA bersama PT PLN.',
+            'Tinjauan lapangan memastikan aksesibilitas jalan poros dan zona penyangga permukiman > 500 meter.',
           ],
-          kesimpulan: 'Tingkat kepatuhan kelaikan teknis armada mencapai 91,6%.',
-          saran: 'Melakukan pengecekan ulang terhadap 2 armada yang mendapat teguran sebelum beroperasi kembali.',
+          kesimpulan: 'Koordinasi dan tinjauan lapangan berjalan lancar; perlu pelebaran jalan poros minimal 2 meter pada titik belok tertentu untuk armada compactor.',
+          saran: 'Menindaklanjuti dukungan rekayasa lalu lintas serta koordinasi berkelanjutan bersama Bappeda, DLH, dan Dinas PUPR.',
         },
         fotoKegiatan: [],
-        statusVerifikasi: 'proses',
-        catatanVerifikasi: '',
-        createdBy: 'Admin Bidang TSPK',
-        createdAt: '2026-12-29T09:10:00.000Z',
-        updatedAt: '2026-12-29T09:10:00.000Z',
+        statusVerifikasi: 'terverifikasi',
+        catatanVerifikasi: 'Berkas sesuai format resmi Pemkab Lampung Selatan.',
+        createdBy: 'Admin Sekretariat (Koordinator)',
+        createdAt: '2026-10-19T08:00:00.000Z',
+        updatedAt: '2026-10-20T15:00:00.000Z',
+      },
+      {
+        id: 'spj-sample-ll-1',
+        bidangId: 'lalulintas',
+        nomorST: '00.1.2.3/          /IV.14/2026',
+        nomorSPPD: '00.1.2.3/          /IV.14/2026',
+        tanggalSurat: '2026-09-22',
+        penandatanganId: 'kadishub',
+        srikandiStatus: 'tidak_perlu',
+        srikandiNomor: '',
+        pegawai: [
+          {
+            id: 'peg-ll-1',
+            nama: 'AGUS KURNIAWAN, S.T',
+            nip: '19780809 200901 1 003',
+            pangkat: 'Pembina (IV/a)',
+            jabatan: 'Kepala Bidang Lalu Lintas',
+            tanggalLahir: '09 Agustus 1978',
+          },
+          {
+            id: 'peg-ll-3',
+            nama: 'ISMANUDIN, SE., MM',
+            nip: '-',
+            pangkat: 'Penata (III/c)',
+            jabatan: 'Pelaksana',
+            tanggalLahir: '04 September 1983',
+          },
+          {
+            id: 'peg-ll-4',
+            nama: 'M. ALHAFIZH WIRAJAYA, S.T',
+            nip: '-',
+            pangkat: 'Penata Muda (III/a)',
+            jabatan: 'Pelaksana',
+            tanggalLahir: '25 Maret 2000',
+          },
+          {
+            id: 'peg-ll-5',
+            nama: 'BAYU ISMOYO SETO, A.Md.Tra',
+            nip: '-',
+            pangkat: 'Pengatur (II/c)',
+            jabatan: 'Pelaksana',
+            tanggalLahir: '11 Mei 2001',
+          },
+        ],
+        tanggalBerangkat: '2026-09-22',
+        tanggalKembali: '2026-09-22',
+        jamPelaksanaan: '08.00 WIB s/d Selesai',
+        peruntukan: 'Melaksanakan Pengamanan dan Pengaturan Lalu Lintas pada Kegiatan Bupati Menghadiri Acara Penutupan Maulid Arba’in Kecamatan Natar yang ke-V Tahun 1448 H/2026 M',
+        tempatBerangkat: 'Kalianda',
+        tempatTujuan: 'Kec. Natar',
+        alatAngkut: 'BE 1249 DZ',
+        tingkatBiaya: 'Tingkat A',
+        dasarSurat: DEFAULT_DASAR_SURAT.join('\n'),
+        dasarSuratList: [...DEFAULT_DASAR_SURAT],
+        keteranganST: [
+          'Berpakaian Dinas Lengkap;',
+          'Berkoordinasi dengan instansi terkait;',
+          'Melaksanakan tugas dengan penuh rasa tanggung jawab;',
+          'Surat Perintah Tugas ini berlaku sejak tanggal ditetapkan.',
+        ],
+        kodeRekening: '2.15.01.2.06.09.5.1.02.04.01.0001',
+        rincianBiaya: {
+          uangHarianPerOrang: 150000,
+          jumlahHari: 1,
+          transportTotal: 0,
+          penginapanPerMalam: 0,
+          jumlahMalam: 0,
+          representasi: 0,
+          pengeluaranRiil: [],
+        },
+        laporanHasil: {
+          instansiPenyelenggara: 'Pemerintah Kabupaten Lampung Selatan',
+          pimpinanRapat: 'Kepala Bidang Lalu Lintas',
+          pendahuluan: 'Pelaksanaan pengamanan dan pengaturan lalu lintas pada kegiatan Bupati menghadiri Acara Penutupan Maulid Arba’in di Kecamatan Natar.',
+          hasilKegiatan: [
+            'Pengaturan arus lalu lintas di sekitar lokasi acara Ponpes Darul Ma’arif Desa Banjar Negeri berjalan aman dan lancar.',
+            'Koordinasi pengawalan dan kantong parkir kendaraan tamu undangan terlaksana dengan tertib.',
+          ],
+          kesimpulan: 'Seluruh rangkaian pengamanan lalu lintas berjalan aman, tertib, dan terkendali.',
+          saran: 'Tetap menjaga koordinasi lintas sektor bersama Polsek dan Satpol PP setempat.',
+        },
+        fotoKegiatan: [],
+        statusVerifikasi: 'terverifikasi',
+        catatanVerifikasi: 'Lengkap.',
+        createdBy: 'Admin Bidang Lalu Lintas',
+        createdAt: '2026-09-22T07:00:00.000Z',
+        updatedAt: '2026-09-22T18:00:00.000Z',
       },
     ],
   };
@@ -474,7 +502,24 @@ function loadDb() {
     return initial;
   }
   try {
-    return JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    if (!parsed.dasarSuratPerBidang) {
+      parsed.dasarSuratPerBidang = {
+        lalulintas: [...DEFAULT_DASAR_SURAT],
+        angkutan: [...DEFAULT_DASAR_SURAT],
+        tspk: [...DEFAULT_DASAR_SURAT],
+        sekretariat: [...DEFAULT_DASAR_SURAT],
+      };
+    }
+    if (!parsed.instansi.ppkKeuangan) {
+      parsed.instansi.ppkKeuangan = {
+        nama: 'BAYU WISNU SETIAWAN, S.Tr.Tra., M.M',
+        nip: '19971111 202102 1 001',
+        jabatan: 'Pejabat Penatausahaan Keuangan',
+        pangkat: 'Penata Muda Tk. I (III/b)',
+      };
+    }
+    return parsed;
   } catch {
     const initial = createInitialDb();
     fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2), 'utf8');
@@ -509,7 +554,7 @@ function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
-    const MAX_SIZE = 25 * 1024 * 1024; // 25 MB for photo uploads
+    const MAX_SIZE = 25 * 1024 * 1024;
     req.on('data', (chunk) => {
       size += chunk.length;
       if (size > MAX_SIZE) {
@@ -553,7 +598,7 @@ function getSessionUser(req, db) {
     const cookies = parseCookies(req.headers.cookie);
     token = cookies.sitrans_token || '';
   }
-      const payload = verifyToken(token, SIGNING_SECRET);
+  const payload = verifyToken(token, SIGNING_SECRET);
   if (!payload) return null;
   const user = db.users.find((u) => u.id === payload.userId);
   if (!user) return null;
@@ -570,24 +615,12 @@ function getSessionUser(req, db) {
   };
 }
 
-function romanMonth(dateStr) {
-  const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-  const d = dateStr ? new Date(dateStr) : new Date();
-  const m = isNaN(d.getTime()) ? new Date().getMonth() : d.getMonth();
-  return romans[m] || 'I';
-}
-
-function generateNomor(db, bidangId, tanggalSurat, isBupati) {
-  const bidang = BIDANG_LIST.find((b) => b.id === bidangId) || BIDANG_LIST[0];
-  const count = db.spjList.filter((s) => s.bidangId === bidangId).length + 1;
-  const seq = String(count).padStart(3, '0');
+function generateNomor(tanggalSurat) {
   const d = tanggalSurat ? new Date(tanggalSurat) : new Date();
   const year = isNaN(d.getTime()) ? new Date().getFullYear() : d.getFullYear();
-  const bln = romanMonth(tanggalSurat);
-  const stTag = isBupati ? 'SRIKANDI' : 'DISHUB';
   return {
-    nomorST: `094/${seq}/ST-${bidang.kode}/${stTag}/${bln}/${year}`,
-    nomorSPPD: `094/${seq}/SPPD-${bidang.kode}/DISHUB/${bln}/${year}`,
+    nomorST: `00.1.2.3/          /IV.14/${year}`,
+    nomorSPPD: `00.1.2.3/          /IV.14/${year}`,
   };
 }
 
@@ -596,7 +629,6 @@ export async function handleApiRequest(req, res) {
   const pathname = urlObj.pathname;
   const method = req.method || 'GET';
 
-  // Serve uploaded photos
   if (pathname.startsWith('/api/uploads/') && method === 'GET') {
     const safeName = path.basename(pathname.replace('/api/uploads/', ''));
     const filePath = path.join(UPLOADS_DIR, safeName);
@@ -625,7 +657,6 @@ export async function handleApiRequest(req, res) {
 
   const db = loadDb();
 
-  // Public auth endpoints
   if (pathname === '/api/auth/login' && method === 'POST') {
     try {
       const body = await readBody(req);
@@ -681,7 +712,6 @@ export async function handleApiRequest(req, res) {
     return true;
   }
 
-  // Protected routes require login
   const sessionUser = getSessionUser(req, db);
   if (!sessionUser) {
     sendJson(res, 401, { error: 'Sesi belum aktif. Silakan login terlebih dahulu.' });
@@ -693,7 +723,6 @@ export async function handleApiRequest(req, res) {
     return true;
   }
 
-  // Master data
   if (pathname === '/api/master' && method === 'GET') {
     const isAdmin = sessionUser.role === 'admin_sekretariat';
     const pegawai = isAdmin
@@ -704,9 +733,35 @@ export async function handleApiRequest(req, res) {
       instansi: db.instansi,
       pejabatPenandatangan: db.pejabatPenandatangan,
       pegawai,
+      dasarSuratPerBidang: db.dasarSuratPerBidang,
       allPegawaiCount: db.pegawai.length,
     });
     return true;
+  }
+
+  // Save persistent Dasar Surat per Bidang (accessible by each bidang for their own bidang, or Sekretariat for any bidang)
+  if (pathname === '/api/master/dasar-surat' && method === 'PUT') {
+    try {
+      const body = await readBody(req);
+      const targetBidang =
+        sessionUser.role === 'admin_sekretariat' && body.bidangId
+          ? body.bidangId
+          : sessionUser.bidangId;
+      const items = Array.isArray(body.items)
+        ? body.items.map((x) => String(x || '').trim()).filter(Boolean)
+        : [];
+      db.dasarSuratPerBidang[targetBidang] = items;
+      saveDb(db);
+      sendJson(res, 200, {
+        bidangId: targetBidang,
+        items,
+        dasarSuratPerBidang: db.dasarSuratPerBidang,
+      });
+      return true;
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return true;
+    }
   }
 
   if (pathname === '/api/master/pegawai' && method === 'POST') {
@@ -724,7 +779,8 @@ export async function handleApiRequest(req, res) {
         nama,
         nip: String(body.nip || '-').trim() || '-',
         pangkat: String(body.pangkat || '-').trim() || '-',
-        jabatan: String(body.jabatan || 'Staf Pelaksana').trim() || 'Staf Pelaksana',
+        jabatan: String(body.jabatan || 'Pelaksana').trim() || 'Pelaksana',
+        tanggalLahir: String(body.tanggalLahir || '-').trim() || '-',
         bidangId: targetBidang,
       };
       db.pegawai.push(item);
@@ -790,7 +846,6 @@ export async function handleApiRequest(req, res) {
     }
   }
 
-  // Upload photo for Foto Kegiatan SPPD
   if (pathname === '/api/uploads' && method === 'POST') {
     try {
       const body = await readBody(req);
@@ -803,7 +858,6 @@ export async function handleApiRequest(req, res) {
       const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
       const filename = `kegiatan-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
       if (IS_VERCEL) {
-        // On serverless Vercel, return the compressed data URL directly so photos persist reliably
         sendJson(res, 201, { url: dataUrl, filename });
         return true;
       }
@@ -818,7 +872,6 @@ export async function handleApiRequest(req, res) {
     }
   }
 
-  // SPJ CRUD with strict Bidang RBAC
   if (pathname === '/api/spj' && method === 'GET') {
     const isAdmin = sessionUser.role === 'admin_sekretariat';
     const filterBidang = urlObj.searchParams.get('bidangId');
@@ -828,7 +881,6 @@ export async function handleApiRequest(req, res) {
     } else if (filterBidang && filterBidang !== 'all') {
       list = list.filter((s) => s.bidangId === filterBidang);
     }
-    // Sort newest first
     list = [...list].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     sendJson(res, 200, { spjList: list });
     return true;
@@ -842,7 +894,7 @@ export async function handleApiRequest(req, res) {
       const bidangObj = BIDANG_LIST.find((b) => b.id === targetBidang) || BIDANG_LIST[0];
       const isBupati = body.penandatanganId === 'bupati';
       const tanggalSurat = body.tanggalSurat || new Date().toISOString().slice(0, 10);
-      const autoNo = generateNomor(db, targetBidang, tanggalSurat, isBupati);
+      const autoNo = generateNomor(tanggalSurat);
 
       if (!Array.isArray(body.pegawai) || body.pegawai.length === 0) {
         sendJson(res, 400, { error: 'Minimal 1 nama pegawai harus dimasukkan.' });
@@ -851,6 +903,16 @@ export async function handleApiRequest(req, res) {
       if (!String(body.peruntukan || '').trim()) {
         sendJson(res, 400, { error: 'Peruntukan / maksud perjalanan dinas wajib diisi.' });
         return true;
+      }
+
+      const dasarList =
+        Array.isArray(body.dasarSuratList) && body.dasarSuratList.length > 0
+          ? body.dasarSuratList.map((d) => String(d).trim()).filter(Boolean)
+          : db.dasarSuratPerBidang[targetBidang] || [...DEFAULT_DASAR_SURAT];
+
+      // Auto-persist Dasar Surat per Bidang for next letters!
+      if (body.saveDasarAsDefault !== false && dasarList.length > 0) {
+        db.dasarSuratPerBidang[targetBidang] = dasarList;
       }
 
       const now = new Date().toISOString();
@@ -866,26 +928,37 @@ export async function handleApiRequest(req, res) {
         pegawai: body.pegawai,
         tanggalBerangkat: body.tanggalBerangkat || tanggalSurat,
         tanggalKembali: body.tanggalKembali || body.tanggalBerangkat || tanggalSurat,
-        jamPelaksanaan: String(body.jamPelaksanaan || '08.00 WIB s.d. Selesai').trim(),
+        jamPelaksanaan: String(body.jamPelaksanaan || '08.00 WIB s/d Selesai').trim(),
         peruntukan: String(body.peruntukan || '').trim(),
-        tempatBerangkat: String(body.tempatBerangkat || 'Kantor Dinas Perhubungan').trim(),
+        tempatBerangkat: String(body.tempatBerangkat || 'Kalianda').trim(),
         tempatTujuan: String(body.tempatTujuan || 'Sesuai Lokasi Kegiatan').trim(),
         alatAngkut: String(body.alatAngkut || 'Kendaraan Dinas Roda 4').trim(),
-        dasarSurat:
-          String(body.dasarSurat || '').trim() ||
-          `DPA Dinas Perhubungan Tahun Anggaran ${new Date().getFullYear()} ${bidangObj.nama}`,
+        tingkatBiaya: String(body.tingkatBiaya || 'Tingkat A').trim(),
+        dasarSurat: dasarList.join('\n'),
+        dasarSuratList: dasarList,
+        keteranganST:
+          Array.isArray(body.keteranganST) && body.keteranganST.length > 0
+            ? body.keteranganST
+            : [
+                'Berpakaian Dinas Lengkap;',
+                'Berkoordinasi dengan instansi terkait;',
+                'Melaksanakan tugas dengan penuh rasa tanggung jawab;',
+                'Surat Perintah Tugas ini berlaku sejak tanggal ditetapkan.',
+              ],
         kodeRekening: String(body.kodeRekening || bidangObj.kodeRekening).trim(),
         rincianBiaya: body.rincianBiaya || {
           uangHarianPerOrang: 150000,
           jumlahHari: 1,
-          transportTotal: 100000,
+          transportTotal: 0,
           penginapanPerMalam: 0,
           jumlahMalam: 0,
           representasi: 0,
-          pengeluaranRiil: [{ uraian: 'Transport Lokal / BBM PP', jumlah: 100000 }],
+          pengeluaranRiil: [],
         },
         laporanHasil: body.laporanHasil || {
-          pendahuluan: `Berdasarkan Surat Tugas untuk melaksanakan ${String(body.peruntukan || '').trim()}, telah dilaksanakan perjalanan dinas dengan hasil sebagai berikut.`,
+          instansiPenyelenggara: String(body.tempatTujuan || 'Instansi Terkait').trim(),
+          pimpinanRapat: '-',
+          pendahuluan: `Berdasarkan Surat Perintah Tugas untuk melaksanakan ${String(body.peruntukan || '').trim()}, telah dilaksanakan perjalanan dinas dengan hasil sebagai berikut.`,
           hasilKegiatan: [
             `Pelaksanaan kegiatan "${String(body.peruntukan || '').trim()}" berjalan dengan baik dan lancar.`,
             'Koordinasi dengan pihak terkait di lokasi tujuan telah dilaksanakan sesuai jadwal.',
@@ -905,7 +978,7 @@ export async function handleApiRequest(req, res) {
 
       db.spjList.unshift(newSpj);
       saveDb(db);
-      sendJson(res, 201, { spj: newSpj });
+      sendJson(res, 201, { spj: newSpj, dasarSuratPerBidang: db.dasarSuratPerBidang });
       return true;
     } catch (err) {
       sendJson(res, 400, { error: err.message });
@@ -929,21 +1002,31 @@ export async function handleApiRequest(req, res) {
     try {
       const body = await readBody(req);
       const isBupati = (body.penandatanganId ?? existing.penandatanganId) === 'bupati';
+      const dasarList =
+        Array.isArray(body.dasarSuratList) && body.dasarSuratList.length > 0
+          ? body.dasarSuratList.map((d) => String(d).trim()).filter(Boolean)
+          : existing.dasarSuratList;
+
+      if (body.saveDasarAsDefault !== false && Array.isArray(body.dasarSuratList) && dasarList?.length) {
+        db.dasarSuratPerBidang[existing.bidangId] = dasarList;
+      }
+
       const updated = {
         ...existing,
         ...body,
         id: existing.id,
         bidangId: existing.bidangId,
+        dasarSuratList: dasarList,
+        dasarSurat: dasarList ? dasarList.join('\n') : existing.dasarSurat,
         srikandiStatus: isBupati ? body.srikandiStatus || existing.srikandiStatus || 'menunggu_pengajuan' : 'tidak_perlu',
         updatedAt: new Date().toISOString(),
       };
-      // Non-admin cannot self-approve terverifikasi
       if (!isAdmin && body.statusVerifikasi === 'terverifikasi') {
         updated.statusVerifikasi = existing.statusVerifikasi;
       }
       db.spjList[idx] = updated;
       saveDb(db);
-      sendJson(res, 200, { spj: updated });
+      sendJson(res, 200, { spj: updated, dasarSuratPerBidang: db.dasarSuratPerBidang });
       return true;
     } catch (err) {
       sendJson(res, 400, { error: err.message });

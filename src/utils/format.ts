@@ -105,6 +105,12 @@ function terbilangCore(n: number): string {
   return String(n);
 }
 
+export function terbilangAngka(nominal: number): string {
+  const val = Math.max(0, Math.round(Number(nominal) || 0));
+  if (val === 0) return 'Nol';
+  return terbilangCore(val).replace(/\s+/g, ' ').trim();
+}
+
 export function terbilangRupiah(nominal: number): string {
   const val = Math.max(0, Math.round(Number(nominal) || 0));
   if (val === 0) return 'Nol Rupiah';

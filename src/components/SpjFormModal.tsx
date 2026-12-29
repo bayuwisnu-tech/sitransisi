@@ -1456,8 +1456,12 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
               {isBupati && (
                 <div className="p-4 rounded-2xl bg-[#FFF8EB] border border-[#F6B744]/60 space-y-3">
                   <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-full bg-[#F6B744] text-white flex items-center justify-center shrink-0">
-                      <AlertTriangle className="w-4 h-4" />
+                    <div className="w-12 h-12 rounded-2xl bg-white border border-[#F6B744]/40 p-1 flex items-center justify-center shrink-0 shadow-xs">
+                      <img
+                        src="/logo-srikandi.png"
+                        alt="Logo SRIKANDI"
+                        className="w-full h-full object-contain"
+                      />
                     </div>
                     <div className="flex-1">
                       <div className="font-bold text-sm text-[#9A5B04]">

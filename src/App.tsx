@@ -29,7 +29,12 @@ import type { BidangId, MasterData, SpjRecord, UserSession } from './types';
 import { api } from './utils/api';
 import { formatHariTanggalID, formatRupiah, hitungTotalBiaya } from './utils/format';
 import { LoginScreen } from './components/LoginScreen';
-import { HeroBannerIllustration, UserAvatar } from './components/Mascot';
+import {
+  CuteTotalSpjIcon,
+  CuteVerifiedIcon,
+  HeroBannerIllustration,
+  UserAvatar,
+} from './components/Mascot';
 import { AnimatedLogo } from './components/AnimatedLogo';
 import { DashboardCalendarClock } from './components/DashboardCalendarClock';
 import { SpjFormModal } from './components/SpjFormModal';
@@ -558,66 +563,74 @@ export default function App() {
                   <HeroBannerIllustration className="hidden sm:block w-44 h-36 shrink-0" />
                 </div>
 
-                {/* 3 Colorful Pastel Stat Cards matching reference palette */}
+                {/* 3 Colorful Pastel Stat Cards with Cute Icons & Official SRIKANDI Logo */}
                 <div className="lg:col-span-6 grid sm:grid-cols-3 gap-4">
-                  {/* Periwinkle Card */}
+                  {/* Periwinkle Card — Total SPJ + Cute Folder Mascot */}
                   <button
                     type="button"
                     onClick={() => {
                       setStatusFilter('all');
                       setView('arsip');
                     }}
-                    className="soft-pill text-left rounded-3xl bg-gradient-to-br from-[#7482D6] to-[#6170CB] text-white p-5 shadow-[0_12px_28px_rgba(116,130,214,0.25)] flex flex-col justify-between min-h-[156px] cursor-pointer"
+                    className="soft-pill text-left rounded-3xl bg-gradient-to-br from-[#7482D6] to-[#6170CB] text-white p-5 shadow-[0_12px_28px_rgba(116,130,214,0.28)] flex flex-col justify-between min-h-[168px] cursor-pointer relative overflow-hidden"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center">
-                        <FileText className="w-5 h-5" />
+                    <div className="flex items-start justify-between gap-2">
+                      <CuteTotalSpjIcon className="w-16 h-16 -ml-1 -mt-1 drop-shadow-sm shrink-0" />
+                      <span className="text-4xl font-extrabold leading-none mt-1">
+                        {stats.total}
                       </span>
-                      <span className="text-3xl font-extrabold">{stats.total}</span>
                     </div>
-                    <div className="mt-4">
-                      <div className="font-bold text-base">Total SPJ</div>
-                      <div className="text-xs text-white/85 mt-0.5">
+                    <div className="mt-3">
+                      <div className="font-extrabold text-base">Total SPJ</div>
+                      <div className="text-xs text-white/90 font-medium mt-0.5">
                         {formatRupiah(stats.totalDana)}
                       </div>
                     </div>
                   </button>
 
-                  {/* Aqua / Mint Card */}
+                  {/* Aqua / Mint Card — Terverifikasi + Cute Verified Medal Mascot */}
                   <button
                     type="button"
                     onClick={() => setStatusFilter('terverifikasi')}
-                    className="soft-pill text-left rounded-3xl bg-gradient-to-br from-[#53D3D1] to-[#36C2BF] text-white p-5 shadow-[0_12px_28px_rgba(83,211,209,0.25)] flex flex-col justify-between min-h-[156px] cursor-pointer"
+                    className="soft-pill text-left rounded-3xl bg-gradient-to-br from-[#53D3D1] to-[#36C2BF] text-white p-5 shadow-[0_12px_28px_rgba(83,211,209,0.28)] flex flex-col justify-between min-h-[168px] cursor-pointer relative overflow-hidden"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center">
-                        <CheckCircle2 className="w-5 h-5" />
+                    <div className="flex items-start justify-between gap-2">
+                      <CuteVerifiedIcon className="w-16 h-16 -ml-1 -mt-1 drop-shadow-sm shrink-0" />
+                      <span className="text-4xl font-extrabold leading-none mt-1">
+                        {stats.verified}
                       </span>
-                      <span className="text-3xl font-extrabold">{stats.verified}</span>
                     </div>
-                    <div className="mt-4">
-                      <div className="font-bold text-base">Terverifikasi</div>
-                      <div className="text-xs text-white/85 mt-0.5">7 berkas siap arsip</div>
+                    <div className="mt-3">
+                      <div className="font-extrabold text-base">Terverifikasi</div>
+                      <div className="text-xs text-white/90 font-medium mt-0.5">
+                        7 berkas siap arsip
+                      </div>
                     </div>
                   </button>
 
-                  {/* Warm Amber Card */}
-                  <div className="rounded-3xl bg-gradient-to-br from-[#F6B744] to-[#F0A422] text-white p-5 shadow-[0_12px_28px_rgba(246,183,68,0.25)] flex flex-col justify-between min-h-[156px]">
-                    <div className="flex items-center justify-between">
-                      <span className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center">
-                        <AlertTriangle className="w-5 h-5" />
+                  {/* Warm Amber Card — Antrean SRIKANDI + Official SRIKANDI Logo */}
+                  <div className="rounded-3xl bg-gradient-to-br from-[#F6B744] to-[#F0A422] text-white p-5 shadow-[0_12px_28px_rgba(246,183,68,0.28)] flex flex-col justify-between min-h-[168px] relative overflow-hidden">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="w-16 h-16 rounded-2xl bg-white/95 p-1.5 shadow-sm flex items-center justify-center shrink-0">
+                        <img
+                          src="/logo-srikandi.png"
+                          alt="Logo Resmi SRIKANDI"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                      <span className="text-4xl font-extrabold leading-none mt-1">
+                        {stats.srikandiPending}
                       </span>
-                      <span className="text-3xl font-extrabold">{stats.srikandiPending}</span>
                     </div>
-                    <div className="mt-4">
-                      <div className="font-bold text-base">Antrean SRIKANDI</div>
+                    <div className="mt-3">
+                      <div className="font-extrabold text-base">Antrean SRIKANDI</div>
                       <div className="flex items-center justify-between gap-2 mt-1">
-                        <span className="text-xs text-white/90">TTD Bupati</span>
+                        <span className="text-xs text-white/95 font-medium">TTD Bupati</span>
                         <a
                           href={master.instansi.srikandiUrl || 'https://srikandi.arsip.go.id'}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white text-[#C27803] text-[10px] font-bold"
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white text-[#C27803] text-[10px] font-bold shadow-xs hover:bg-amber-50"
                         >
                           Buka <ExternalLink className="w-2.5 h-2.5" />
                         </a>

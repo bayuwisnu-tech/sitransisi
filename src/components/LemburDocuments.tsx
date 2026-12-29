@@ -392,9 +392,7 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
                   <tr>
                     <td className="align-top pt-1.5 pb-0.5">Untuk</td>
                     <td className="align-top pt-1.5 pb-0.5">:</td>
-                    <td className="align-top pt-1.5 pb-0.5 text-justify">
-                      Melaksanakan kerja lembur kegiatan {lembur.peruntukan}
-                    </td>
+                    <td className="align-top pt-1.5 pb-0.5 text-justify">{lembur.peruntukan}</td>
                   </tr>
                   <tr>
                     <td className="align-top py-0.5">Hari/Tanggal</td>

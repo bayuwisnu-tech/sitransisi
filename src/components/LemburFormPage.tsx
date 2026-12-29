@@ -267,7 +267,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
   );
 
   const toLemburPegawai = (p: Pegawai): LemburPegawaiItem => {
-    const def = getDefaultTarifLemburByPangkat(p.pangkat, 1);
+    const def = getDefaultTarifLemburByPangkat(p.pangkat, 1, p.jabatan);
     return {
       ...p,
       jumlahJam: totalJamJadwal,
@@ -556,7 +556,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                     const picked = pegawaiList.some(
                       (x) => x.id === p.id || x.nama.toLowerCase() === p.nama.toLowerCase()
                     );
-                    const def = getDefaultTarifLemburByPangkat(p.pangkat, 1);
+                    const def = getDefaultTarifLemburByPangkat(p.pangkat, 1, p.jabatan);
                     return (
                       <button
                         key={p.id}
@@ -1049,7 +1049,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                     onChange={(e) => setPakaiPph(e.target.checked)}
                     className="rounded accent-[#F6B744]"
                   />
-                  Potongan PPh 21 (Gol III 5%, Gol IV 15%)
+                  Pajak PPh 21 (Gol IV 15% • Gol III 5% • Gol II &amp; PPPK 0%)
                 </label>
               </div>
             </div>
@@ -1133,8 +1133,13 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                       <td className="py-2.5 px-2 text-right font-semibold">
                         {formatRupiah(row.jumlahKotor)}
                       </td>
-                      <td className="py-2.5 px-2 text-right text-amber-700 font-semibold">
-                        {formatRupiah(row.potonganPph)}
+                      <td className="py-2.5 px-2 text-right font-semibold">
+                        <span className={row.pphPersen > 0 ? 'text-amber-700' : 'text-emerald-600'}>
+                          {row.pphPersen > 0 ? formatRupiah(row.potonganPph) : 'Rp 0'}
+                        </span>
+                        <div className="text-[10px] text-slate-400">
+                          {row.pphPersen > 0 ? `PPh ${row.pphPersen}%` : 'Tanpa pajak (0%)'}
+                        </div>
                       </td>
                       <td className="py-2.5 pl-2 text-right font-extrabold text-[#1C7ED6]">
                         {formatRupiah(row.jumlahDiterima)}

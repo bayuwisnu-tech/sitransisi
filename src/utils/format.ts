@@ -305,17 +305,26 @@ export function sortPegawaiByHierarchy<T extends Pick<Pegawai, 'nama' | 'nip' | 
   });
 }
 
-export function getKategoriGolonganLembur(pangkatRaw?: string): {
+export function getKategoriGolonganLembur(
+  pangkatRaw?: string,
+  jabatanRaw?: string
+): {
   label: 'Golongan IV' | 'Golongan III' | 'Golongan II / PPPK';
   tarifDasar: number;
   pphPersen: number;
 } {
   const p = String(pangkatRaw || '').toLowerCase().trim();
-  // PPPK eksplisit (atau Golongan Angka Romawi tanpa garis miring PNS misal "Golongan IX")
+  const j = String(jabatanRaw || '').toLowerCase().trim();
+  const hasPnsSlash = /\b(iv|iii|ii|i)\s*\/\s*[a-e]\b/i.test(p);
+
+  // PPPK eksplisit (dari pangkat maupun jabatan, atau Golongan Romawi PPPK seperti Gol. IX / Golongan VII / IX)
   const isPppk =
     /\bpppk\b|\bp3k\b/.test(p) ||
-    (/\bgolongan\s+(xvii|xvi|xv|xiv|xiii|xii|xi|x|ix|viii|vii|vi|v|iv|iii|ii|i)\b/i.test(p) &&
-      !/\b(iv|iii|ii|i)\s*\/\s*[a-e]\b/i.test(p));
+    /\bpppk\b|\bp3k\b/.test(j) ||
+    (!hasPnsSlash &&
+      (/\b(golongan|gol\.?)\s*(xvii|xvi|xv|xiv|xiii|xii|xi|x|ix|viii|vii|vi|v|iv|iii|ii|i)\b/i.test(p) ||
+        /^(xvii|xvi|xv|xiv|xiii|xii|xi|x|ix|viii|vii|vi|v)$/i.test(p)));
+
   if (isPppk) {
     return { label: 'Golongan II / PPPK', tarifDasar: 17000, pphPersen: 0 };
   }
@@ -328,7 +337,8 @@ export function getKategoriGolonganLembur(pangkatRaw?: string): {
 
 export function getDefaultTarifLemburByPangkat(
   pangkatRaw?: string,
-  multiplier: 1 | 2 = 1
+  multiplier: 1 | 2 = 1,
+  jabatanRaw?: string
 ): {
   kategoriLabel: string;
   tarifDasar: number;
@@ -336,7 +346,7 @@ export function getDefaultTarifLemburByPangkat(
   uangMakanPerHari: number;
   pphPersen: number;
 } {
-  const kat = getKategoriGolonganLembur(pangkatRaw);
+  const kat = getKategoriGolonganLembur(pangkatRaw, jabatanRaw);
   return {
     kategoriLabel: kat.label,
     tarifDasar: kat.tarifDasar,
@@ -563,6 +573,7 @@ export function resolveJadwalHarian(
 
 export interface LemburPegawaiCalc {
   pegawai: LemburPegawaiItem;
+  kategoriLabel: string;
   jamBiasa: number;
   tarifBiasa: number;
   uangBiasa: number;
@@ -573,6 +584,7 @@ export interface LemburPegawaiCalc {
   uangLembur: number;
   uangMakan: number;
   jumlahKotor: number;
+  pphPersen: number;
   potonganPph: number;
   jumlahDiterima: number;
 }
@@ -598,7 +610,7 @@ export function hitungBiayaLembur(
   const jadwalHarian = resolveJadwalHarian(lembur);
 
   const perPegawai: LemburPegawaiCalc[] = (lembur.pegawai || []).map((p) => {
-    const kat = getKategoriGolonganLembur(p.pangkat);
+    const kat = getKategoriGolonganLembur(p.pangkat, p.jabatan);
     const tarifBiasa =
       jadwalHarian.length > 0
         ? kat.tarifDasar
@@ -630,12 +642,14 @@ export function hitungBiayaLembur(
     const uangLembur = uangBiasa + uangLibur;
     const uangMakan = Math.round(Number(p.uangMakan) || 0);
     const jumlahKotor = uangLembur + uangMakan;
-    const pphRate = lembur.pakaiPph ? Number(p.pphPersen ?? kat.pphPersen) || 0 : 0;
-    const potonganPph = Math.round((jumlahKotor * pphRate) / 100);
+    // Aturan resmi PPh 21 Lembur: Gol IV = 15%, Gol III = 5%, Gol II & PPPK = 0% (tanpa potongan)
+    const pphPersen = lembur.pakaiPph !== false ? kat.pphPersen : 0;
+    const potonganPph = Math.round((jumlahKotor * pphPersen) / 100);
     const jumlahDiterima = Math.max(0, jumlahKotor - potonganPph);
 
     return {
       pegawai: p,
+      kategoriLabel: kat.label,
       jamBiasa,
       tarifBiasa,
       uangBiasa,
@@ -646,6 +660,7 @@ export function hitungBiayaLembur(
       uangLembur,
       uangMakan,
       jumlahKotor,
+      pphPersen,
       potonganPph,
       jumlahDiterima,
     };

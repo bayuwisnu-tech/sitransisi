@@ -843,7 +843,7 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
                         {formatAngka(row.jumlahKotor)}
                       </td>
                       <td className="border border-black px-1.5 py-2 text-right align-middle">
-                        {formatAngka(row.potonganPph)}
+                        {row.potonganPph > 0 ? formatAngka(row.potonganPph) : '-'}
                       </td>
                       <td className="border border-black px-1.5 py-2 text-right align-middle font-bold">
                         {formatAngka(row.jumlahDiterima)}
@@ -880,7 +880,7 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
                       {formatAngka(calc.totalKotor)}
                     </td>
                     <td className="border border-black px-1.5 py-2.5 text-right">
-                      {formatAngka(calc.totalPph)}
+                      {calc.totalPph > 0 ? formatAngka(calc.totalPph) : '-'}
                     </td>
                     <td className="border border-black px-1.5 py-2.5 text-right">
                       {formatAngka(calc.totalBersih)}

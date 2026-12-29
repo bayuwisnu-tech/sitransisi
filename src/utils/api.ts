@@ -1,5 +1,6 @@
 import type {
   BidangInfo,
+  BusyScheduleEntry,
   InstansiConfig,
   MasterData,
   Pegawai,
@@ -95,6 +96,116 @@ function saveLocalDasar(bidangId: string, items: string[]) {
   writeJsonStorage(LOCAL_DASAR_KEY, map);
 }
 
+const BIDANG_LABEL_MAP: Record<string, string> = {
+  lalulintas: 'Bidang Lalu Lintas',
+  angkutan: 'Bidang Angkutan',
+  tspk: 'Bidang TSPK',
+  sekretariat: 'Sekretariat',
+};
+
+function normNip(nip?: string): string {
+  const digits = String(nip || '').replace(/\D/g, '');
+  return digits.length >= 8 ? digits : '';
+}
+
+function normNama(nama?: string): string {
+  return String(nama || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+export function isSameEmployee(
+  a: Pick<Pegawai, 'nama' | 'nip'>,
+  b: Pick<Pegawai, 'nama' | 'nip'>
+): boolean {
+  const nipA = normNip(a.nip);
+  const nipB = normNip(b.nip);
+  if (nipA && nipB) return nipA === nipB;
+  const nA = normNama(a.nama);
+  const nB = normNama(b.nama);
+  return Boolean(nA && nB && nA === nB);
+}
+
+function datesOverlap(startA: string, endA: string, startB: string, endB: string): boolean {
+  const sA = String(startA || '').slice(0, 10);
+  const eA = String(endA || startA || '').slice(0, 10);
+  const sB = String(startB || '').slice(0, 10);
+  const eB = String(endB || startB || '').slice(0, 10);
+  if (!sA || !sB) return false;
+  return sA <= (eB < sB ? sB : eB) && sB <= (eA < sA ? sA : eA);
+}
+
+function getLocalBusyEntries(
+  start: string,
+  end: string,
+  excludeId?: string
+): BusyScheduleEntry[] {
+  const localMap = readJsonStorage<Record<string, SpjRecord>>(LOCAL_SPJ_KEY, {});
+  const deletedSet = new Set(readJsonStorage<string[]>(DELETED_SPJ_KEY, []));
+  const out: BusyScheduleEntry[] = [];
+  for (const s of Object.values(localMap)) {
+    if (deletedSet.has(s.id)) continue;
+    if (excludeId && s.id === excludeId) continue;
+    if (!datesOverlap(start, end, s.tanggalBerangkat, s.tanggalKembali)) continue;
+    const bidangNama = BIDANG_LABEL_MAP[s.bidangId] || s.bidangId;
+    for (const p of s.pegawai || []) {
+      out.push({
+        pegawaiNama: p.nama,
+        pegawaiNip: p.nip || '-',
+        spjId: s.id,
+        bidangId: s.bidangId,
+        bidangNama,
+        tanggalBerangkat: s.tanggalBerangkat,
+        tanggalKembali: s.tanggalKembali || s.tanggalBerangkat,
+        peruntukan: s.peruntukan,
+        tempatTujuan: s.tempatTujuan || '-',
+      });
+    }
+  }
+  return out;
+}
+
+function assertNoLocalConflict(
+  pegawai: Pegawai[] | undefined,
+  tanggalBerangkat: string | undefined,
+  tanggalKembali: string | undefined,
+  excludeId?: string
+) {
+  if (!pegawai?.length || !tanggalBerangkat) return;
+  const busy = getLocalBusyEntries(
+    tanggalBerangkat,
+    tanggalKembali || tanggalBerangkat,
+    excludeId
+  );
+  const conflicts: string[] = [];
+  for (const cand of pegawai) {
+    const hit = busy.find((b) =>
+      isSameEmployee(cand, { nama: b.pegawaiNama, nip: b.pegawaiNip })
+    );
+    if (hit) {
+      conflicts.push(
+        `${cand.nama} (sudah terjadwal di ${hit.bidangNama} pada ${hit.tanggalBerangkat}${
+          hit.tanggalKembali > hit.tanggalBerangkat ? ` s/d ${hit.tanggalKembali}` : ''
+        })`
+      );
+    }
+  }
+  if (conflicts.length > 0) {
+    throw new Error(
+      `Jadwal pegawai bertabrakan! 1 pegawai hanya boleh ditugaskan maksimal 1 kali per hari (lintas semua akun): ${conflicts.join('; ')}.`
+    );
+  }
+}
+
+class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers: Record<string, string> = {
@@ -107,7 +218,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const res = await fetch(path, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Terjadi kesalahan (${res.status})`);
+    throw new ApiError(data.error || `Terjadi kesalahan (${res.status})`, res.status);
   }
   return data as T;
 }
@@ -312,7 +423,39 @@ export const api = {
     return { spjList: sorted };
   },
 
+  getBusySchedule: async (start: string, end: string, excludeId?: string) => {
+    const deletedSet = new Set(readJsonStorage<string[]>(DELETED_SPJ_KEY, []));
+    const merged = new Map<string, BusyScheduleEntry>();
+    try {
+      const qs = new URLSearchParams({
+        start,
+        end: end || start,
+        ...(excludeId ? { excludeId } : {}),
+      });
+      const res = await request<{ busy: BusyScheduleEntry[] }>(
+        `/api/spj/schedule-busy?${qs.toString()}`
+      );
+      for (const b of res.busy || []) {
+        if (deletedSet.has(b.spjId)) continue;
+        const key = `${b.spjId}::${normNip(b.pegawaiNip) || normNama(b.pegawaiNama)}`;
+        merged.set(key, b);
+      }
+    } catch {
+      // fallback to local cache if offline
+    }
+    for (const b of getLocalBusyEntries(start, end || start, excludeId)) {
+      const key = `${b.spjId}::${normNip(b.pegawaiNip) || normNama(b.pegawaiNama)}`;
+      merged.set(key, b);
+    }
+    return { busy: [...merged.values()] };
+  },
+
   createSpj: async (payload: Partial<SpjRecord> & { saveDasarAsDefault?: boolean }) => {
+    assertNoLocalConflict(
+      payload.pegawai,
+      payload.tanggalBerangkat || payload.tanggalSurat,
+      payload.tanggalKembali || payload.tanggalBerangkat || payload.tanggalSurat
+    );
     const res = await request<{ spj: SpjRecord }>('/api/spj', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -325,6 +468,12 @@ export const api = {
   },
 
   updateSpj: async (id: string, payload: Partial<SpjRecord> & { saveDasarAsDefault?: boolean }) => {
+    assertNoLocalConflict(
+      payload.pegawai,
+      payload.tanggalBerangkat,
+      payload.tanggalKembali || payload.tanggalBerangkat,
+      id
+    );
     try {
       const res = await request<{ spj: SpjRecord }>(`/api/spj/${id}`, {
         method: 'PUT',
@@ -336,6 +485,10 @@ export const api = {
       }
       return res;
     } catch (err) {
+      // Never swallow 409 conflict or 400/403 validation errors
+      if (err instanceof ApiError && err.status !== 404) {
+        throw err;
+      }
       const localMap = readJsonStorage<Record<string, SpjRecord>>(LOCAL_SPJ_KEY, {});
       if (localMap[id]) {
         const updated: SpjRecord = {

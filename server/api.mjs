@@ -1067,6 +1067,101 @@ export async function handleApiRequest(req, res) {
     }
   }
 
+function normalizeNipDigits(nip) {
+  const digits = String(nip || '').replace(/\D/g, '');
+  return digits.length >= 8 ? digits : '';
+}
+
+function normalizeNamaPegawai(nama) {
+  return String(nama || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+function isSamePegawai(a, b) {
+  const nipA = normalizeNipDigits(a?.nip);
+  const nipB = normalizeNipDigits(b?.nip);
+  if (nipA && nipB) return nipA === nipB;
+  const namaA = normalizeNamaPegawai(a?.nama);
+  const namaB = normalizeNamaPegawai(b?.nama);
+  return Boolean(namaA && namaB && namaA === namaB);
+}
+
+function isDateRangeOverlap(startA, endA, startB, endB) {
+  const sA = String(startA || '').slice(0, 10);
+  const eA = String(endA || startA || '').slice(0, 10);
+  const sB = String(startB || '').slice(0, 10);
+  const eB = String(endB || startB || '').slice(0, 10);
+  if (!sA || !sB) return false;
+  return sA <= (eB < sB ? sB : eB) && sB <= (eA < sA ? sA : eA);
+}
+
+function getBidangNamaById(bidangId) {
+  return BIDANG_LIST.find((b) => b.id === bidangId)?.nama || bidangId || 'Bidang';
+}
+
+function findScheduleConflicts(spjList, pegawaiList, tanggalBerangkat, tanggalKembali, excludeId) {
+  const conflicts = [];
+  const start = String(tanggalBerangkat || '').slice(0, 10);
+  const end = String(tanggalKembali || tanggalBerangkat || '').slice(0, 10);
+  if (!start || !Array.isArray(pegawaiList) || pegawaiList.length === 0) return conflicts;
+
+  for (const existing of spjList) {
+    if (excludeId && existing.id === excludeId) continue;
+    if (!isDateRangeOverlap(start, end, existing.tanggalBerangkat, existing.tanggalKembali)) {
+      continue;
+    }
+    const existingPegawai = Array.isArray(existing.pegawai) ? existing.pegawai : [];
+    for (const candidate of pegawaiList) {
+      if (existingPegawai.some((ep) => isSamePegawai(candidate, ep))) {
+        conflicts.push({
+          pegawaiNama: candidate.nama,
+          pegawaiNip: candidate.nip || '-',
+          spjId: existing.id,
+          bidangId: existing.bidangId,
+          bidangNama: getBidangNamaById(existing.bidangId),
+          tanggalBerangkat: existing.tanggalBerangkat,
+          tanggalKembali: existing.tanggalKembali || existing.tanggalBerangkat,
+          peruntukan: existing.peruntukan,
+          tempatTujuan: existing.tempatTujuan || '-',
+        });
+      }
+    }
+  }
+  return conflicts;
+}
+
+  if (pathname === '/api/spj/schedule-busy' && method === 'GET') {
+    const start = String(urlObj.searchParams.get('start') || '').slice(0, 10);
+    const end = String(urlObj.searchParams.get('end') || start || '').slice(0, 10);
+    const excludeId = urlObj.searchParams.get('excludeId') || '';
+    const busy = [];
+
+    if (start) {
+      for (const s of db.spjList) {
+        if (excludeId && s.id === excludeId) continue;
+        if (!isDateRangeOverlap(start, end, s.tanggalBerangkat, s.tanggalKembali)) continue;
+        const bidangNama = getBidangNamaById(s.bidangId);
+        for (const p of s.pegawai || []) {
+          busy.push({
+            pegawaiNama: p.nama,
+            pegawaiNip: p.nip || '-',
+            spjId: s.id,
+            bidangId: s.bidangId,
+            bidangNama,
+            tanggalBerangkat: s.tanggalBerangkat,
+            tanggalKembali: s.tanggalKembali || s.tanggalBerangkat,
+            peruntukan: s.peruntukan,
+            tempatTujuan: s.tempatTujuan || '-',
+          });
+        }
+      }
+    }
+    sendJson(res, 200, { busy });
+    return true;
+  }
+
   if (pathname === '/api/spj' && method === 'GET') {
     const isAdmin =
       sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
@@ -1099,6 +1194,31 @@ export async function handleApiRequest(req, res) {
       }
       if (!String(body.peruntukan || '').trim()) {
         sendJson(res, 400, { error: 'Peruntukan / maksud perjalanan dinas wajib diisi.' });
+        return true;
+      }
+
+      const tglBerangkatVal = body.tanggalBerangkat || tanggalSurat;
+      const tglKembaliVal = body.tanggalKembali || tglBerangkatVal;
+      const conflicts = findScheduleConflicts(
+        db.spjList,
+        body.pegawai,
+        tglBerangkatVal,
+        tglKembaliVal,
+        ''
+      );
+      if (conflicts.length > 0) {
+        const detail = conflicts
+          .map(
+            (c) =>
+              `${c.pegawaiNama} (sudah terjadwal di ${c.bidangNama} pada ${c.tanggalBerangkat}${
+                c.tanggalKembali > c.tanggalBerangkat ? ` s/d ${c.tanggalKembali}` : ''
+              })`
+          )
+          .join('; ');
+        sendJson(res, 409, {
+          error: `Jadwal pegawai bertabrakan! 1 pegawai hanya boleh ditugaskan maksimal 1 kali per hari (lintas semua akun): ${detail}.`,
+          conflicts,
+        });
         return true;
       }
 
@@ -1199,6 +1319,32 @@ export async function handleApiRequest(req, res) {
     }
     try {
       const body = await readBody(req);
+      const nextPegawai = Array.isArray(body.pegawai) ? body.pegawai : existing.pegawai;
+      const nextBerangkat = body.tanggalBerangkat || existing.tanggalBerangkat;
+      const nextKembali = body.tanggalKembali || nextBerangkat;
+      const conflicts = findScheduleConflicts(
+        db.spjList,
+        nextPegawai,
+        nextBerangkat,
+        nextKembali,
+        existing.id
+      );
+      if (conflicts.length > 0) {
+        const detail = conflicts
+          .map(
+            (c) =>
+              `${c.pegawaiNama} (sudah terjadwal di ${c.bidangNama} pada ${c.tanggalBerangkat}${
+                c.tanggalKembali > c.tanggalBerangkat ? ` s/d ${c.tanggalKembali}` : ''
+              })`
+          )
+          .join('; ');
+        sendJson(res, 409, {
+          error: `Jadwal pegawai bertabrakan! 1 pegawai hanya boleh ditugaskan maksimal 1 kali per hari (lintas semua akun): ${detail}.`,
+          conflicts,
+        });
+        return true;
+      }
+
       const isBupati = (body.penandatanganId ?? existing.penandatanganId) === 'bupati';
       const dasarList =
         Array.isArray(body.dasarSuratList) && body.dasarSuratList.length > 0

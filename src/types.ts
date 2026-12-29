@@ -175,6 +175,18 @@ export interface SpjRecord {
   updatedAt: string;
 }
 
+export interface BusyScheduleEntry {
+  pegawaiNama: string;
+  pegawaiNip: string;
+  spjId: string;
+  bidangId: BidangId;
+  bidangNama: string;
+  tanggalBerangkat: string;
+  tanggalKembali: string;
+  peruntukan: string;
+  tempatTujuan: string;
+}
+
 export interface MasterData {
   bidangList: BidangInfo[];
   instansi: InstansiConfig;

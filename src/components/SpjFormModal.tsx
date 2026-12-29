@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import type {
   BidangId,
+  BusyScheduleEntry,
   FotoKegiatan,
   LaporanBagianTambahan,
   LaporanPesertaGroup,
@@ -47,7 +48,7 @@ import {
   terbilangRupiah,
   todayISO,
 } from '../utils/format';
-import { api } from '../utils/api';
+import { api, isSameEmployee } from '../utils/api';
 import {
   DAFTAR_TARIF_TUJUAN,
   TARIF_UANG_HARIAN_MENGINAP_LUAR_DAERAH,
@@ -59,6 +60,7 @@ interface SpjFormPageProps {
   user: UserSession;
   master: MasterData;
   initialSpj?: SpjRecord | null;
+  initialDate?: string;
   onClose: () => void;
   onSaved: (spj: SpjRecord) => void;
   onMasterRefresh: () => void;
@@ -96,6 +98,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
   user,
   master,
   initialSpj,
+  initialDate,
   onClose,
   onSaved,
   onMasterRefresh,
@@ -153,12 +156,11 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bidangId]);
 
-  const [tanggalSurat, setTanggalSurat] = useState(initialSpj?.tanggalSurat || todayISO());
-  const [tanggalBerangkat, setTanggalBerangkat] = useState(
-    initialSpj?.tanggalBerangkat || todayISO()
-  );
+  const defaultStartDate = initialSpj?.tanggalBerangkat || initialDate || todayISO();
+  const [tanggalSurat, setTanggalSurat] = useState(initialSpj?.tanggalSurat || defaultStartDate);
+  const [tanggalBerangkat, setTanggalBerangkat] = useState(defaultStartDate);
   const [tanggalKembali, setTanggalKembali] = useState(
-    initialSpj?.tanggalKembali || initialSpj?.tanggalBerangkat || todayISO()
+    initialSpj?.tanggalKembali || defaultStartDate
   );
   const [jamPelaksanaan, setJamPelaksanaan] = useState(
     initialSpj?.jamPelaksanaan || '08.00 WIB s/d Selesai'
@@ -395,12 +397,59 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
     pengeluaranRiil,
   ]);
 
+  // Cross-account daily schedule conflict prevention (max 1 trip per employee per day)
+  const [busySchedule, setBusySchedule] = useState<BusyScheduleEntry[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const endDate = tanggalKembali < tanggalBerangkat ? tanggalBerangkat : tanggalKembali;
+    api
+      .getBusySchedule(tanggalBerangkat, endDate, initialSpj?.id)
+      .then((res) => {
+        if (active) setBusySchedule(res.busy || []);
+      })
+      .catch(() => {
+        if (active) setBusySchedule([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tanggalBerangkat, tanggalKembali, initialSpj?.id]);
+
+  const getConflictForPegawai = (peg: Pick<Pegawai, 'nama' | 'nip'>): BusyScheduleEntry | null => {
+    return (
+      busySchedule.find((entry) =>
+        isSameEmployee(peg, { nama: entry.pegawaiNama, nip: entry.pegawaiNip })
+      ) || null
+    );
+  };
+
+  const selectedConflicts = useMemo(() => {
+    return selectedPegawai
+      .map((p) => ({ pegawai: p, conflict: getConflictForPegawai(p) }))
+      .filter((x): x is { pegawai: Pegawai; conflict: BusyScheduleEntry } => Boolean(x.conflict));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPegawai, busySchedule]);
+
   const toggleMasterPegawai = (peg: Pegawai) => {
+    const exists = selectedPegawai.some(
+      (p) => p.id === peg.id || p.nama.toLowerCase() === peg.nama.toLowerCase()
+    );
+    if (!exists) {
+      const conflict = getConflictForPegawai(peg);
+      if (conflict) {
+        setError(
+          `${peg.nama} tidak dapat dipilih karena sudah memiliki jadwal perjalanan dinas pada tanggal tersebut di ${conflict.bidangNama} (${conflict.peruntukan}).`
+        );
+        return;
+      }
+    }
+    setError('');
     setSelectedPegawai((prev) => {
-      const exists = prev.some(
+      const already = prev.some(
         (p) => p.id === peg.id || p.nama.toLowerCase() === peg.nama.toLowerCase()
       );
-      if (exists) {
+      if (already) {
         return prev.filter(
           (p) => p.id !== peg.id && p.nama.toLowerCase() !== peg.nama.toLowerCase()
         );
@@ -412,6 +461,14 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
   const handleQuickAddPegawai = async () => {
     const nama = quickNama.trim();
     if (!nama) return;
+    const conflict = getConflictForPegawai({ nama, nip: quickNip.trim() || '-' });
+    if (conflict) {
+      setError(
+        `${nama} tidak dapat ditambahkan karena sudah terjadwal pada tanggal tersebut di ${conflict.bidangNama} (${conflict.peruntukan}).`
+      );
+      return;
+    }
+    setError('');
     let newPeg: Pegawai = {
       id: `custom-${Date.now()}`,
       nama,
@@ -589,6 +646,18 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
     if (finalPegawai.length === 0) {
       setActiveTab('utama');
       setError('Masukkan minimal 1 nama pegawai yang ditugaskan.');
+      return;
+    }
+    const submitConflicts = finalPegawai
+      .map((p) => ({ p, c: getConflictForPegawai(p) }))
+      .filter((x): x is { p: Pegawai; c: BusyScheduleEntry } => Boolean(x.c));
+    if (submitConflicts.length > 0) {
+      setActiveTab('utama');
+      setError(
+        `Jadwal pegawai bertabrakan (maksimal 1×/hari lintas semua akun): ${submitConflicts
+          .map((x) => `${x.p.nama} — sudah terjadwal di ${x.c.bidangNama}`)
+          .join('; ')}. Hapus pegawai yang bentrok atau ubah tanggal perjalanan.`
+      );
       return;
     }
     if (!peruntukan.trim()) {
@@ -817,7 +886,10 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                       Nama Pegawai yang Ditugaskan
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Klik nama dari daftar {currentBidangName} atau ketik pegawai baru di bawah.
+                      Klik nama dari daftar {currentBidangName} atau ketik pegawai baru di bawah.{' '}
+                      <span className="text-[#1C7ED6] font-semibold">
+                        (Maks. 1× per hari lintas semua akun)
+                      </span>
                     </p>
                   </div>
                 </div>
@@ -842,8 +914,13 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && dropdownOpen && availablePegawai.length > 0) {
                           e.preventDefault();
-                          toggleMasterPegawai(availablePegawai[0]);
-                          setPegawaiQuery('');
+                          const firstAvailable = availablePegawai.find(
+                            (p) => !getConflictForPegawai(p)
+                          );
+                          if (firstAvailable) {
+                            toggleMasterPegawai(firstAvailable);
+                            setPegawaiQuery('');
+                          }
                         }
                       }}
                       placeholder="Ketik nama / NIP / jabatan pegawai untuk mencari, lalu klik nama..."
@@ -933,18 +1010,28 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                             (sp) =>
                               sp.id === p.id || sp.nama.toLowerCase() === p.nama.toLowerCase()
                           );
+                          const conflict = getConflictForPegawai(p);
+                          const isBlocked = Boolean(conflict) && !checked;
                           return (
                             <button
                               key={p.id}
                               type="button"
+                              disabled={isBlocked}
                               onClick={() => {
                                 toggleMasterPegawai(p);
-                                if (!checked) setPegawaiQuery('');
+                                if (!checked && !conflict) setPegawaiQuery('');
                               }}
-                              className={`w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 transition cursor-pointer ${
-                                checked
-                                  ? 'bg-[#EAF6FF] text-[#0F172A]'
-                                  : 'bg-white hover:bg-[#F8FBFF] text-[#1E293B]'
+                              title={
+                                conflict
+                                  ? `Sudah terjadwal di ${conflict.bidangNama}: ${conflict.peruntukan}`
+                                  : undefined
+                              }
+                              className={`w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 transition ${
+                                isBlocked
+                                  ? 'bg-rose-50/60 text-slate-400 cursor-not-allowed'
+                                  : checked
+                                    ? 'bg-[#EAF6FF] text-[#0F172A] cursor-pointer'
+                                    : 'bg-white hover:bg-[#F8FBFF] text-[#1E293B] cursor-pointer'
                               }`}
                             >
                               <div className="min-w-0">
@@ -956,24 +1043,35 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                                   {p.pangkat && p.pangkat !== '-' ? ` • ${p.pangkat}` : ''}
                                   {p.nip && p.nip !== '-' ? ` • NIP. ${p.nip}` : ''}
                                 </div>
-                              </div>
-                              <span
-                                className={`shrink-0 px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 ${
-                                  checked
-                                    ? 'bg-[#4FB6F8] text-white'
-                                    : 'bg-[#F4F8FD] text-[#1C7ED6]'
-                                }`}
-                              >
-                                {checked ? (
-                                  <>
-                                    <CheckCircle2 className="w-3.5 h-3.5" /> Terpilih
-                                  </>
-                                ) : (
-                                  <>
-                                    <Plus className="w-3.5 h-3.5" /> Pilih
-                                  </>
+                                {conflict && (
+                                  <div className="text-[11px] font-semibold text-rose-600 truncate mt-0.5">
+                                    Terjadwal di {conflict.bidangNama} ({conflict.tempatTujuan})
+                                  </div>
                                 )}
-                              </span>
+                              </div>
+                              {isBlocked ? (
+                                <span className="shrink-0 px-3 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 flex items-center gap-1">
+                                  <AlertTriangle className="w-3 h-3" /> Sudah Ada Jadwal
+                                </span>
+                              ) : (
+                                <span
+                                  className={`shrink-0 px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 ${
+                                    checked
+                                      ? 'bg-[#4FB6F8] text-white'
+                                      : 'bg-[#F4F8FD] text-[#1C7ED6]'
+                                  }`}
+                                >
+                                  {checked ? (
+                                    <>
+                                      <CheckCircle2 className="w-3.5 h-3.5" /> Terpilih
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Plus className="w-3.5 h-3.5" /> Pilih
+                                    </>
+                                  )}
+                                </span>
+                              )}
                             </button>
                           );
                         })}
@@ -1103,19 +1201,42 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                       </button>
                     )}
                   </div>
+                  {selectedConflicts.length > 0 && (
+                    <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <div>
+                        <strong>Jadwal Bentrok pada {formatHariTanggalID(tanggalBerangkat)}!</strong>{' '}
+                        {selectedConflicts.map((x) => x.pegawai.nama).join(', ')} sudah terjadwal di
+                        SPPD lain pada tanggal ini. Hapus nama yang bentrok atau ubah tanggal.
+                      </div>
+                    </div>
+                  )}
                   <div className="rounded-2xl border border-slate-100 divide-y divide-slate-100 overflow-hidden bg-[#F8FBFF]">
-                    {selectedPegawai.map((p, idx) => (
+                    {selectedPegawai.map((p, idx) => {
+                      const pegConflict = getConflictForPegawai(p);
+                      return (
                       <div
                         key={`${p.id}-${idx}`}
-                        className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs"
+                        className={`flex items-center justify-between gap-3 px-4 py-2.5 text-xs ${
+                          pegConflict ? 'bg-rose-50/80' : ''
+                        }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <span className="w-6 h-6 rounded-full bg-[#4FB6F8] text-white font-extrabold text-[11px] flex items-center justify-center shrink-0">
+                          <span
+                            className={`w-6 h-6 rounded-full text-white font-extrabold text-[11px] flex items-center justify-center shrink-0 ${
+                              pegConflict ? 'bg-rose-500' : 'bg-[#4FB6F8]'
+                            }`}
+                          >
                             {idx + 1}
                           </span>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="font-bold text-[#1E293B] truncate">{p.nama}</span>
+                              {pegConflict && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
+                                  Bentrok • {pegConflict.bidangNama}
+                                </span>
+                              )}
                               <span
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                   idx === 0
@@ -1167,7 +1288,8 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                           </button>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Lock, User, ShieldCheck, ArrowRight, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
 import { api } from '../utils/api';
 import type { UserSession } from '../types';
+import { AnimatedLogo } from './AnimatedLogo';
 
 interface LoginScreenProps {
   onLoginSuccess: (user: UserSession) => void;
@@ -98,11 +99,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         </div>
 
         <div className="my-8 flex flex-col items-center text-center max-w-md mx-auto">
-          <img
-            src="/logo-sitransisi.png"
-            alt="SITRANSISI — Sistem Informasi Transparansi Administrasi"
-            className="w-60 sm:w-72 h-auto object-contain drop-shadow-[0_10px_24px_rgba(15,23,42,0.08)]"
-          />
+          <AnimatedLogo size="lg" />
           <p className="text-sm text-slate-500 mt-5 leading-relaxed">
             Buat 7 berkas resmi SPJ SPPD (Surat Tugas, Blangko SPD, Tanda Terima, Rincian Biaya,
             Surat Pernyataan, Laporan Hasil, &amp; Foto Kegiatan) hanya dengan sekali input.

@@ -20,15 +20,45 @@ import {
   SlidersHorizontal,
   Sparkles,
   Camera,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import type { BidangId, MasterData, SpjRecord, UserSession } from './types';
 import { api } from './utils/api';
 import { formatHariTanggalID, formatRupiah, hitungTotalBiaya } from './utils/format';
 import { LoginScreen } from './components/LoginScreen';
 import { HeroBannerIllustration, UserAvatar } from './components/Mascot';
+import { AnimatedLogo } from './components/AnimatedLogo';
+import { DashboardCalendarClock } from './components/DashboardCalendarClock';
 import { SpjFormModal } from './components/SpjFormModal';
 import { SpjDocuments } from './components/SpjDocuments';
 import { MasterDataView } from './components/MasterDataView';
+
+const BULAN_NAMA_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+function getMonthKey(dateStr?: string): string {
+  const s = String(dateStr || '').slice(0, 7);
+  return /^\d{4}-\d{2}$/.test(s) ? s : '0000-00';
+}
+
+function formatMonthLabel(monthKey: string): string {
+  if (!/^\d{4}-\d{2}$/.test(monthKey) || monthKey === '0000-00') return 'Tanggal Belum Diatur';
+  const [y, m] = monthKey.split('-').map(Number);
+  return `${BULAN_NAMA_ID[m - 1] || 'Bulan'} ${y}`;
+}
 
 type MainView = 'beranda' | 'arsip' | 'master' | 'form' | 'dokumen';
 type StatusFilter = 'all' | 'proses' | 'terverifikasi' | 'srikandi';
@@ -43,18 +73,18 @@ export default function App() {
   const [view, setView] = useState<MainView>('beranda');
   const [selectedSpj, setSelectedSpj] = useState<SpjRecord | null>(null);
   const [editingSpj, setEditingSpj] = useState<SpjRecord | null>(null);
+  const [prefillDate, setPrefillDate] = useState<string | undefined>(undefined);
 
   const [filterBidang, setFilterBidang] = useState<string>('all');
+  const [monthFilter, setMonthFilter] = useState<string>('all');
+  const [collapsedMonths, setCollapsedMonths] = useState<Record<string, boolean>>({});
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const loadAppData = useCallback(async (bidangFilter?: string) => {
+  const loadAppData = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [mRes, sRes] = await Promise.all([
-        api.getMaster(),
-        api.getSpjList(bidangFilter),
-      ]);
+      const [mRes, sRes] = await Promise.all([api.getMaster(), api.getSpjList('all')]);
       setMaster(mRes);
       setSpjList(sRes.spjList);
     } catch (err) {
@@ -74,10 +104,9 @@ export default function App() {
 
   useEffect(() => {
     if (user) {
-      const elevated = user.role === 'super_admin' || user.role === 'admin_sekretariat';
-      loadAppData(elevated ? filterBidang : undefined);
+      loadAppData();
     }
-  }, [user, filterBidang, loadAppData]);
+  }, [user, loadAppData]);
 
   const handleLogout = async () => {
     await api.logout();
@@ -86,6 +115,9 @@ export default function App() {
     setSpjList([]);
     setSelectedSpj(null);
     setEditingSpj(null);
+    setPrefillDate(undefined);
+    setFilterBidang('all');
+    setMonthFilter('all');
     setView('beranda');
   };
 
@@ -99,14 +131,16 @@ export default function App() {
     }
   };
 
-  const openCreatePage = () => {
+  const openCreatePage = (dateISO?: string) => {
     setEditingSpj(null);
+    setPrefillDate(typeof dateISO === 'string' ? dateISO : undefined);
     setView('form');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const openEditPage = (spj: SpjRecord) => {
     setEditingSpj(spj);
+    setPrefillDate(undefined);
     setView('form');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -117,9 +151,42 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // SPJs strictly scoped to the currently logged-in account (for Dashboard Calendar marking)
+  const accountOwnSpjList = useMemo(() => {
+    if (!user) return [];
+    if (user.role === 'super_admin') {
+      return spjList.filter((s) => s.createdBy === user.nama);
+    }
+    return spjList.filter((s) => s.bidangId === user.bidangId);
+  }, [spjList, user]);
+
+  // SPJs scoped by bidang filter (for Admin / Sekretariat switching bidang tabs)
+  const bidangScopedSpj = useMemo(() => {
+    if (!user) return [];
+    const elevated = user.role === 'super_admin' || user.role === 'admin_sekretariat';
+    if (!elevated || filterBidang === 'all') return spjList;
+    return spjList.filter((s) => s.bidangId === filterBidang);
+  }, [spjList, user, filterBidang]);
+
+  // Available months from currently scoped SPJs (sorted newest month first)
+  const availableMonths = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of bidangScopedSpj) {
+      const mk = getMonthKey(s.tanggalBerangkat || s.tanggalSurat);
+      counts.set(mk, (counts.get(mk) || 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([key, count]) => ({ key, label: formatMonthLabel(key), count }));
+  }, [bidangScopedSpj]);
+
   const filteredSpj = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return spjList.filter((s) => {
+    return bidangScopedSpj.filter((s) => {
+      if (monthFilter !== 'all') {
+        const mk = getMonthKey(s.tanggalBerangkat || s.tanggalSurat);
+        if (mk !== monthFilter) return false;
+      }
       if (statusFilter === 'terverifikasi' && s.statusVerifikasi !== 'terverifikasi') return false;
       if (
         statusFilter === 'srikandi' &&
@@ -144,27 +211,51 @@ export default function App() {
         names.includes(q)
       );
     });
-  }, [spjList, searchQuery, statusFilter]);
+  }, [bidangScopedSpj, monthFilter, searchQuery, statusFilter]);
+
+  // Group filtered SPJs by month (newest month first, newest date first inside each month)
+  const groupedSpjByMonth = useMemo(() => {
+    const map = new Map<string, SpjRecord[]>();
+    for (const spj of filteredSpj) {
+      const mk = getMonthKey(spj.tanggalBerangkat || spj.tanggalSurat);
+      const arr = map.get(mk) || [];
+      arr.push(spj);
+      map.set(mk, arr);
+    }
+    return [...map.entries()]
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([key, items]) => {
+        const sortedItems = [...items].sort((a, b) =>
+          (b.tanggalBerangkat || b.createdAt).localeCompare(a.tanggalBerangkat || a.createdAt)
+        );
+        const totalBiayaBulan = sortedItems.reduce(
+          (sum, item) => sum + hitungTotalBiaya(item).grandTotal,
+          0
+        );
+        return {
+          key,
+          label: formatMonthLabel(key),
+          items: sortedItems,
+          totalBiayaBulan,
+        };
+      });
+  }, [filteredSpj]);
 
   const stats = useMemo(() => {
-    const total = spjList.length;
-    const srikandiPending = spjList.filter(
+    const total = bidangScopedSpj.length;
+    const srikandiPending = bidangScopedSpj.filter(
       (s) => s.penandatanganId === 'bupati' && s.srikandiStatus !== 'selesai_tte'
     ).length;
-    const verified = spjList.filter((s) => s.statusVerifikasi === 'terverifikasi').length;
-    const totalDana = spjList.reduce((acc, s) => acc + hitungTotalBiaya(s).grandTotal, 0);
+    const verified = bidangScopedSpj.filter((s) => s.statusVerifikasi === 'terverifikasi').length;
+    const totalDana = bidangScopedSpj.reduce((acc, s) => acc + hitungTotalBiaya(s).grandTotal, 0);
     return { total, srikandiPending, verified, totalDana };
-  }, [spjList]);
+  }, [bidangScopedSpj]);
 
   if (checkingAuth) {
     return (
       <div className="min-h-screen bg-[#F4F8FD] flex items-center justify-center p-6">
         <div className="text-center">
-          <img
-            src="/logo-sitransisi.png"
-            alt="Logo SITRANSISI"
-            className="w-44 h-auto mx-auto object-contain animate-pulse"
-          />
+          <AnimatedLogo size="md" />
           <div className="font-bold text-sm text-slate-500 mt-4">Menyiapkan SITRANSISI...</div>
         </div>
       </div>
@@ -329,7 +420,7 @@ export default function App() {
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={openCreatePage}
+              onClick={() => openCreatePage()}
               className="soft-pill hidden sm:inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs shadow-[0_8px_20px_rgba(79,182,248,0.32)] cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -359,13 +450,16 @@ export default function App() {
             user={user}
             master={master}
             initialSpj={editingSpj}
+            initialDate={prefillDate}
             onClose={() => {
               setEditingSpj(null);
+              setPrefillDate(undefined);
               setView(selectedSpj ? 'dokumen' : 'beranda');
             }}
-            onMasterRefresh={() => loadAppData(isAdmin ? filterBidang : undefined)}
+            onMasterRefresh={() => loadAppData()}
             onSaved={(saved) => {
               setEditingSpj(null);
+              setPrefillDate(undefined);
               setSpjList((prev) => {
                 const exists = prev.some((x) => x.id === saved.id);
                 return exists
@@ -396,7 +490,7 @@ export default function App() {
           <MasterDataView
             user={user}
             master={master}
-            onRefresh={() => loadAppData(isAdmin ? filterBidang : undefined)}
+            onRefresh={() => loadAppData()}
           />
         ) : (
           <div className="space-y-6">
@@ -418,7 +512,7 @@ export default function App() {
                     </p>
                     <button
                       type="button"
-                      onClick={openCreatePage}
+                      onClick={() => openCreatePage()}
                       className="soft-pill inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-[#1E293B] font-bold text-xs sm:text-sm shadow-sm hover:bg-slate-50 cursor-pointer"
                     >
                       <Plus className="w-4 h-4 text-[#4FB6F8]" />
@@ -498,6 +592,16 @@ export default function App() {
               </div>
             )}
 
+            {/* Big Interactive Dashboard Calendar + Live Digital Clock (Account-Scoped) */}
+            {view === 'beranda' && (
+              <DashboardCalendarClock
+                user={user}
+                accountSpjList={accountOwnSpjList}
+                onOpenSpj={openDocumentPage}
+                onCreateOnDate={(dateISO) => openCreatePage(dateISO)}
+              />
+            )}
+
             {/* Search Pill Bar + Circular-Icon Category Pills (Signature look from reference!) */}
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-3">
@@ -513,7 +617,7 @@ export default function App() {
                 </div>
                 <button
                   type="button"
-                  onClick={openCreatePage}
+                  onClick={() => openCreatePage()}
                   className="soft-pill h-[50px] px-5 rounded-2xl bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-sm shadow-[0_8px_20px_rgba(79,182,248,0.3)] flex items-center gap-2 cursor-pointer"
                 >
                   <SlidersHorizontal className="w-4 h-4 sm:hidden" />
@@ -612,17 +716,53 @@ export default function App() {
               </div>
             </div>
 
+            {/* Month Filter Bar */}
+            {availableMonths.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-slate-400 mr-1 inline-flex items-center gap-1">
+                  <Calendar className="w-3.5 h-3.5 text-[#4FB6F8]" /> Filter Bulan:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMonthFilter('all')}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
+                    monthFilter === 'all'
+                      ? 'bg-[#0B2A4A] text-white shadow-sm'
+                      : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-100'
+                  }`}
+                >
+                  Semua Bulan ({bidangScopedSpj.length})
+                </button>
+                {availableMonths.map((m) => (
+                  <button
+                    key={m.key}
+                    type="button"
+                    onClick={() => setMonthFilter(m.key)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
+                      monthFilter === m.key
+                        ? 'bg-[#4FB6F8] text-white shadow-[0_6px_14px_rgba(79,182,248,0.3)]'
+                        : 'bg-white text-slate-600 hover:bg-[#EAF6FF] border border-slate-100'
+                    }`}
+                  >
+                    {m.label} ({m.count})
+                  </button>
+                ))}
+              </div>
+            )}
+
             {/* Section Title */}
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-[#1E293B]">
-                {view === 'arsip' ? 'Arsip Seluruh SPJ SPPD' : 'Daftar SPJ SPPD Terbaru'}
+                {view === 'arsip'
+                  ? 'Arsip SPJ SPPD per Bulan'
+                  : 'Daftar SPJ SPPD Dikelompokkan per Bulan'}
               </h3>
               <span className="text-xs font-semibold text-slate-400">
-                Menampilkan {filteredSpj.length} berkas
+                Menampilkan {filteredSpj.length} berkas dalam {groupedSpjByMonth.length} bulan
               </span>
             </div>
 
-            {/* SPJ Card Grid (Clean white cards with soft colored accent & progress bar) */}
+            {/* SPJ Cards Grouped by Month */}
             {filteredSpj.length === 0 ? (
               <div className="soft-card rounded-3xl p-10 text-center space-y-3">
                 <img
@@ -639,125 +779,177 @@ export default function App() {
                 </p>
                 <button
                   type="button"
-                  onClick={openCreatePage}
+                  onClick={() => openCreatePage()}
                   className="soft-pill inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#4FB6F8] text-white font-bold text-sm shadow-[0_10px_24px_rgba(79,182,248,0.35)] cursor-pointer"
                 >
                   <Plus className="w-4 h-4" /> Buat SPJ SPPD Sekarang
                 </button>
               </div>
             ) : (
-              <div className="grid md:grid-cols-2 gap-4">
-                {filteredSpj.map((spj) => {
-                  const totalBiaya = hitungTotalBiaya(spj).grandTotal;
-                  const meta = getCompletionMeta(spj);
+              <div className="space-y-6">
+                {groupedSpjByMonth.map((group) => {
+                  const isCollapsed = Boolean(collapsedMonths[group.key]);
                   return (
-                    <div
-                      key={spj.id}
-                      className="soft-card soft-card-hover rounded-3xl p-5 flex flex-col justify-between gap-4 border border-slate-100/80"
-                    >
-                      <div className="space-y-3">
-                        {/* Top row: Bidang pill + Status pill */}
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {getBidangPill(spj.bidangId)}
-                            <span
-                              className="text-[11px] font-bold px-3 py-1 rounded-full"
-                              style={{ backgroundColor: meta.softBg, color: meta.textColor }}
-                            >
-                              {meta.label}
-                            </span>
+                    <section key={group.key} className="space-y-3.5">
+                      {/* Month Group Header */}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCollapsedMonths((prev) => ({
+                            ...prev,
+                            [group.key]: !prev[group.key],
+                          }))
+                        }
+                        className="w-full soft-card rounded-2xl px-5 py-3.5 border border-slate-100/90 flex flex-wrap items-center justify-between gap-3 hover:border-[#4FB6F8]/50 transition cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="w-9 h-9 rounded-xl bg-[#EAF6FF] text-[#1C7ED6] flex items-center justify-center shrink-0">
+                            <Calendar className="w-4 h-4" />
+                          </span>
+                          <div className="text-left">
+                            <div className="font-extrabold text-sm sm:text-base text-[#1E293B]">
+                              {group.label}
+                            </div>
+                            <div className="text-[11px] font-semibold text-slate-400">
+                              {group.items.length} berkas SPPD • Total{' '}
+                              <span className="text-[#1C7ED6]">
+                                {formatRupiah(group.totalBiayaBulan)}
+                              </span>
+                            </div>
                           </div>
-                          <span className="text-[11px] font-semibold text-slate-400">
-                            {spj.nomorSPPD}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="px-3 py-1 rounded-full bg-[#F4F8FD] text-xs font-bold text-slate-600">
+                            {group.items.length} SPPD
+                          </span>
+                          <span className="w-8 h-8 rounded-full bg-[#F4F8FD] text-slate-500 flex items-center justify-center">
+                            {isCollapsed ? (
+                              <ChevronDown className="w-4 h-4" />
+                            ) : (
+                              <ChevronUp className="w-4 h-4" />
+                            )}
                           </span>
                         </div>
+                      </button>
 
-                        {/* Title */}
-                        <h4
-                          onClick={() => openDocumentPage(spj)}
-                          className="font-extrabold text-base text-[#1E293B] leading-snug hover:text-[#4FB6F8] transition cursor-pointer line-clamp-2"
-                        >
-                          {spj.peruntukan}
-                        </h4>
+                      {!isCollapsed && (
+                        <div className="grid md:grid-cols-2 gap-4">
+                          {group.items.map((spj) => {
+                            const totalBiaya = hitungTotalBiaya(spj).grandTotal;
+                            const meta = getCompletionMeta(spj);
+                            return (
+                              <div
+                                key={spj.id}
+                                className="soft-card soft-card-hover rounded-3xl p-5 flex flex-col justify-between gap-4 border border-slate-100/80"
+                              >
+                                <div className="space-y-3">
+                                  {/* Top row: Bidang pill + Status pill */}
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      {getBidangPill(spj.bidangId)}
+                                      <span
+                                        className="text-[11px] font-bold px-3 py-1 rounded-full"
+                                        style={{ backgroundColor: meta.softBg, color: meta.textColor }}
+                                      >
+                                        {meta.label}
+                                      </span>
+                                    </div>
+                                    <span className="text-[11px] font-semibold text-slate-400">
+                                      {spj.nomorSPPD}
+                                    </span>
+                                  </div>
 
-                        {/* Metadata rows */}
-                        <div className="space-y-1.5 text-xs text-slate-500">
-                          <div className="flex items-center gap-2">
-                            <Users className="w-3.5 h-3.5 text-[#7482D6] shrink-0" />
-                            <span className="truncate font-semibold text-slate-700">
-                              {spj.pegawai.map((p) => p.nama).join(', ')}
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                            <span className="inline-flex items-center gap-1.5">
-                              <Calendar className="w-3.5 h-3.5 text-[#53D3D1]" />
-                              {formatHariTanggalID(spj.tanggalBerangkat)} • {spj.jamPelaksanaan}
-                            </span>
-                            <span className="inline-flex items-center gap-1">
-                              <Camera className="w-3.5 h-3.5 text-[#F6B744]" />
-                              {spj.fotoKegiatan?.length || 0} Foto
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-400">
-                            <span>
-                              TTD ST:{' '}
-                              <strong className="text-slate-600">
-                                {getPenandatanganLabel(spj.penandatanganId)}
-                              </strong>
-                            </span>
-                            <span>
-                              Tujuan: <strong className="text-slate-600">{spj.tempatTujuan}</strong>
-                            </span>
-                            <span>
-                              Biaya:{' '}
-                              <strong className="text-[#1C7ED6]">{formatRupiah(totalBiaya)}</strong>
-                            </span>
-                          </div>
+                                  {/* Title */}
+                                  <h4
+                                    onClick={() => openDocumentPage(spj)}
+                                    className="font-extrabold text-base text-[#1E293B] leading-snug hover:text-[#4FB6F8] transition cursor-pointer line-clamp-2"
+                                  >
+                                    {spj.peruntukan}
+                                  </h4>
+
+                                  {/* Metadata rows */}
+                                  <div className="space-y-1.5 text-xs text-slate-500">
+                                    <div className="flex items-center gap-2">
+                                      <Users className="w-3.5 h-3.5 text-[#7482D6] shrink-0" />
+                                      <span className="truncate font-semibold text-slate-700">
+                                        {spj.pegawai.map((p) => p.nama).join(', ')}
+                                      </span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                                      <span className="inline-flex items-center gap-1.5">
+                                        <Calendar className="w-3.5 h-3.5 text-[#53D3D1]" />
+                                        {formatHariTanggalID(spj.tanggalBerangkat)} • {spj.jamPelaksanaan}
+                                      </span>
+                                      <span className="inline-flex items-center gap-1">
+                                        <Camera className="w-3.5 h-3.5 text-[#F6B744]" />
+                                        {spj.fotoKegiatan?.length || 0} Foto
+                                      </span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-400">
+                                      <span>
+                                        TTD ST:{' '}
+                                        <strong className="text-slate-600">
+                                          {getPenandatanganLabel(spj.penandatanganId)}
+                                        </strong>
+                                      </span>
+                                      <span>
+                                        Tujuan: <strong className="text-slate-600">{spj.tempatTujuan}</strong>
+                                      </span>
+                                      <span>
+                                        Biaya:{' '}
+                                        <strong className="text-[#1C7ED6]">{formatRupiah(totalBiaya)}</strong>
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  {/* Progress Bar */}
+                                  <div className="pt-1">
+                                    <div className="flex items-center justify-between text-[11px] font-bold mb-1">
+                                      <span className="text-slate-400">Kelengkapan Berkas</span>
+                                      <span style={{ color: meta.textColor }}>{meta.pct}%</span>
+                                    </div>
+                                    <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                                      <div
+                                        className={`h-full rounded-full bg-gradient-to-r ${meta.cardGradient}`}
+                                        style={{ width: `${meta.pct}%` }}
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Card Footer Actions */}
+                                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => openDocumentPage(spj)}
+                                    className="soft-pill flex-1 py-2.5 px-4 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs shadow-[0_6px_16px_rgba(79,182,248,0.28)] flex items-center justify-center gap-1.5 cursor-pointer"
+                                  >
+                                    <Printer className="w-3.5 h-3.5" />
+                                    Buka &amp; Cetak 7 Berkas
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditPage(spj)}
+                                    className="w-9 h-9 rounded-full bg-[#F4F8FD] hover:bg-[#EAF6FF] text-slate-600 hover:text-[#1C7ED6] flex items-center justify-center transition cursor-pointer"
+                                    title="Edit SPJ"
+                                  >
+                                    <Edit3 className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteSpj(spj)}
+                                    className="w-9 h-9 rounded-full bg-[#F4F8FD] hover:bg-rose-50 text-slate-500 hover:text-rose-500 flex items-center justify-center transition cursor-pointer"
+                                    title="Hapus SPJ"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
-
-                        {/* Progress Bar (matching mockup's "Completed 70%" bar) */}
-                        <div className="pt-1">
-                          <div className="flex items-center justify-between text-[11px] font-bold mb-1">
-                            <span className="text-slate-400">Kelengkapan Berkas</span>
-                            <span style={{ color: meta.textColor }}>{meta.pct}%</span>
-                          </div>
-                          <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                            <div
-                              className={`h-full rounded-full bg-gradient-to-r ${meta.cardGradient}`}
-                              style={{ width: `${meta.pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Card Footer Actions */}
-                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openDocumentPage(spj)}
-                          className="soft-pill flex-1 py-2.5 px-4 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs shadow-[0_6px_16px_rgba(79,182,248,0.28)] flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          Buka &amp; Cetak 7 Berkas
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openEditPage(spj)}
-                          className="w-9 h-9 rounded-full bg-[#F4F8FD] hover:bg-[#EAF6FF] text-slate-600 hover:text-[#1C7ED6] flex items-center justify-center transition cursor-pointer"
-                          title="Edit SPJ"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteSpj(spj)}
-                          className="w-9 h-9 rounded-full bg-[#F4F8FD] hover:bg-rose-50 text-slate-500 hover:text-rose-500 flex items-center justify-center transition cursor-pointer"
-                          title="Hapus SPJ"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
+                      )}
+                    </section>
                   );
                 })}
               </div>
@@ -771,7 +963,7 @@ export default function App() {
         {[
           { id: 'beranda', label: 'Beranda', icon: Home, onClick: () => { setSelectedSpj(null); setView('beranda'); } },
           { id: 'arsip', label: 'Arsip', icon: FolderOpen, onClick: () => { setSelectedSpj(null); setView('arsip'); } },
-          { id: 'form', label: 'Buat SPJ', icon: Plus, onClick: openCreatePage },
+          { id: 'form', label: 'Buat SPJ', icon: Plus, onClick: () => openCreatePage() },
           { id: 'master', label: 'Master', icon: Database, onClick: () => { setSelectedSpj(null); setView('master'); } },
         ].map((nav) => {
           const Icon = nav.icon;

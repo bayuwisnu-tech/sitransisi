@@ -33,6 +33,94 @@
   transform: scale(0.98);
 }
 
+/* Smooth animated SITRANSISI brand logo keyframes */
+@keyframes sitransisi-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translateY(-7px) rotate(0.8deg) scale(1.018);
+  }
+}
+
+@keyframes sitransisi-shimmer {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  55% {
+    transform: translateX(180%) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(180%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes sitransisi-pulse-ring {
+  0%, 100% {
+    transform: scale(0.94);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.7;
+  }
+}
+
+@keyframes sitransisi-dash-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+@keyframes sitransisi-chevron-move {
+  0%, 100% {
+    transform: translateX(0px);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateX(6px);
+    opacity: 1;
+  }
+}
+
+.animate-sitransisi-float {
+  animation: sitransisi-float 4.2s ease-in-out infinite;
+}
+
+.animate-sitransisi-shimmer {
+  animation: sitransisi-shimmer 3.8s ease-in-out infinite;
+}
+
+.animate-sitransisi-pulse-ring {
+  animation: sitransisi-pulse-ring 4.6s ease-in-out infinite;
+}
+
+.animate-sitransisi-dash {
+  background-size: 200% 100%;
+  animation: sitransisi-dash-flow 3.2s linear infinite;
+}
+
+.animate-sitransisi-chevron-1 {
+  animation: sitransisi-chevron-move 1.8s ease-in-out infinite;
+}
+
+.animate-sitransisi-chevron-2 {
+  animation: sitransisi-chevron-move 1.8s ease-in-out 0.25s infinite;
+}
+
+.animate-sitransisi-chevron-3 {
+  animation: sitransisi-chevron-move 1.8s ease-in-out 0.5s infinite;
+}
+
 /* ====================================================================== */
 /* EXACT 1:1 A4 PAPER ENGINE (WYSIWYG Screen Preview = Exact A4 Print!)   */
 /* ====================================================================== */

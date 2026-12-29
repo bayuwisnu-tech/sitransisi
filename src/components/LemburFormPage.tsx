@@ -1062,7 +1062,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                 <input
                   type="number"
                   min={0}
-                  step={1000}
+                  step="any"
                   value={uangMakanDefault}
                   onChange={(e) => {
                     const val = Number(e.target.value) || 0;
@@ -1117,7 +1117,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                           <input
                             type="number"
                             min={0}
-                            step={1000}
+                            step="any"
                             value={row.pegawai.uangMakan}
                             onChange={(e) =>
                               setPegawaiList((prev) =>

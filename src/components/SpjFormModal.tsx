@@ -1999,7 +1999,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                 <input
                   type="number"
                   min={0}
-                  step={5000}
+                  step="any"
                   value={uangHarianPerOrang}
                   onChange={(e) => {
                     setUangHarianPerOrang(Number(e.target.value));
@@ -2015,7 +2015,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                 <input
                   type="number"
                   min={0}
-                  step={5000}
+                  step="any"
                   value={transportTotal}
                   onChange={(e) => setTransportTotal(Number(e.target.value))}
                   className={inputCls}
@@ -2028,7 +2028,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                 <input
                   type="number"
                   min={0}
-                  step={5000}
+                  step="any"
                   value={representasi}
                   onChange={(e) => setRepresentasi(Number(e.target.value))}
                   className={inputCls}
@@ -2041,7 +2041,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                 <input
                   type="number"
                   min={0}
-                  step={10000}
+                  step="any"
                   value={penginapanPerMalam}
                   onChange={(e) => setPenginapanPerMalam(Number(e.target.value))}
                   className={inputCls}

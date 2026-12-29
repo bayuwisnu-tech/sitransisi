@@ -620,7 +620,7 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
                       <input
                         type="number"
                         min={0}
-                        step={1000}
+                        step="any"
                         value={row.jumlah}
                         onChange={(e) =>
                           setRincianBelanja((prev) =>

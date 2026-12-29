@@ -13,7 +13,7 @@
   }
 }
 
-/* Soft modern card elevation matching reference design */
+/* Soft modern card elevation */
 .soft-card {
   background: #ffffff;
   box-shadow: 0 10px 30px rgba(30, 64, 115, 0.06);
@@ -33,28 +33,72 @@
   transform: scale(0.98);
 }
 
+/* ====================================================================== */
+/* EXACT 1:1 A4 PAPER ENGINE (WYSIWYG Screen Preview = Exact A4 Print!)   */
+/* ====================================================================== */
+
+.a4-viewport {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+
+.a4-page {
+  width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto 24px auto;
+  background: #ffffff;
+  color: #000000;
+  box-sizing: border-box;
+  box-shadow: 0 10px 32px rgba(15, 23, 42, 0.12);
+  border: 1px solid #e2e8f0;
+  position: relative;
+}
+
+.a4-page-landscape {
+  width: 297mm;
+  min-height: 210mm;
+  margin: 0 auto 24px auto;
+  background: #ffffff;
+  color: #000000;
+  box-sizing: border-box;
+  box-shadow: 0 10px 32px rgba(15, 23, 42, 0.12);
+  border: 1px solid #e2e8f0;
+  position: relative;
+}
+
+.a4-flow-page {
+  width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto 24px auto;
+  background: #ffffff;
+  color: #000000;
+  box-sizing: border-box;
+  box-shadow: 0 10px 32px rgba(15, 23, 42, 0.12);
+  border: 1px solid #e2e8f0;
+  position: relative;
+}
+
+/* Document typography classes */
 .paper-sheet {
   font-family: 'Times New Roman', Times, Georgia, serif;
   color: #000000;
-  background: #ffffff;
-  line-height: 1.42;
-  font-size: 11pt;
+  line-height: 1.38;
+  font-size: 10.5pt;
 }
 
 .paper-st {
   font-family: 'Bookman Old Style', 'URW Bookman', Georgia, 'Times New Roman', serif;
   color: #000000;
-  background: #ffffff;
-  line-height: 1.42;
-  font-size: 10.5pt;
+  line-height: 1.38;
+  font-size: 10pt;
 }
 
 .paper-excel {
   font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
   color: #000000;
-  background: #ffffff;
-  line-height: 1.35;
-  font-size: 10.5pt;
+  line-height: 1.32;
+  font-size: 10pt;
 }
 
 .paper-sheet table,
@@ -67,58 +111,117 @@
   border-top: 3px solid #000000;
   border-bottom: 1px solid #000000;
   height: 5px;
-  margin-top: 6px;
-  margin-bottom: 12px;
+  margin-top: 5px;
+  margin-bottom: 10px;
 }
 
 .kop-divider-single {
   border-top: 3.5px solid #000000;
   height: 2px;
-  margin-top: 6px;
+  margin-top: 5px;
   margin-bottom: 10px;
 }
 
-/* Print-ready official A4 Tata Naskah Dinas output */
-@media print {
-  @page {
-    size: A4 portrait;
-    margin: 12mm 14mm 12mm 14mm;
-  }
+/* Named print pages: Portrait A4 default, Landscape A4 for Tanda Terima */
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
 
-  html, body {
+@page a4-portrait {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@page a4-landscape {
+  size: A4 landscape;
+  margin: 0;
+}
+
+@page a4-flow {
+  size: A4 portrait;
+  margin: 16mm 18mm 16mm 18mm;
+}
+
+@media print {
+  html,
+  body,
+  #root {
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .no-print {
     display: none !important;
   }
 
-  .print-only-container {
-    box-shadow: none !important;
-    border: none !important;
-    padding: 0 !important;
+  .print-reset-layout {
+    display: block !important;
     margin: 0 !important;
-    background: #ffffff !important;
-    max-width: none !important;
+    padding: 0 !important;
     width: 100% !important;
+    max-width: none !important;
+    gap: 0 !important;
   }
 
-  .print-page {
-    box-shadow: none !important;
+  .a4-viewport {
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .a4-page {
+    page: a4-portrait;
+    width: 210mm !important;
+    min-height: 295mm !important;
+    height: auto !important;
+    margin: 0 !important;
     border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .a4-page-landscape {
+    page: a4-landscape;
+    width: 297mm !important;
+    min-height: 208mm !important;
+    height: auto !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .a4-flow-page {
+    page: a4-flow;
+    width: auto !important;
+    min-height: 0 !important;
+    height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
-    page-break-after: always;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
     break-after: page;
+    page-break-after: always;
   }
 
-  .print-page:last-child {
-    page-break-after: auto;
-    break-after: auto;
+  .a4-page:last-child,
+  .a4-page-landscape:last-child,
+  .a4-flow-page:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
   }
 }

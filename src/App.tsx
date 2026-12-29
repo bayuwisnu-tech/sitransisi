@@ -247,7 +247,7 @@ export default function App() {
           : '#4FB6F8';
 
   return (
-    <div className="min-h-screen w-full bg-[#F4F8FD] text-[#1E293B] flex flex-col pb-24 md:pb-10 print:bg-white print:pb-0">
+    <div className="min-h-screen w-full bg-[#F4F8FD] text-[#1E293B] flex flex-col pb-24 md:pb-10 print-reset-layout print:bg-white print:pb-0">
       {/* Clean Full-Width Sticky Header (No outer frame!) */}
       <header className="no-print sticky top-0 z-30 w-full bg-white/95 backdrop-blur-md border-b border-slate-100/90 px-4 sm:px-8 lg:px-10 py-3.5">
         <div className="flex items-center justify-between gap-4">
@@ -340,7 +340,7 @@ export default function App() {
       </header>
 
       {/* Main Content Area (Full Width, Airy Spacing) */}
-      <main className="flex-1 w-full px-4 sm:px-8 lg:px-10 py-6 print:p-0">
+      <main className="flex-1 w-full px-4 sm:px-8 lg:px-10 py-6 print-reset-layout print:p-0">
         {!master || loadingData ? (
           <div className="py-20 text-center text-sm font-semibold text-slate-400">
             Memuat data administrasi SPJ...

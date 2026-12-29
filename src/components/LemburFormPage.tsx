@@ -28,6 +28,7 @@ import type {
   UserSession,
 } from '../types';
 import {
+  analisisJadwalLembur,
   formatHariTanggalID,
   formatRupiah,
   getDefaultTarifLemburByPangkat,
@@ -110,6 +111,20 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
   const [kodeRekening, setKodeRekening] = useState(
     initialLembur?.kodeRekening || '2.15.01.2.06.09.5.1.02.02.01.0071'
   );
+  const [tanggalMerah, setTanggalMerah] = useState<boolean>(
+    initialLembur?.tanggalMerah ?? false
+  );
+  const [pakaiTarifLibur2x, setPakaiTarifLibur2x] = useState<boolean>(() => {
+    if (initialLembur?.pakaiTarifLibur2x !== undefined) return initialLembur.pakaiTarifLibur2x;
+    return true; // Default 2x saat Sabtu/Minggu/Tanggal Merah (bisa dipilih 1x hari biasa)
+  });
+  const [pakaiUangMakan, setPakaiUangMakan] = useState<boolean>(() => {
+    if (initialLembur?.pakaiUangMakan !== undefined) return initialLembur.pakaiUangMakan;
+    return (initialLembur?.pegawai || []).some((p) => (Number(p.uangMakan) || 0) > 0);
+  });
+  const [uangMakanDefault, setUangMakanDefault] = useState<number>(
+    initialLembur?.uangMakanDefault ?? 35000
+  );
   const [pakaiPph, setPakaiPph] = useState(initialLembur?.pakaiPph ?? false);
 
   const [dasarSuratList, setDasarSuratList] = useState<string[]>(() => {
@@ -119,8 +134,17 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
   const [newDasar, setNewDasar] = useState('');
 
   const jumlahHari = hitungLamaHari(tanggalMulai, tanggalSelesai);
-  const jamPerHari = hitungDurasiJam(jamMulai, jamSelesai);
-  const defaultTotalJam = Math.max(1, Math.round(jumlahHari * jamPerHari));
+  const jadwalInfo = useMemo(
+    () => analisisJadwalLembur(tanggalMulai, tanggalSelesai, tanggalMerah),
+    [tanggalMulai, tanggalSelesai, tanggalMerah]
+  );
+  const activeMultiplier: 1 | 2 = jadwalInfo.adaHariLibur && pakaiTarifLibur2x ? 2 : 1;
+  const rawJamPerHari = hitungDurasiJam(jamMulai, jamSelesai);
+  const jamPerHari = Math.min(rawJamPerHari, jadwalInfo.maxJamHariPertama);
+  const defaultTotalJam = Math.max(
+    1,
+    Math.min(Math.round(jumlahHari * rawJamPerHari * 10) / 10, jadwalInfo.maxTotalJam)
+  );
 
   const [pegawaiList, setPegawaiList] = useState<LemburPegawaiItem[]>(
     initialLembur?.pegawai || []
@@ -157,12 +181,12 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
   }, [master.pegawai, pegQuery]);
 
   const toLemburPegawai = (p: Pegawai): LemburPegawaiItem => {
-    const def = getDefaultTarifLemburByPangkat(p.pangkat);
+    const def = getDefaultTarifLemburByPangkat(p.pangkat, activeMultiplier);
     return {
       ...p,
       jumlahJam: defaultTotalJam,
       tarifPerJam: def.tarifPerJam,
-      uangMakan: jamPerHari >= 2 ? def.uangMakanPerHari * jumlahHari : 0,
+      uangMakan: pakaiUangMakan ? uangMakanDefault * jumlahHari : 0,
       pphPersen: def.pphPersen,
     };
   };
@@ -177,18 +201,50 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
     });
   };
 
-  const syncAllJamDanMakan = () => {
+  const syncAllJamDanTarif = (
+    overrideMultiplier?: 1 | 2,
+    overridePakaiMakan?: boolean,
+    overrideNominalMakan?: number
+  ) => {
+    const mult = overrideMultiplier ?? activeMultiplier;
+    const useMakan = overridePakaiMakan ?? pakaiUangMakan;
+    const nominalMakan = overrideNominalMakan ?? uangMakanDefault;
     setPegawaiList((prev) =>
       prev.map((p) => {
-        const def = getDefaultTarifLemburByPangkat(p.pangkat);
+        const def = getDefaultTarifLemburByPangkat(p.pangkat, mult);
         return {
           ...p,
-          jumlahJam: defaultTotalJam,
-          uangMakan: jamPerHari >= 2 ? def.uangMakanPerHari * jumlahHari : 0,
+          jumlahJam: Math.min(defaultTotalJam, jadwalInfo.maxTotalJam),
+          tarifPerJam: def.tarifPerJam,
+          uangMakan: useMakan ? nominalMakan * jumlahHari : 0,
+          pphPersen: def.pphPersen,
         };
       })
     );
   };
+
+  // Otomatis sesuaikan batas maksimal jam & tarif ketika tanggal / tanggal merah / opsi 2x berubah (pada form baru atau setelah diubah user)
+  const didMountRef = useRef(false);
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    setPegawaiList((prev) =>
+      prev.map((p) => {
+        const def = getDefaultTarifLemburByPangkat(p.pangkat, activeMultiplier);
+        return {
+          ...p,
+          jumlahJam: Math.min(
+            Math.max(1, Math.min(p.jumlahJam || defaultTotalJam, jadwalInfo.maxTotalJam)),
+            jadwalInfo.maxTotalJam
+          ),
+          tarifPerJam: def.tarifPerJam,
+          uangMakan: pakaiUangMakan ? uangMakanDefault * jumlahHari : 0,
+        };
+      })
+    );
+  }, [tanggalMulai, tanggalSelesai, tanggalMerah, activeMultiplier, pakaiUangMakan, uangMakanDefault, jumlahHari, jadwalInfo.maxTotalJam, defaultTotalJam]);
 
   const calc = useMemo(
     () => hitungBiayaLembur({ pegawai: pegawaiList, pakaiPph }),
@@ -234,6 +290,14 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
       setError('Isi uraian / peruntukan lembur terlebih dahulu.');
       return;
     }
+    const overLimit = pegawaiList.find((p) => (Number(p.jumlahJam) || 0) > jadwalInfo.maxTotalJam);
+    if (overLimit) {
+      setStep('tarif');
+      setError(
+        `Jam lembur ${overLimit.nama} (${overLimit.jumlahJam} jam) melebihi batas maksimal ${jadwalInfo.jenisLabel} (${jadwalInfo.batasJamLabel}).`
+      );
+      return;
+    }
     const payload: Partial<LemburRecord> = {
       bidangId,
       nomorSPT: nomorSPT.trim(),
@@ -250,6 +314,10 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
       dasarSuratList: dasarSuratList.map((d) => d.trim()).filter(Boolean),
       subKegiatan: subKegiatan.trim() || bidangObj.subKegiatan,
       kodeRekening: kodeRekening.trim(),
+      tanggalMerah,
+      pakaiTarifLibur2x: jadwalInfo.adaHariLibur && pakaiTarifLibur2x,
+      pakaiUangMakan,
+      uangMakanDefault: pakaiUangMakan ? uangMakanDefault : 0,
       pakaiPph,
       pegawai: pegawaiList,
       fotoLembur,
@@ -531,13 +599,66 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                   </div>
                 </div>
 
-                <div className="px-4 py-3 rounded-2xl bg-[#F0F2FD] flex items-center justify-between text-xs font-bold text-[#5260B8]">
-                  <span>
-                    {jumlahHari} Hari × {jamPerHari} Jam/Hari
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-white">
-                    Total {defaultTotalJam} Jam
-                  </span>
+                <div className="p-3.5 rounded-2xl bg-[#F0F2FD] border border-[#C7CEF0] space-y-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-[#5260B8]">
+                    <span>{jadwalInfo.jenisLabel}</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#C7CEF0]">
+                      {jadwalInfo.batasJamLabel}
+                    </span>
+                  </div>
+                  {rawJamPerHari > jadwalInfo.maxJamHariPertama && (
+                    <div className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl">
+                      Durasi jam ({rawJamPerHari} jam) melebihi batas — otomatis dibatasi ke{' '}
+                      <strong>{jadwalInfo.maxJamHariPertama} jam/hari</strong>.
+                    </div>
+                  )}
+                  <label className="inline-flex items-center gap-2 text-xs font-bold text-[#1E293B] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={tanggalMerah}
+                      onChange={(e) => setTanggalMerah(e.target.checked)}
+                      className="rounded accent-[#7482D6]"
+                    />
+                    Tanggal Merah / Hari Libur Nasional (Maks. 8 jam/hari)
+                  </label>
+
+                  {jadwalInfo.adaHariLibur && (
+                    <div className="pt-1.5 border-t border-[#D6DBF5] space-y-1.5">
+                      <div className="text-[11px] font-bold text-slate-500">
+                        Pilihan Tarif Hari Weekend / Tanggal Merah:
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPakaiTarifLibur2x(true);
+                            syncAllJamDanTarif(2);
+                          }}
+                          className={`px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer transition border ${
+                            pakaiTarifLibur2x
+                              ? 'bg-[#7482D6] text-white border-[#7482D6]'
+                              : 'bg-white text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          Tarif Libur 2× (50rb / 40rb / 34rb)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPakaiTarifLibur2x(false);
+                            syncAllJamDanTarif(1);
+                          }}
+                          className={`px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer transition border ${
+                            !pakaiTarifLibur2x
+                              ? 'bg-[#4FB6F8] text-white border-[#4FB6F8]'
+                              : 'bg-white text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          Tarif Hari Biasa 1× (25rb / 20rb / 17rb)
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -697,11 +818,24 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={syncAllJamDanMakan}
+                  onClick={() => syncAllJamDanTarif()}
                   className="soft-pill px-4 py-2 rounded-full bg-white text-[#1E293B] text-xs font-bold cursor-pointer"
                 >
-                  Samakan Jam ({defaultTotalJam} jam) &amp; Uang Makan
+                  Terapkan Tarif Otomatis ({defaultTotalJam} jam • {activeMultiplier}×)
                 </button>
+                <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/15 text-xs font-bold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={pakaiUangMakan}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setPakaiUangMakan(next);
+                      syncAllJamDanTarif(activeMultiplier, next, uangMakanDefault);
+                    }}
+                    className="rounded accent-[#53D3D1]"
+                  />
+                  Uang Makan (Opsional)
+                </label>
                 <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/15 text-xs font-bold cursor-pointer">
                   <input
                     type="checkbox"
@@ -709,9 +843,47 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                     onChange={(e) => setPakaiPph(e.target.checked)}
                     className="rounded accent-[#F6B744]"
                   />
-                  Hitung Potongan PPh 21
+                  Potongan PPh 21
                 </label>
               </div>
+            </div>
+
+            {/* Info Standar Resmi Tarif & Batas Jam + Input Nominal Uang Makan Opsional */}
+            <div className="soft-card rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="space-y-1">
+                <div className="font-extrabold text-[#1E293B]">
+                  Standar Tarif Lembur Aktif ({jadwalInfo.jenisLabel} • {jadwalInfo.batasJamLabel})
+                </div>
+                <div className="text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
+                  <span>
+                    Golongan IV: <strong>{formatRupiah(25000 * activeMultiplier)}/jam</strong>
+                  </span>
+                  <span>
+                    Golongan III: <strong>{formatRupiah(20000 * activeMultiplier)}/jam</strong>
+                  </span>
+                  <span>
+                    Golongan II &amp; PPPK:{' '}
+                    <strong>{formatRupiah(17000 * activeMultiplier)}/jam</strong>
+                  </span>
+                </div>
+              </div>
+              {pakaiUangMakan && (
+                <div className="flex items-center gap-2 bg-[#EBFBF9] border border-[#9FE4E2] px-3.5 py-2 rounded-2xl">
+                  <span className="font-bold text-[#0F8B8D]">Uang Makan/Hari:</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1000}
+                    value={uangMakanDefault}
+                    onChange={(e) => {
+                      const val = Number(e.target.value) || 0;
+                      setUangMakanDefault(val);
+                      syncAllJamDanTarif(activeMultiplier, true, val);
+                    }}
+                    className="w-28 px-2.5 py-1 rounded-xl bg-white border border-[#9FE4E2] font-extrabold text-[#1E293B] text-right"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="soft-card rounded-3xl p-5 overflow-x-auto border border-slate-100">
@@ -719,9 +891,11 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                 <thead>
                   <tr className="text-left text-slate-400 border-b border-slate-200">
                     <th className="py-2 pr-3">Nama &amp; Golongan</th>
-                    <th className="py-2 px-2 w-24">Jml Jam</th>
+                    <th className="py-2 px-2 w-28">
+                      Jml Jam (Maks {jadwalInfo.maxTotalJam})
+                    </th>
                     <th className="py-2 px-2 w-32">Tarif / Jam (Rp)</th>
-                    <th className="py-2 px-2 w-32">Uang Makan (Rp)</th>
+                    {pakaiUangMakan && <th className="py-2 px-2 w-32">Uang Makan (Rp)</th>}
                     {pakaiPph && <th className="py-2 px-2 w-20">PPh (%)</th>}
                     <th className="py-2 pl-2 text-right">Diterima (Rp)</th>
                   </tr>
@@ -736,16 +910,19 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                       <td className="py-2.5 px-2">
                         <input
                           type="number"
-                          min={1}
+                          min={0.5}
+                          max={jadwalInfo.maxTotalJam}
                           step={0.5}
                           value={row.pegawai.jumlahJam}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const val = Math.min(
+                              jadwalInfo.maxTotalJam,
+                              Math.max(0, Number(e.target.value))
+                            );
                             setPegawaiList((prev) =>
-                              prev.map((x, i) =>
-                                i === idx ? { ...x, jumlahJam: Number(e.target.value) } : x
-                              )
-                            )
-                          }
+                              prev.map((x, i) => (i === idx ? { ...x, jumlahJam: val } : x))
+                            );
+                          }}
                           className="w-full px-2.5 py-1.5 rounded-xl bg-[#F4F8FD] font-bold"
                         />
                       </td>
@@ -765,22 +942,24 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                           className="w-full px-2.5 py-1.5 rounded-xl bg-[#F4F8FD] font-bold"
                         />
                       </td>
-                      <td className="py-2.5 px-2">
-                        <input
-                          type="number"
-                          min={0}
-                          step={1000}
-                          value={row.pegawai.uangMakan}
-                          onChange={(e) =>
-                            setPegawaiList((prev) =>
-                              prev.map((x, i) =>
-                                i === idx ? { ...x, uangMakan: Number(e.target.value) } : x
+                      {pakaiUangMakan && (
+                        <td className="py-2.5 px-2">
+                          <input
+                            type="number"
+                            min={0}
+                            step={1000}
+                            value={row.pegawai.uangMakan}
+                            onChange={(e) =>
+                              setPegawaiList((prev) =>
+                                prev.map((x, i) =>
+                                  i === idx ? { ...x, uangMakan: Number(e.target.value) } : x
+                                )
                               )
-                            )
-                          }
-                          className="w-full px-2.5 py-1.5 rounded-xl bg-[#F4F8FD] font-bold"
-                        />
-                      </td>
+                            }
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-[#F4F8FD] font-bold"
+                          />
+                        </td>
+                      )}
                       {pakaiPph && (
                         <td className="py-2.5 px-2">
                           <input

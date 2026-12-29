@@ -80,6 +80,8 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
   const kotaTitle = instansi.kotaKedudukan || 'Kalianda';
 
   const calc = hitungBiayaLembur(lembur);
+  const showUangMakanCol = Boolean(lembur.pakaiUangMakan) || calc.totalUangMakan > 0;
+  const totalTandaTerimaCols = 9 + (showUangMakanCol ? 1 : 0) + (lembur.pakaiPph ? 1 : 0);
   const show = (id: LemburDocType) => activeDoc === 'all' || activeDoc === id;
   const nomorTampil = String(lembur.nomorSPT || '00.1.2.3/          /IV.14/2026').replace(
     /\/\s+\//g,
@@ -522,11 +524,15 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
               style={{ padding: '12mm 14mm 12mm 14mm', fontSize: '9.5pt' }}
             >
               <div className="text-center font-bold uppercase text-[11pt] leading-snug mb-3">
-                <div>DAFTAR TANDA TERIMA PEMBAYARAN UANG LEMBUR &amp; UANG MAKAN LEMBUR</div>
+                <div>
+                  DAFTAR TANDA TERIMA PEMBAYARAN UANG LEMBUR
+                  {showUangMakanCol ? ' & UANG MAKAN LEMBUR' : ''}
+                </div>
                 <div>DINAS PERHUBUNGAN {instansi.kabupaten}</div>
                 <div className="text-[9.5pt] font-normal normal-case mt-0.5">
                   Sub Kegiatan: {lembur.subKegiatan} • Kode Rekening: {lembur.kodeRekening} •
                   Tanggal: {formatRentangTanggal(lembur.tanggalMulai, lembur.tanggalSelesai)}
+                  {lembur.pakaiTarifLibur2x ? ' (Hari Libur / Weekend — Tarif 2×)' : ''}
                 </div>
               </div>
 
@@ -536,7 +542,7 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
                     <th className="border border-black px-1.5 py-2 w-8 text-center">NO</th>
                     <th className="border border-black px-2 py-2 text-center">NAMA / NIP</th>
                     <th className="border border-black px-2 py-2 w-[11%] text-center">PANGKAT/GOL</th>
-                    <th className="border border-black px-2 py-2 w-[13%] text-center">JABATAN</th>
+                    <th className="border border-black px-2 py-2 w-[14%] text-center">JABATAN</th>
                     <th className="border border-black px-1.5 py-2 w-[6%] text-center">JAM</th>
                     <th className="border border-black px-2 py-2 w-[9%] text-center">
                       TARIF/JAM (Rp)
@@ -544,9 +550,11 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
                     <th className="border border-black px-2 py-2 w-[10%] text-center">
                       UANG LEMBUR (Rp)
                     </th>
-                    <th className="border border-black px-2 py-2 w-[9%] text-center">
-                      UANG MAKAN (Rp)
-                    </th>
+                    {showUangMakanCol && (
+                      <th className="border border-black px-2 py-2 w-[9%] text-center">
+                        UANG MAKAN (Rp)
+                      </th>
+                    )}
                     {lembur.pakaiPph && (
                       <th className="border border-black px-2 py-2 w-[8%] text-center">
                         PPh 21 (Rp)
@@ -588,9 +596,11 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
                         <td className="border border-black px-2 py-2 text-right align-middle">
                           {formatAngka(row.uangLembur)}
                         </td>
-                        <td className="border border-black px-2 py-2 text-right align-middle">
-                          {formatAngka(row.uangMakan)}
-                        </td>
+                        {showUangMakanCol && (
+                          <td className="border border-black px-2 py-2 text-right align-middle">
+                            {formatAngka(row.uangMakan)}
+                          </td>
+                        )}
                         {lembur.pakaiPph && (
                           <td className="border border-black px-2 py-2 text-right align-middle">
                             {formatAngka(row.potonganPph)}
@@ -612,9 +622,11 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
                     <td className="border border-black px-2 py-2 text-right">
                       {formatAngka(calc.totalUangLembur)}
                     </td>
-                    <td className="border border-black px-2 py-2 text-right">
-                      {formatAngka(calc.totalUangMakan)}
-                    </td>
+                    {showUangMakanCol && (
+                      <td className="border border-black px-2 py-2 text-right">
+                        {formatAngka(calc.totalUangMakan)}
+                      </td>
+                    )}
                     {lembur.pakaiPph && (
                       <td className="border border-black px-2 py-2 text-right">
                         {formatAngka(calc.totalPph)}
@@ -627,7 +639,7 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
                   </tr>
                   <tr>
                     <td
-                      colSpan={lembur.pakaiPph ? 11 : 10}
+                      colSpan={totalTandaTerimaCols}
                       className="border border-black px-2.5 py-1.5 italic font-bold"
                     >
                       Terbilang : {terbilangRupiah(calc.totalBersih)}

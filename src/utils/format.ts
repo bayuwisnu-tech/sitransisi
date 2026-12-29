@@ -297,16 +297,154 @@ export function sortPegawaiByHierarchy<T extends Pick<Pegawai, 'nama' | 'nip' | 
   });
 }
 
-export function getDefaultTarifLemburByPangkat(pangkatRaw?: string): {
+export function getKategoriGolonganLembur(pangkatRaw?: string): {
+  label: 'Golongan IV' | 'Golongan III' | 'Golongan II / PPPK';
+  tarifDasar: number;
+  pphPersen: number;
+} {
+  const p = String(pangkatRaw || '').toLowerCase().trim();
+  // PPPK eksplisit (atau Golongan Angka Romawi tanpa garis miring PNS misal "Golongan IX")
+  const isPppk =
+    /\bpppk\b|\bp3k\b/.test(p) ||
+    (/\bgolongan\s+(xvii|xvi|xv|xiv|xiii|xii|xi|x|ix|viii|vii|vi|v|iv|iii|ii|i)\b/i.test(p) &&
+      !/\b(iv|iii|ii|i)\s*\/\s*[a-e]\b/i.test(p));
+  if (isPppk) {
+    return { label: 'Golongan II / PPPK', tarifDasar: 17000, pphPersen: 0 };
+  }
+
+  const score = getGolonganScore(pangkatRaw);
+  if (score >= 13) return { label: 'Golongan IV', tarifDasar: 25000, pphPersen: 15 };
+  if (score >= 9) return { label: 'Golongan III', tarifDasar: 20000, pphPersen: 5 };
+  return { label: 'Golongan II / PPPK', tarifDasar: 17000, pphPersen: 0 };
+}
+
+export function getDefaultTarifLemburByPangkat(
+  pangkatRaw?: string,
+  multiplier: 1 | 2 = 1
+): {
+  kategoriLabel: string;
+  tarifDasar: number;
   tarifPerJam: number;
   uangMakanPerHari: number;
   pphPersen: number;
 } {
-  const score = getGolonganScore(pangkatRaw);
-  if (score >= 13) return { tarifPerJam: 36000, uangMakanPerHari: 41000, pphPersen: 15 }; // Gol IV
-  if (score >= 9) return { tarifPerJam: 30000, uangMakanPerHari: 37000, pphPersen: 5 }; // Gol III
-  if (score >= 5) return { tarifPerJam: 24000, uangMakanPerHari: 35000, pphPersen: 0 }; // Gol II
-  return { tarifPerJam: 18000, uangMakanPerHari: 35000, pphPersen: 0 }; // Gol I / Non-ASN
+  const kat = getKategoriGolonganLembur(pangkatRaw);
+  return {
+    kategoriLabel: kat.label,
+    tarifDasar: kat.tarifDasar,
+    tarifPerJam: kat.tarifDasar * multiplier,
+    uangMakanPerHari: 35000,
+    pphPersen: kat.pphPersen,
+  };
+}
+
+export interface AnalisisJadwalLembur {
+  totalHari: number;
+  adaHariLibur: boolean;
+  semuaHariLibur: boolean;
+  adaJumat: boolean;
+  maxTotalJam: number;
+  maxJamHariPertama: number;
+  jenisLabel: string;
+  batasJamLabel: string;
+}
+
+/**
+ * Aturan resmi batas jam lembur:
+ * - Hari Dinas (Senin–Kamis): maks. 3 jam/hari
+ * - Hari Jumat: maks. 2 jam/hari
+ * - Weekend (Sabtu/Minggu) atau Tanggal Merah: maks. 8 jam/hari (tarif default 2x, bisa 1x hari biasa)
+ */
+export function analisisJadwalLembur(
+  tanggalMulai: string,
+  tanggalSelesai: string,
+  isTanggalMerah = false
+): AnalisisJadwalLembur {
+  const start = parseDateLocal(tanggalMulai);
+  const end = parseDateLocal(tanggalSelesai || tanggalMulai);
+  if (!start || !end) {
+    const maxSingle = isTanggalMerah ? 8 : 3;
+    return {
+      totalHari: 1,
+      adaHariLibur: isTanggalMerah,
+      semuaHariLibur: isTanggalMerah,
+      adaJumat: false,
+      maxTotalJam: maxSingle,
+      maxJamHariPertama: maxSingle,
+      jenisLabel: isTanggalMerah ? 'Tanggal Merah / Hari Libur' : 'Hari Dinas (Senin–Kamis)',
+      batasJamLabel: `Maks. ${maxSingle} jam/hari`,
+    };
+  }
+
+  const endSafe = end < start ? start : end;
+  const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  let totalHari = 0;
+  let maxTotalJam = 0;
+  let maxJamHariPertama = 3;
+  let countLibur = 0;
+  let countJumat = 0;
+  let countSeninKamis = 0;
+
+  while (cur <= endSafe && totalHari < 62) {
+    const dow = cur.getDay(); // 0=Min, 5=Jum, 6=Sab
+    const isWeekend = dow === 0 || dow === 6;
+    const isLibur = isTanggalMerah || isWeekend;
+    let maxDay = 3;
+    if (isLibur) {
+      maxDay = 8;
+      countLibur++;
+    } else if (dow === 5) {
+      maxDay = 2;
+      countJumat++;
+    } else {
+      maxDay = 3;
+      countSeninKamis++;
+    }
+    if (totalHari === 0) maxJamHariPertama = maxDay;
+    maxTotalJam += maxDay;
+    totalHari++;
+    cur.setDate(cur.getDate() + 1);
+  }
+
+  const adaHariLibur = countLibur > 0;
+  const semuaHariLibur = countLibur === totalHari;
+  const adaJumat = countJumat > 0;
+
+  let jenisLabel = 'Hari Dinas (Senin–Kamis)';
+  let batasJamLabel = 'Maks. 3 jam/hari';
+  if (totalHari === 1) {
+    if (isTanggalMerah) {
+      jenisLabel = 'Tanggal Merah / Hari Libur';
+      batasJamLabel = 'Maks. 8 jam';
+    } else if (semuaHariLibur) {
+      jenisLabel = 'Weekend (Sabtu / Minggu)';
+      batasJamLabel = 'Maks. 8 jam';
+    } else if (adaJumat) {
+      jenisLabel = 'Hari Jumat';
+      batasJamLabel = 'Maks. 2 jam';
+    } else {
+      jenisLabel = 'Hari Dinas (Senin–Kamis)';
+      batasJamLabel = 'Maks. 3 jam';
+    }
+  } else {
+    const parts: string[] = [];
+    if (countSeninKamis > 0) parts.push(`${countSeninKamis} hr dinas (maks 3j)`);
+    if (countJumat > 0) parts.push(`${countJumat} Jumat (maks 2j)`);
+    if (countLibur > 0) parts.push(`${countLibur} hr libur/weekend (maks 8j)`);
+    jenisLabel = isTanggalMerah ? 'Tanggal Merah / Multi-Hari' : parts.join(' + ');
+    batasJamLabel = `Maks. total ${maxTotalJam} jam (${totalHari} hari)`;
+  }
+
+  return {
+    totalHari,
+    adaHariLibur,
+    semuaHariLibur,
+    adaJumat,
+    maxTotalJam,
+    maxJamHariPertama,
+    jenisLabel,
+    batasJamLabel,
+  };
 }
 
 export function hitungDurasiJam(jamMulai?: string, jamSelesai?: string): number {

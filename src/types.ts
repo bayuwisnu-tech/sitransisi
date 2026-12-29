@@ -216,6 +216,10 @@ export interface LemburRecord {
   keteranganSPT: string[];
   kodeRekening: string;
   subKegiatan: string;
+  tanggalMerah?: boolean;
+  pakaiTarifLibur2x?: boolean;
+  pakaiUangMakan?: boolean;
+  uangMakanDefault?: number;
   pakaiPph: boolean;
   pegawai: LemburPegawaiItem[];
   fotoLembur: FotoKegiatan[];

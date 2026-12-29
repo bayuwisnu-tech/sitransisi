@@ -311,7 +311,7 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
             <div
               className={`a4-page ${sptFont === 'bookman' ? 'paper-st' : 'paper-st-tnr'}`}
               style={{
-                padding: stDense ? '10mm 16mm 10mm 16mm' : '13mm 18mm 12mm 18mm',
+                padding: stDense ? '6mm 16mm 10mm 16mm' : '7mm 18mm 12mm 18mm',
                 fontSize: stDense ? '9.5pt' : stMed ? '10pt' : '10.5pt',
                 lineHeight: stDense ? 1.28 : 1.42,
               }}
@@ -927,7 +927,7 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
               {fotoChunks.length === 0 ? (
                 <div
                   className="a4-page paper-sheet flex flex-col justify-between"
-                  style={{ padding: '14mm 18mm 14mm 18mm', fontSize: '10pt' }}
+                  style={{ padding: '7mm 18mm 14mm 18mm', fontSize: '10pt' }}
                 >
                   <div>
                     <KopSurat instansi={instansi} jenis="dishub" compact />
@@ -957,7 +957,7 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
                   <div
                     key={pageIdx}
                     className="a4-page paper-sheet"
-                    style={{ padding: '14mm 18mm 14mm 18mm', fontSize: '10pt' }}
+                    style={{ padding: '7mm 18mm 14mm 18mm', fontSize: '10pt' }}
                   >
                     <KopSurat instansi={instansi} jenis="dishub" compact />
                     <div className="text-center font-bold text-[12pt] uppercase underline mt-2 mb-3">

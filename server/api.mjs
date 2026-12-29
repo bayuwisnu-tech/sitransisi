@@ -1531,7 +1531,160 @@ function findScheduleConflicts(spjList, pegawaiList, tanggalBerangkat, tanggalKe
     return true;
   }
 
+function isWeekendDateISO(iso) {
+  const parts = String(iso || '').slice(0, 10).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return false;
+  const dow = new Date(parts[0], parts[1] - 1, parts[2]).getDay();
+  return dow === 0 || dow === 6;
+}
+
+function resolveLemburJadwalServer(item) {
+  if (Array.isArray(item?.jadwalHarian) && item.jadwalHarian.length > 0) {
+    return item.jadwalHarian
+      .filter((h) => h && h.tanggal)
+      .map((h) => {
+        const tanggal = String(h.tanggal).slice(0, 10);
+        const isLibur = Boolean(h.isLibur) || isWeekendDateISO(tanggal);
+        return {
+          tanggal,
+          jumlahJam: Math.max(0, Number(h.jumlahJam) || 0),
+          isLibur,
+        };
+      });
+  }
+  const startStr = String(item?.tanggalMulai || item?.tanggalSurat || '').slice(0, 10);
+  const endStr = String(item?.tanggalSelesai || startStr).slice(0, 10);
+  if (!startStr) return [];
+  const sp = startStr.split('-').map(Number);
+  const ep = (endStr < startStr ? startStr : endStr).split('-').map(Number);
+  if (sp.length !== 3 || ep.length !== 3) return [];
+  const cur = new Date(sp[0], sp[1] - 1, sp[2]);
+  const end = new Date(ep[0], ep[1] - 1, ep[2]);
+  const out = [];
+  let guard = 0;
+  while (cur <= end && guard < 31) {
+    const tanggal = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+    const isLibur = Boolean(item?.tanggalMerah) || cur.getDay() === 0 || cur.getDay() === 6;
+    out.push({
+      tanggal,
+      jumlahJam: Math.max(0, Number(item?.jamPerHari) || (isLibur ? 4 : 3)),
+      isLibur,
+    });
+    cur.setDate(cur.getDate() + 1);
+    guard++;
+  }
+  return out;
+}
+
+/**
+ * Aturan pembatasan lembur lintas semua akun:
+ * - Hari Dinas: 1 nama pegawai hanya boleh digunakan MAKSIMAL 1x per hari dinas.
+ * - Hari Libur / Weekend (Sabtu, Minggu, Tanggal Merah): boleh > 1x per hari,
+ *   tetapi total akumulasi jam lembur pegawai tersebut tetap maksimal 8 jam/hari.
+ */
+function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, excludeId) {
+  const conflicts = [];
+  const candJadwal = resolveLemburJadwalServer(candidateItem);
+  if (!Array.isArray(pegawaiList) || pegawaiList.length === 0 || candJadwal.length === 0) {
+    return conflicts;
+  }
+
+  for (const h of candJadwal) {
+    const tgl = h.tanggal;
+    for (const cand of pegawaiList) {
+      const candJam =
+        cand.jamPerTanggal && cand.jamPerTanggal[tgl] !== undefined
+          ? Math.max(0, Number(cand.jamPerTanggal[tgl]) || 0)
+          : Math.max(0, Number(h.jumlahJam) || 0);
+
+      let existingCount = 0;
+      let existingHours = 0;
+      let existingHasWorkday = false;
+      const existingBidangs = new Set();
+
+      for (const ex of lemburList || []) {
+        if (excludeId && ex.id === excludeId) continue;
+        const exPegs = Array.isArray(ex.pegawai) ? ex.pegawai : [];
+        const matchedPeg = exPegs.find((ep) => isSamePegawai(cand, ep));
+        if (!matchedPeg) continue;
+
+        const exJadwal = resolveLemburJadwalServer(ex);
+        for (const eh of exJadwal) {
+          if (eh.tanggal !== tgl) continue;
+          const exJam =
+            matchedPeg.jamPerTanggal && matchedPeg.jamPerTanggal[tgl] !== undefined
+              ? Math.max(0, Number(matchedPeg.jamPerTanggal[tgl]) || 0)
+              : Math.max(0, Number(eh.jumlahJam) || 0);
+          existingCount++;
+          existingHours += exJam;
+          if (!eh.isLibur) existingHasWorkday = true;
+          existingBidangs.add(getBidangNamaById(ex.bidangId));
+        }
+      }
+
+      if (existingCount === 0) continue;
+
+      const isLiburEffective = h.isLibur && !existingHasWorkday;
+      const bidangStr = [...existingBidangs].join(', ');
+
+      if (!isLiburEffective) {
+        conflicts.push(
+          `${cand.nama} pada ${tgl} (hari dinas — sudah digunakan 1× di ${bidangStr}; maksimal 1× per hari dinas)`
+        );
+      } else if (existingHours + candJam > 8) {
+        const sisa = Math.max(0, Math.round((8 - existingHours) * 10) / 10);
+        conflicts.push(
+          `${cand.nama} pada ${tgl} (hari libur — sudah terpakai ${existingHours} jam di ${bidangStr}, ditambah ${candJam} jam menjadi ${existingHours + candJam} jam; batas maks. 8 jam/hari, sisa ${sisa} jam)`
+        );
+      }
+    }
+  }
+  return conflicts;
+}
+
   // ==================== LEMBUR ENDPOINTS ====================
+  if (pathname === '/api/lembur/schedule-busy' && method === 'GET') {
+    const datesRaw = String(urlObj.searchParams.get('dates') || '');
+    const excludeId = urlObj.searchParams.get('excludeId') || '';
+    const dateSet = new Set(
+      datesRaw
+        .split(',')
+        .map((x) => x.trim().slice(0, 10))
+        .filter(Boolean)
+    );
+    const busy = [];
+
+    if (dateSet.size > 0) {
+      for (const l of db.lemburList || []) {
+        if (excludeId && l.id === excludeId) continue;
+        const jadwal = resolveLemburJadwalServer(l);
+        const bidangNama = getBidangNamaById(l.bidangId);
+        for (const h of jadwal) {
+          if (!dateSet.has(h.tanggal)) continue;
+          for (const p of l.pegawai || []) {
+            const j =
+              p.jamPerTanggal && p.jamPerTanggal[h.tanggal] !== undefined
+                ? Math.max(0, Number(p.jamPerTanggal[h.tanggal]) || 0)
+                : Math.max(0, Number(h.jumlahJam) || 0);
+            busy.push({
+              pegawaiNama: p.nama,
+              pegawaiNip: p.nip || '-',
+              lemburId: l.id,
+              bidangId: l.bidangId,
+              bidangNama,
+              tanggal: h.tanggal,
+              jumlahJam: j,
+              isLibur: h.isLibur,
+              peruntukan: l.peruntukan,
+            });
+          }
+        }
+      }
+    }
+    sendJson(res, 200, { busy });
+    return true;
+  }
+
   if (pathname === '/api/lembur' && method === 'GET') {
     const isAdmin =
       sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
@@ -1563,6 +1716,20 @@ function findScheduleConflicts(spjList, pegawaiList, tanggalBerangkat, tanggalKe
       }
       if (!String(body.peruntukan || '').trim()) {
         sendJson(res, 400, { error: 'Uraian / peruntukan lembur wajib diisi.' });
+        return true;
+      }
+
+      const lemburConflicts = findLemburConflictsServer(
+        db.lemburList || [],
+        body.pegawai,
+        body,
+        ''
+      );
+      if (lemburConflicts.length > 0) {
+        sendJson(res, 409, {
+          error: `Jadwal lembur bentrok / melebihi batas: ${lemburConflicts.join('; ')}.`,
+          conflicts: lemburConflicts,
+        });
         return true;
       }
 
@@ -1645,6 +1812,21 @@ function findScheduleConflicts(spjList, pegawaiList, tanggalBerangkat, tanggalKe
     }
     try {
       const body = await readBody(req);
+      const nextPegawai = Array.isArray(body.pegawai) ? body.pegawai : existing.pegawai;
+      const mergedCandidate = { ...existing, ...body };
+      const lemburConflicts = findLemburConflictsServer(
+        db.lemburList || [],
+        nextPegawai,
+        mergedCandidate,
+        existing.id
+      );
+      if (lemburConflicts.length > 0) {
+        sendJson(res, 409, {
+          error: `Jadwal lembur bentrok / melebihi batas: ${lemburConflicts.join('; ')}.`,
+          conflicts: lemburConflicts,
+        });
+        return true;
+      }
       const updated = {
         ...existing,
         ...body,

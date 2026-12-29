@@ -21,6 +21,7 @@ import {
 import type {
   BidangId,
   FotoKegiatan,
+  LemburBusyEntry,
   LemburHariItem,
   LemburPegawaiItem,
   LemburRecord,
@@ -44,7 +45,7 @@ import {
   terbilangRupiah,
   todayISO,
 } from '../utils/format';
-import { api } from '../utils/api';
+import { api, evaluateLemburPegawaiSchedule } from '../utils/api';
 
 interface LemburFormPageProps {
   user: UserSession;
@@ -196,6 +197,38 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
     [jadwalHarian]
   );
 
+  // Cross-account Lembur schedule conflict tracking:
+  // - Hari dinas: maks. 1x/hari
+  // - Weekend / Tanggal merah: boleh >1x/hari dengan total maks. 8 jam/hari
+  const [busyLemburEntries, setBusyLemburEntries] = useState<LemburBusyEntry[]>([]);
+  const jadwalDatesKey = sortedJadwal.map((h) => h.tanggal).join(',');
+
+  useEffect(() => {
+    let active = true;
+    const dates = jadwalDatesKey ? jadwalDatesKey.split(',') : [];
+    api
+      .getLemburBusySchedule(dates, initialLembur?.id)
+      .then((res) => {
+        if (active) setBusyLemburEntries(res.busy || []);
+      })
+      .catch(() => {
+        if (active) setBusyLemburEntries([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [jadwalDatesKey, initialLembur?.id]);
+
+  const getPegawaiScheduleStatus = (p: Pick<Pegawai, 'nama' | 'nip'>, jamPerTgl?: Record<string, number>) =>
+    evaluateLemburPegawaiSchedule(p, sortedJadwal, busyLemburEntries, jamPerTgl);
+
+  const selectedLemburConflicts = useMemo(() => {
+    return pegawaiList
+      .map((p) => ({ pegawai: p, status: getPegawaiScheduleStatus(p, p.jamPerTanggal) }))
+      .filter((x) => x.status.blocked);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pegawaiList, sortedJadwal, busyLemburEntries]);
+
   const selectedDateSet = useMemo(
     () => new Set(sortedJadwal.map((j) => j.tanggal)),
     [sortedJadwal]
@@ -278,11 +311,22 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
   };
 
   const togglePegawai = (p: Pegawai) => {
+    const exists = pegawaiList.some(
+      (x) => x.id === p.id || x.nama.toLowerCase() === p.nama.toLowerCase()
+    );
+    if (!exists) {
+      const st = getPegawaiScheduleStatus(p);
+      if (st.blocked) {
+        setError(`${p.nama} tidak dapat dipilih: ${st.reason}.`);
+        return;
+      }
+    }
+    setError('');
     setPegawaiList((prev) => {
-      const exists = prev.some(
+      const already = prev.some(
         (x) => x.id === p.id || x.nama.toLowerCase() === p.nama.toLowerCase()
       );
-      if (exists) {
+      if (already) {
         return prev.filter((x) => x.id !== p.id && x.nama.toLowerCase() !== p.nama.toLowerCase());
       }
       return sortPegawaiByHierarchy([...prev, toLemburPegawai(p)]);
@@ -355,6 +399,15 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
     if (sortedJadwal.length === 0) {
       setStep('utama');
       setError('Pilih minimal 1 tanggal lembur.');
+      return;
+    }
+    if (selectedLemburConflicts.length > 0) {
+      setStep('utama');
+      setError(
+        `Jadwal lembur bentrok / melebihi batas: ${selectedLemburConflicts
+          .map((x) => `${x.pegawai.nama} (${x.status.reason})`)
+          .join('; ')}.`
+      );
       return;
     }
     if (!peruntukan.trim()) {
@@ -518,9 +571,11 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                     1. Nama Pegawai yang Melaksanakan Lembur
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Tarif otomatis per golongan: Gol IV <strong>Rp 25.000/jam</strong> • Gol III{' '}
-                    <strong>Rp 20.000/jam</strong> • Gol II &amp; PPPK <strong>Rp 17.000/jam</strong>{' '}
-                    (Weekend/Libur 2× atau 1×).
+                    Tarif otomatis: Gol IV <strong>Rp 25.000/jam</strong> • Gol III{' '}
+                    <strong>Rp 20.000/jam</strong> • Gol II &amp; PPPK <strong>Rp 17.000/jam</strong>.{' '}
+                    <span className="text-[#1C7ED6] font-semibold">
+                      (Hari dinas maks. 1×/hari; Weekend/Libur boleh &gt;1× dengan total maks. 8 jam/hari lintas semua akun)
+                    </span>
                   </p>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-[#F0F2FD] text-[#5562B8] text-xs font-bold">
@@ -557,16 +612,24 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                       (x) => x.id === p.id || x.nama.toLowerCase() === p.nama.toLowerCase()
                     );
                     const def = getDefaultTarifLemburByPangkat(p.pangkat, 1, p.jabatan);
+                    const st = getPegawaiScheduleStatus(p);
+                    const isBlocked = st.blocked && !picked;
                     return (
                       <button
                         key={p.id}
                         type="button"
+                        disabled={isBlocked}
                         onClick={() => {
                           togglePegawai(p);
-                          if (!picked) setPegQuery('');
+                          if (!picked && !st.blocked) setPegQuery('');
                         }}
-                        className={`w-full px-4 py-2.5 text-left flex items-center justify-between gap-2 cursor-pointer ${
-                          picked ? 'bg-[#F0F2FD]' : 'hover:bg-[#F8FBFF]'
+                        title={st.blocked ? st.reason : st.holidayInfo || undefined}
+                        className={`w-full px-4 py-2.5 text-left flex items-center justify-between gap-2 transition ${
+                          isBlocked
+                            ? 'bg-rose-50/70 text-slate-400 cursor-not-allowed'
+                            : picked
+                              ? 'bg-[#F0F2FD] cursor-pointer'
+                              : 'hover:bg-[#F8FBFF] cursor-pointer'
                         }`}
                       >
                         <div className="min-w-0">
@@ -576,38 +639,94 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                           <div className="text-[11px] text-slate-500 truncate">
                             {p.jabatan} • {p.pangkat} ({formatRupiah(def.tarifDasar)}/jam)
                           </div>
+                          {st.blocked && (
+                            <div className="text-[11px] font-semibold text-rose-600 truncate mt-0.5">
+                              {st.reason}
+                            </div>
+                          )}
+                          {!st.blocked && st.holidayInfo && (
+                            <div className="text-[11px] font-semibold text-amber-700 truncate mt-0.5">
+                              {st.holidayInfo}
+                            </div>
+                          )}
                         </div>
-                        <span
-                          className={`shrink-0 px-3 py-1 rounded-full text-[11px] font-bold ${
-                            picked ? 'bg-[#7482D6] text-white' : 'bg-[#F4F8FD] text-[#5562B8]'
-                          }`}
-                        >
-                          {picked ? 'Terpilih' : '+ Pilih'}
-                        </span>
+                        {isBlocked ? (
+                          <span className="shrink-0 px-3 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 flex items-center gap-1">
+                            <AlertTriangle className="w-3 h-3" /> Batas Terpenuhi
+                          </span>
+                        ) : (
+                          <span
+                            className={`shrink-0 px-3 py-1 rounded-full text-[11px] font-bold ${
+                              picked ? 'bg-[#7482D6] text-white' : 'bg-[#F4F8FD] text-[#5562B8]'
+                            }`}
+                          >
+                            {picked ? 'Terpilih' : '+ Pilih'}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
                 </div>
               )}
 
+              {selectedLemburConflicts.length > 0 && (
+                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    <strong>Jadwal Lembur Bentrok / Melebihi Batas!</strong>{' '}
+                    {selectedLemburConflicts
+                      .map((x) => `${x.pegawai.nama}: ${x.status.reason}`)
+                      .join(' | ')}
+                  </div>
+                </div>
+              )}
+
               {pegawaiList.length > 0 && (
                 <div className="rounded-2xl border border-[#C8DCF2] divide-y divide-slate-100 overflow-hidden bg-[#F8FBFF]">
-                  {pegawaiList.map((p, idx) => (
-                    <div key={p.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                  {pegawaiList.map((p, idx) => {
+                    const st = getPegawaiScheduleStatus(p, p.jamPerTanggal);
+                    return (
+                    <div
+                      key={p.id}
+                      className={`px-4 py-2.5 flex items-center justify-between gap-3 text-xs ${
+                        st.blocked ? 'bg-rose-50/80' : ''
+                      }`}
+                    >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-6 h-6 rounded-full bg-[#7482D6] text-white font-bold flex items-center justify-center shrink-0">
+                        <span
+                          className={`w-6 h-6 rounded-full text-white font-bold flex items-center justify-center shrink-0 ${
+                            st.blocked ? 'bg-rose-500' : 'bg-[#7482D6]'
+                          }`}
+                        >
                           {idx + 1}
                         </span>
                         <div className="min-w-0">
-                          <div className="font-bold text-[#1E293B] truncate">
-                            {p.nama}{' '}
-                            <span className="font-semibold text-[#5260B8]">
-                              ({extractShortGolongan(p.pangkat)})
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-bold text-[#1E293B] truncate">
+                              {p.nama}{' '}
+                              <span className="font-semibold text-[#5260B8]">
+                                ({extractShortGolongan(p.pangkat)})
+                              </span>
                             </span>
+                            {st.blocked && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
+                                Bentrok / Penuh
+                              </span>
+                            )}
+                            {!st.blocked && st.holidayInfo && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                                {st.holidayInfo}
+                              </span>
+                            )}
                           </div>
                           <div className="text-[11px] text-slate-500 truncate">
                             {p.jabatan} • NIP. {p.nip}
                           </div>
+                          {st.blocked && (
+                            <div className="text-[11px] font-semibold text-rose-600 mt-0.5">
+                              {st.reason}
+                            </div>
+                          )}
                         </div>
                       </div>
                       <button
@@ -618,7 +737,8 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

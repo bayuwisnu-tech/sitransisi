@@ -187,6 +187,18 @@ export interface BusyScheduleEntry {
   tempatTujuan: string;
 }
 
+export interface LemburBusyEntry {
+  pegawaiNama: string;
+  pegawaiNip: string;
+  lemburId: string;
+  bidangId: BidangId;
+  bidangNama: string;
+  tanggal: string; // YYYY-MM-DD
+  jumlahJam: number;
+  isLibur: boolean;
+  peruntukan: string;
+}
+
 export type LemburDocType = 'spt' | 'absen' | 'tanda_terima' | 'foto' | 'all';
 
 export interface LemburHariItem {

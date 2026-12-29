@@ -687,7 +687,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
             <div
               className={`a4-page ${stFont === 'tnr' ? 'paper-st-tnr' : 'paper-st'}`}
               style={{
-                padding: stDense ? '11mm 16mm 10mm 16mm' : '13mm 17mm 12mm 17mm',
+                padding: stDense ? '6mm 16mm 10mm 16mm' : '7mm 17mm 12mm 17mm',
                 fontSize:
                   stFont === 'tnr'
                     ? stDense
@@ -873,7 +873,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
               {/* Lembar I */}
               <div
                 className="a4-page paper-sheet"
-                style={{ padding: '10mm 14mm 10mm 14mm', fontSize: '9.5pt', lineHeight: 1.34 }}
+                style={{ padding: '6mm 14mm 10mm 14mm', fontSize: '9.5pt', lineHeight: 1.34 }}
               >
                 <KopSurat instansi={instansi} jenis="dishub" compact />
 
@@ -1526,7 +1526,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
             <div
               className="a4-page paper-sheet"
               style={{
-                padding: stDense ? '11mm 17mm 10mm 17mm' : '14mm 18mm 12mm 18mm',
+                padding: stDense ? '6mm 17mm 10mm 17mm' : '7mm 18mm 12mm 18mm',
                 fontSize: stDense ? '9.5pt' : '10.5pt',
                 lineHeight: stDense ? 1.32 : 1.42,
               }}
@@ -2050,7 +2050,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
                 <div
                   key={pIdx}
                   className="a4-page paper-sheet flex flex-col items-center"
-                  style={{ padding: '14mm 16mm 12mm 16mm' }}
+                  style={{ padding: '7mm 16mm 12mm 16mm' }}
                 >
                   <div className="text-center font-bold text-[11.5pt] leading-snug mb-4 max-w-[172mm] space-y-1">
                     <div>{spj.peruntukan}</div>

@@ -2,6 +2,8 @@ import type {
   BidangInfo,
   BusyScheduleEntry,
   InstansiConfig,
+  LemburBusyEntry,
+  LemburHariItem,
   LemburRecord,
   MasterData,
   NotaDinasRecord,
@@ -227,6 +229,172 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     throw new ApiError(data.error || `Terjadi kesalahan (${res.status})`, res.status);
   }
   return data as T;
+}
+
+function isWeekendISOClient(iso: string): boolean {
+  const parts = String(iso || '').slice(0, 10).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return false;
+  const dow = new Date(parts[0], parts[1] - 1, parts[2]).getDay();
+  return dow === 0 || dow === 6;
+}
+
+function expandLemburScheduleLocal(item: Partial<LemburRecord>): {
+  tanggal: string;
+  jumlahJam: number;
+  isLibur: boolean;
+}[] {
+  if (Array.isArray(item.jadwalHarian) && item.jadwalHarian.length > 0) {
+    return item.jadwalHarian.map((h) => ({
+      tanggal: String(h.tanggal).slice(0, 10),
+      jumlahJam: Math.max(0, Number(h.jumlahJam) || 0),
+      isLibur: Boolean(h.isLibur) || isWeekendISOClient(h.tanggal),
+    }));
+  }
+  const startStr = String(item.tanggalMulai || item.tanggalSurat || '').slice(0, 10);
+  const endStr = String(item.tanggalSelesai || startStr).slice(0, 10);
+  if (!startStr) return [];
+  const sp = startStr.split('-').map(Number);
+  const ep = (endStr < startStr ? startStr : endStr).split('-').map(Number);
+  if (sp.length !== 3 || ep.length !== 3) return [];
+  const cur = new Date(sp[0], sp[1] - 1, sp[2]);
+  const end = new Date(ep[0], ep[1] - 1, ep[2]);
+  const out: { tanggal: string; jumlahJam: number; isLibur: boolean }[] = [];
+  let guard = 0;
+  while (cur <= end && guard < 31) {
+    const tanggal = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+    const isLibur = Boolean(item.tanggalMerah) || cur.getDay() === 0 || cur.getDay() === 6;
+    out.push({
+      tanggal,
+      jumlahJam: Math.max(0, Number(item.jamPerHari) || (isLibur ? 4 : 3)),
+      isLibur,
+    });
+    cur.setDate(cur.getDate() + 1);
+    guard++;
+  }
+  return out;
+}
+
+function getLocalLemburBusyEntries(dates: string[], excludeId?: string): LemburBusyEntry[] {
+  const dateSet = new Set(dates.map((d) => String(d).slice(0, 10)).filter(Boolean));
+  if (dateSet.size === 0) return [];
+  const localMap = readJsonStorage<Record<string, LemburRecord>>(LOCAL_LEMBUR_KEY, {});
+  const deletedSet = new Set(readJsonStorage<string[]>(DELETED_LEMBUR_KEY, []));
+  const out: LemburBusyEntry[] = [];
+  for (const l of Object.values(localMap)) {
+    if (deletedSet.has(l.id)) continue;
+    if (excludeId && l.id === excludeId) continue;
+    const bidangNama = BIDANG_LABEL_MAP[l.bidangId] || l.bidangId;
+    const jadwal = expandLemburScheduleLocal(l);
+    for (const h of jadwal) {
+      if (!dateSet.has(h.tanggal)) continue;
+      for (const p of l.pegawai || []) {
+        const j =
+          p.jamPerTanggal && p.jamPerTanggal[h.tanggal] !== undefined
+            ? Math.max(0, Number(p.jamPerTanggal[h.tanggal]) || 0)
+            : h.jumlahJam;
+        out.push({
+          pegawaiNama: p.nama,
+          pegawaiNip: p.nip || '-',
+          lemburId: l.id,
+          bidangId: l.bidangId,
+          bidangNama,
+          tanggal: h.tanggal,
+          jumlahJam: j,
+          isLibur: h.isLibur,
+          peruntukan: l.peruntukan,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+export interface LemburPegawaiScheduleStatus {
+  blocked: boolean;
+  reason: string;
+  holidayInfo: string;
+}
+
+/**
+ * Mengevaluasi aturan lembur untuk 1 pegawai pada jadwalHarian yang dipilih:
+ * - Hari Dinas: maksimal 1x per hari (jika sudah dipakai, blocked = true)
+ * - Hari Libur / Weekend: boleh > 1x per hari selama total jam <= 8 jam/hari
+ */
+export function evaluateLemburPegawaiSchedule(
+  peg: Pick<Pegawai, 'nama' | 'nip'>,
+  jadwalHarian: LemburHariItem[],
+  busyEntries: LemburBusyEntry[],
+  jamPerTanggal?: Record<string, number>
+): LemburPegawaiScheduleStatus {
+  const blockReasons: string[] = [];
+  const holidayNotes: string[] = [];
+
+  for (const h of jadwalHarian) {
+    const tgl = String(h.tanggal).slice(0, 10);
+    const matching = busyEntries.filter(
+      (b) =>
+        b.tanggal === tgl &&
+        isSameEmployee(peg, { nama: b.pegawaiNama, nip: b.pegawaiNip })
+    );
+    if (matching.length === 0) continue;
+
+    const usedHours = matching.reduce((s, b) => s + (Number(b.jumlahJam) || 0), 0);
+    const anyWorkday = matching.some((b) => !b.isLibur);
+    const bidangs = [...new Set(matching.map((b) => b.bidangNama))].join(', ');
+    const candJam =
+      jamPerTanggal && jamPerTanggal[tgl] !== undefined
+        ? Math.max(0, Number(jamPerTanggal[tgl]) || 0)
+        : Math.max(0, Number(h.jumlahJam) || 0);
+    const tglShort = tgl.split('-').reverse().join('/');
+    const isLiburEffective = (Boolean(h.isLibur) || isWeekendISOClient(tgl)) && !anyWorkday;
+
+    if (!isLiburEffective) {
+      blockReasons.push(`Hari dinas ${tglShort} sudah dipakai di ${bidangs} (maks. 1×/hari)`);
+    } else if (usedHours + candJam > 8) {
+      const sisa = Math.max(0, Math.round((8 - usedHours) * 10) / 10);
+      blockReasons.push(
+        `Libur ${tglShort}: sudah ${usedHours}j di ${bidangs} + ${candJam}j = ${usedHours + candJam}j (maks. 8j, sisa ${sisa}j)`
+      );
+    } else {
+      const sisaSetelah = Math.max(0, Math.round((8 - usedHours - candJam) * 10) / 10);
+      holidayNotes.push(
+        `Libur ${tglShort}: terpakai ${usedHours}j + ${candJam}j = ${usedHours + candJam}/8j (sisa ${sisaSetelah}j)`
+      );
+    }
+  }
+
+  return {
+    blocked: blockReasons.length > 0,
+    reason: blockReasons.join(' • '),
+    holidayInfo: holidayNotes.join(' • '),
+  };
+}
+
+function assertNoLocalLemburConflict(payload: Partial<LemburRecord>, excludeId?: string) {
+  if (!payload.pegawai?.length) return;
+  const jadwal = expandLemburScheduleLocal(payload);
+  if (jadwal.length === 0) return;
+  const busy = getLocalLemburBusyEntries(
+    jadwal.map((h) => h.tanggal),
+    excludeId
+  );
+  const jadwalItems: LemburHariItem[] = jadwal.map((h) => ({
+    tanggal: h.tanggal,
+    jamMulai: '08.00',
+    jamSelesai: '12.00',
+    jumlahJam: h.jumlahJam,
+    isLibur: h.isLibur,
+  }));
+  const conflicts: string[] = [];
+  for (const p of payload.pegawai) {
+    const status = evaluateLemburPegawaiSchedule(p, jadwalItems, busy, p.jamPerTanggal);
+    if (status.blocked) {
+      conflicts.push(`${p.nama}: ${status.reason}`);
+    }
+  }
+  if (conflicts.length > 0) {
+    throw new Error(`Jadwal lembur bentrok / melebihi batas: ${conflicts.join('; ')}.`);
+  }
 }
 
 export const api = {
@@ -527,6 +695,37 @@ export const api = {
     }),
 
   // ==================== LEMBUR API ====================
+  getLemburBusySchedule: async (dates: string[], excludeId?: string) => {
+    const cleanDates = [...new Set(dates.map((d) => String(d).slice(0, 10)).filter(Boolean))];
+    if (cleanDates.length === 0) return { busy: [] as LemburBusyEntry[] };
+    const deletedSet = new Set(readJsonStorage<string[]>(DELETED_LEMBUR_KEY, []));
+    const merged = new Map<string, LemburBusyEntry>();
+
+    try {
+      const qs = new URLSearchParams({
+        dates: cleanDates.join(','),
+        ...(excludeId ? { excludeId } : {}),
+      });
+      const res = await request<{ busy: LemburBusyEntry[] }>(
+        `/api/lembur/schedule-busy?${qs.toString()}`
+      );
+      for (const b of res.busy || []) {
+        if (deletedSet.has(b.lemburId)) continue;
+        const key = `${b.lemburId}::${b.tanggal}::${normNip(b.pegawaiNip) || normNama(b.pegawaiNama)}`;
+        merged.set(key, b);
+      }
+    } catch {
+      // fallback to local cache
+    }
+
+    for (const b of getLocalLemburBusyEntries(cleanDates, excludeId)) {
+      const key = `${b.lemburId}::${b.tanggal}::${normNip(b.pegawaiNip) || normNama(b.pegawaiNama)}`;
+      merged.set(key, b);
+    }
+
+    return { busy: [...merged.values()] };
+  },
+
   getLemburList: async (bidangId?: string) => {
     const qs = bidangId && bidangId !== 'all' ? `?bidangId=${encodeURIComponent(bidangId)}` : '';
     const res = await request<{ lemburList: LemburRecord[] }>(`/api/lembur${qs}`);
@@ -557,6 +756,7 @@ export const api = {
   },
 
   createLembur: async (payload: Partial<LemburRecord>) => {
+    assertNoLocalLemburConflict(payload);
     const res = await request<{ lembur: LemburRecord }>('/api/lembur', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -568,6 +768,7 @@ export const api = {
   },
 
   updateLembur: async (id: string, payload: Partial<LemburRecord>) => {
+    assertNoLocalLemburConflict(payload, id);
     try {
       const res = await request<{ lembur: LemburRecord }>(`/api/lembur/${id}`, {
         method: 'PUT',

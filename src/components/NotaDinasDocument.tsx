@@ -104,7 +104,7 @@ export const NotaDinasDocument: React.FC<NotaDinasDocumentProps> = ({
         <div className="print-container">
           <div
             className="a4-page paper-st-tnr"
-            style={{ padding: '14mm 18mm 14mm 18mm', fontSize: '10.5pt', lineHeight: 1.44 }}
+            style={{ padding: '7mm 18mm 14mm 18mm', fontSize: '10.5pt', lineHeight: 1.44 }}
           >
             <KopSurat instansi={instansi} jenis="dishub" />
 

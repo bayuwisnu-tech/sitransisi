@@ -1,0 +1,150 @@
+export type BidangId = 'lalulintas' | 'angkutan' | 'tspk' | 'sekretariat';
+
+export type PenandatanganId = 'bupati' | 'sekda' | 'asisten_ekbang' | 'kadishub';
+
+export type SrikandiStatus = 'tidak_perlu' | 'menunggu_pengajuan' | 'diajukan' | 'selesai_tte';
+
+export type StatusVerifikasi = 'draft' | 'menunggu_srikandi' | 'proses' | 'terverifikasi' | 'revisi';
+
+export type DocType =
+  | 'st'
+  | 'sppd'
+  | 'tanda_terima'
+  | 'rincian'
+  | 'lampiran'
+  | 'laporan'
+  | 'foto'
+  | 'all';
+
+export interface UserSession {
+  id: string;
+  username: string;
+  nama: string;
+  bidangId: BidangId;
+  bidangNama: string;
+  bidangKode: string;
+  role: 'bidang' | 'admin_sekretariat';
+  color: string;
+}
+
+export interface BidangInfo {
+  id: BidangId;
+  kode: string;
+  nama: string;
+  singkatan: string;
+  deskripsi: string;
+  color: string;
+  accent: string;
+  kodeRekening: string;
+  subKegiatan: string;
+}
+
+export interface Pegawai {
+  id: string;
+  nama: string;
+  nip: string;
+  pangkat: string;
+  jabatan: string;
+  bidangId?: BidangId;
+}
+
+export interface PejabatPenandatangan {
+  id: PenandatanganId;
+  jabatanLabel: string;
+  jabatanResmi: string;
+  atasNama: string;
+  nama: string;
+  pangkat: string;
+  nip: string;
+  kopJenis: 'bupati' | 'setda' | 'dishub';
+  useSrikandi: boolean;
+  keterangan: string;
+}
+
+export interface PejabatRingkas {
+  nama: string;
+  nip: string;
+  jabatan: string;
+}
+
+export interface InstansiConfig {
+  pemerintah: string;
+  kabupaten: string;
+  dinas: string;
+  alamat: string;
+  telepon: string;
+  email: string;
+  website: string;
+  kotaKedudukan: string;
+  kodePos: string;
+  srikandiUrl: string;
+  bendahara: PejabatRingkas;
+  pptk: Record<BidangId, PejabatRingkas>;
+}
+
+export interface PengeluaranRiilItem {
+  uraian: string;
+  jumlah: number;
+}
+
+export interface RincianBiaya {
+  uangHarianPerOrang: number;
+  jumlahHari: number;
+  transportTotal: number;
+  penginapanPerMalam: number;
+  jumlahMalam: number;
+  representasi: number;
+  pengeluaranRiil: PengeluaranRiilItem[];
+}
+
+export interface LaporanHasil {
+  pendahuluan: string;
+  hasilKegiatan: string[];
+  kesimpulan: string;
+  saran: string;
+}
+
+export interface FotoKegiatan {
+  id: string;
+  url: string;
+  caption: string;
+  lokasi?: string;
+  waktu?: string;
+}
+
+export interface SpjRecord {
+  id: string;
+  bidangId: BidangId;
+  nomorST: string;
+  nomorSPPD: string;
+  tanggalSurat: string;
+  penandatanganId: PenandatanganId;
+  srikandiStatus: SrikandiStatus;
+  srikandiNomor: string;
+  pegawai: Pegawai[];
+  tanggalBerangkat: string;
+  tanggalKembali: string;
+  jamPelaksanaan: string;
+  peruntukan: string;
+  tempatBerangkat: string;
+  tempatTujuan: string;
+  alatAngkut: string;
+  dasarSurat: string;
+  kodeRekening: string;
+  rincianBiaya: RincianBiaya;
+  laporanHasil: LaporanHasil;
+  fotoKegiatan: FotoKegiatan[];
+  statusVerifikasi: StatusVerifikasi;
+  catatanVerifikasi: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MasterData {
+  bidangList: BidangInfo[];
+  instansi: InstansiConfig;
+  pejabatPenandatangan: PejabatPenandatangan[];
+  pegawai: Pegawai[];
+  allPegawaiCount: number;
+}

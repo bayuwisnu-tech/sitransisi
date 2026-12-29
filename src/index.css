@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #57B8FF;
+    color: #1B2A4A;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Fredoka', 'Plus Jakarta Sans', sans-serif;
+  }
+}
+
+/* Tactile playful 3D button/card lift inspired by user's Daily Planner mockup */
+.tactile-card {
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.tactile-card:active {
+  transform: translateY(3px);
+}
+
+.paper-sheet {
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  color: #000000;
+  background: #ffffff;
+  line-height: 1.45;
+  font-size: 11.5pt;
+}
+
+.paper-sheet table {
+  border-collapse: collapse;
+}
+
+.kop-divider {
+  border-top: 3px solid #000000;
+  border-bottom: 1px solid #000000;
+  height: 5px;
+  margin-top: 6px;
+  margin-bottom: 12px;
+}
+
+/* Print-ready official A4/F4 Tata Naskah Dinas output */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm 14mm 12mm 14mm;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-container {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
+
+  .print-page {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}

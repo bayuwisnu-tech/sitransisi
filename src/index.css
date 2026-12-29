@@ -13,18 +13,21 @@
   }
 }
 
-/* Crisp modern card framing across the entire SI-JALAN app */
-.soft-card {
-  background: #ffffff;
-  border: 1.5px solid #C8DCF2;
-  box-shadow: 0 8px 24px rgba(30, 64, 115, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-}
+@layer components {
+  /* Crisp modern card framing with colored top list accent across the entire SI-JALAN app */
+  .soft-card {
+    background: #ffffff;
+    border: 1.5px solid #C8DCF2;
+    border-top: 4px solid #4FB6F8;
+    box-shadow: 0 8px 24px rgba(30, 64, 115, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  }
 
-.soft-card-hover:hover {
-  transform: translateY(-2px);
-  border-color: #7CC4FA;
-  box-shadow: 0 14px 34px rgba(30, 64, 115, 0.13);
+  .soft-card-hover:hover {
+    transform: translateY(-2px);
+    border-color: #7CC4FA;
+    box-shadow: 0 14px 34px rgba(30, 64, 115, 0.13);
+  }
 }
 
 /* Give all soft pastel form inputs a clean visible border so boxes stand out clearly */

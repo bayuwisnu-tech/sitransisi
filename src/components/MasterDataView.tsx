@@ -255,6 +255,43 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
     }
   };
 
+  const getBidangCardTheme = (bId?: BidangId) => {
+    const map: Record<
+      BidangId,
+      { list: string; border: string; pillBg: string; pillText: string; tint: string }
+    > = {
+      lalulintas: {
+        list: '#F6B744',
+        border: '#F2D28B',
+        pillBg: '#FFF7E6',
+        pillText: '#B4690E',
+        tint: 'linear-gradient(160deg, #FFFFFF 0%, #FFFBF0 100%)',
+      },
+      angkutan: {
+        list: '#7482D6',
+        border: '#C6CDF0',
+        pillBg: '#F0F2FD',
+        pillText: '#5260B8',
+        tint: 'linear-gradient(160deg, #FFFFFF 0%, #F5F6FE 100%)',
+      },
+      tspk: {
+        list: '#53D3D1',
+        border: '#A4E5E3',
+        pillBg: '#EBFBF9',
+        pillText: '#0F8B8D',
+        tint: 'linear-gradient(160deg, #FFFFFF 0%, #F1FCFB 100%)',
+      },
+      sekretariat: {
+        list: '#4FB6F8',
+        border: '#B8DCFA',
+        pillBg: '#EAF6FF',
+        pillText: '#1C7ED6',
+        tint: 'linear-gradient(160deg, #FFFFFF 0%, #F2F8FF 100%)',
+      },
+    };
+    return (bId && map[bId]) || map.sekretariat;
+  };
+
   const inputCls =
     'w-full px-4 py-2.5 rounded-2xl bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-sm font-semibold text-[#1E293B] disabled:opacity-65 transition';
 
@@ -602,7 +639,11 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
 
           {/* Manual Single Add Form (Admin Utama ONLY) */}
           {canEditMaster && (
-          <form onSubmit={handleAddPegawai} className="soft-card rounded-3xl p-6 space-y-4">
+          <form
+            onSubmit={handleAddPegawai}
+            style={{ borderTopColor: '#53D3D1' }}
+            className="soft-card rounded-3xl p-6 space-y-4"
+          >
             <div className="font-extrabold text-base text-[#1E293B]">
               Tambah Pegawai Manual {canEditMaster ? '(Semua Bidang)' : `(${user.bidangNama})`}
             </div>
@@ -824,14 +865,21 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
             </form>
           )}
 
-          {/* Employee Cards */}
+          {/* Employee Cards with Bidang Color List Accent */}
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {filteredPegawai.map((p) => {
               const b = master.bidangList.find((x) => x.id === p.bidangId);
+              const t = getBidangCardTheme(p.bidangId);
               return (
                 <div
                   key={p.id}
-                  className="soft-card rounded-3xl p-4 flex items-start justify-between gap-3"
+                  style={{
+                    background: t.tint,
+                    borderColor: t.border,
+                    borderTopColor: t.list,
+                    borderLeftColor: t.list,
+                  }}
+                  className="soft-card soft-card-hover rounded-3xl p-4 border-l-4 flex items-start justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <div className="font-bold text-sm text-[#1E293B]">{p.nama}</div>
@@ -845,7 +893,10 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                       </div>
                     )}
                     {b && (
-                      <span className="inline-block mt-2 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#EAF6FF] text-[#1C7ED6]">
+                      <span
+                        className="inline-block mt-2 text-[10px] font-bold px-2.5 py-0.5 rounded-full"
+                        style={{ backgroundColor: t.pillBg, color: t.pillText }}
+                      >
                         {b.nama}
                       </span>
                     )}
@@ -893,8 +944,21 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
           )}
 
           <div className="grid sm:grid-cols-2 gap-4">
-            {pejabatForm.map((pj, idx) => (
-              <div key={pj.id} className="soft-card p-5 rounded-3xl space-y-3">
+            {pejabatForm.map((pj, idx) => {
+              const pjAccent =
+                pj.id === 'bupati'
+                  ? '#F6B744'
+                  : pj.id === 'sekda'
+                    ? '#0B2A4A'
+                    : pj.id === 'asisten_ekbang'
+                      ? '#7482D6'
+                      : '#4FB6F8';
+              return (
+              <div
+                key={pj.id}
+                style={{ borderTopColor: pjAccent }}
+                className="soft-card p-5 rounded-3xl space-y-3"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-extrabold text-sm text-[#1E293B]">{pj.jabatanLabel}</span>
                   {pj.useSrikandi && (
@@ -966,7 +1030,8 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                   />
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {canEditMaster && (
@@ -986,7 +1051,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
       {/* TAB DASAR SURAT PER BIDANG                                     */}
       {/* ============================================================== */}
       {subTab === 'dasar' && (
-        <div className="soft-card rounded-3xl p-6 space-y-4">
+        <div style={{ borderTopColor: '#F6B744' }} className="soft-card rounded-3xl p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="font-extrabold text-base text-[#1E293B]">
@@ -1085,7 +1150,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
               <Lock className="w-4 h-4" /> Mode Lihat Saja — Pengaturan Kop Surat, PPK &amp; Bendahara dikelola oleh Admin Utama.
             </div>
           )}
-          <div className="soft-card p-6 rounded-3xl grid sm:grid-cols-2 gap-4">
+          <div style={{ borderTopColor: '#53D3D1' }} className="soft-card p-6 rounded-3xl grid sm:grid-cols-2 gap-4">
             <div>
               <label className="text-xs font-bold text-slate-500">Nama Pemerintah Kabupaten</label>
               <input
@@ -1240,12 +1305,21 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                       [b.id]: { ...cur, ...patch },
                     },
                   });
+                const t = getBidangCardTheme(b.id);
                 return (
                   <div
                     key={b.id}
-                    className="p-4 rounded-2xl bg-[#F8FBFF] border border-slate-200/80 space-y-2.5"
+                    style={{
+                      background: t.tint,
+                      borderColor: t.border,
+                      borderTopColor: t.list,
+                      borderLeftColor: t.list,
+                    }}
+                    className="p-4 rounded-2xl border-[1.5px] border-t-4 border-l-4 space-y-2.5"
                   >
-                    <div className="font-extrabold text-xs text-[#1C7ED6]">{b.nama}</div>
+                    <div className="font-extrabold text-xs" style={{ color: t.pillText }}>
+                      {b.nama}
+                    </div>
                     <input
                       type="text"
                       disabled={!canEditMaster}

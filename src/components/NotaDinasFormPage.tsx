@@ -1,11 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
   Plus,
+  Search,
   Sparkles,
   Trash2,
   AlertTriangle,
+  X,
 } from 'lucide-react';
 import type {
   BidangId,
@@ -58,6 +62,247 @@ const MEKANISME_LIST: { id: MekanismePencairan; label: string; desc: string }[] 
   { id: 'TU', label: 'TU', desc: 'Tambah Uang' },
   { id: 'LS', label: 'LS', desc: 'Langsung' },
 ];
+
+interface DpaBelanjaComboboxProps {
+  value: string;
+  options: DpaBelanjaItem[];
+  onChangeText: (text: string) => void;
+  onSelectDpa: (item: DpaBelanjaItem) => void;
+}
+
+const DpaBelanjaCombobox: React.FC<DpaBelanjaComboboxProps> = ({
+  value,
+  options,
+  onChangeText,
+  onSelectDpa,
+}) => {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [isTyping, setIsTyping] = useState(false);
+  const [highlightIdx, setHighlightIdx] = useState(0);
+  const [menuRect, setMenuRect] = useState<{ top: number; left: number; width: number; openUp: boolean } | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const updatePosition = () => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUp = spaceBelow < 280 && rect.top > 280;
+    const menuWidth = Math.min(Math.max(rect.width, 380), window.innerWidth - 24);
+    const left = Math.min(rect.left, window.innerWidth - menuWidth - 12);
+    setMenuRect({
+      top: openUp ? rect.top - 6 : rect.bottom + 6,
+      left: Math.max(12, left),
+      width: menuWidth,
+      openUp,
+    });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    updatePosition();
+    const onScrollOrResize = () => updatePosition();
+    const onClickOutside = (ev: MouseEvent) => {
+      const target = ev.target as Node;
+      if (wrapRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+      setIsTyping(false);
+    };
+    window.addEventListener('scroll', onScrollOrResize, true);
+    window.addEventListener('resize', onScrollOrResize);
+    document.addEventListener('mousedown', onClickOutside);
+    return () => {
+      window.removeEventListener('scroll', onScrollOrResize, true);
+      window.removeEventListener('resize', onScrollOrResize);
+      document.removeEventListener('mousedown', onClickOutside);
+    };
+  }, [open]);
+
+  const filtered = useMemo(() => {
+    const q = (isTyping ? query : '').trim().toLowerCase();
+    if (!q) return options;
+    return options.filter(
+      (d) =>
+        d.jenisBelanja.toLowerCase().includes(q) ||
+        d.kodeRekening.toLowerCase().includes(q) ||
+        d.uraianRincian.toLowerCase().includes(q) ||
+        (d.subKegiatan || '').toLowerCase().includes(q)
+    );
+  }, [options, query, isTyping]);
+
+  useEffect(() => {
+    setHighlightIdx(0);
+  }, [filtered.length, query, open]);
+
+  const pickItem = (item: DpaBelanjaItem) => {
+    onSelectDpa(item);
+    setQuery(item.jenisBelanja);
+    setIsTyping(false);
+    setOpen(false);
+  };
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <Search className="w-3.5 h-3.5 text-[#0F8B8D] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+      <input
+        ref={inputRef}
+        type="text"
+        value={isTyping ? query : value}
+        onFocus={() => {
+          setQuery(value);
+          setIsTyping(false);
+          setOpen(true);
+        }}
+        onChange={(e) => {
+          const val = e.target.value;
+          setQuery(val);
+          setIsTyping(true);
+          onChangeText(val);
+          if (!open) setOpen(true);
+        }}
+        onKeyDown={(e) => {
+          if (!open && (e.key === 'ArrowDown' || e.key === 'Enter')) {
+            setOpen(true);
+            return;
+          }
+          if (!open) return;
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setHighlightIdx((i) => Math.min(i + 1, Math.max(0, filtered.length - 1)));
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setHighlightIdx((i) => Math.max(i - 1, 0));
+          } else if (e.key === 'Enter' && filtered[highlightIdx]) {
+            e.preventDefault();
+            pickItem(filtered[highlightIdx]);
+          } else if (e.key === 'Escape') {
+            setOpen(false);
+            setIsTyping(false);
+          }
+        }}
+        placeholder="Ketik / cari Jenis Belanja DPA..."
+        className="w-full pl-8 pr-12 py-2 rounded-xl bg-[#EFF5FC] border-[1.5px] border-[#B4CCE6] focus:bg-white focus:border-[#0F8B8D] focus:ring-3 focus:ring-[#0F8B8D]/15 focus:outline-none text-[13px] font-bold text-[#0F172A] placeholder:font-semibold placeholder:text-slate-400 transition"
+      />
+      <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+        {value && (
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={() => {
+              onChangeText('');
+              setQuery('');
+              setIsTyping(true);
+              setOpen(true);
+              inputRef.current?.focus();
+            }}
+            className="p-1 rounded-md text-slate-400 hover:text-rose-500 cursor-pointer"
+            title="Hapus & cari ulang"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={() => {
+            if (open) {
+              setOpen(false);
+              setIsTyping(false);
+            } else {
+              setQuery(value);
+              setIsTyping(false);
+              setOpen(true);
+              inputRef.current?.focus();
+            }
+          }}
+          className="p-1 rounded-md text-slate-500 hover:text-[#0F8B8D] cursor-pointer"
+          title="Tampilkan daftar DPA SIPD"
+        >
+          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
+
+      {open &&
+        menuRect &&
+        createPortal(
+          <div
+            ref={menuRef}
+            style={{
+              position: 'fixed',
+              top: menuRect.openUp ? undefined : menuRect.top,
+              bottom: menuRect.openUp ? window.innerHeight - menuRect.top : undefined,
+              left: menuRect.left,
+              width: menuRect.width,
+              zIndex: 9999,
+            }}
+            className="rounded-2xl bg-white border-2 border-[#7CC8FA] shadow-[0_18px_40px_rgba(11,42,74,0.22)] overflow-hidden"
+          >
+            <div className="px-3.5 py-2 bg-[#EFF6FF] border-b border-[#C7DFF7] flex items-center justify-between text-[11px] font-bold text-[#0B2A4A]">
+              <span>Pilih Jenis Belanja dari DPA SIPD ({filtered.length})</span>
+              <span className="text-[#0F8B8D]">Ketik untuk menyaring</span>
+            </div>
+            <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+              {filtered.length === 0 ? (
+                <div className="p-4 text-xs font-semibold text-slate-600">
+                  Tidak ada yang cocok di daftar DPA SIPD. Anda tetap bisa langsung mengetik manual:{' '}
+                  <strong className="text-[#0F172A]">"{query}"</strong>
+                </div>
+              ) : (
+                filtered.map((item, i) => {
+                  const isSelected =
+                    item.jenisBelanja.trim().toLowerCase() === value.trim().toLowerCase();
+                  const isHighlighted = i === highlightIdx;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onMouseEnter={() => setHighlightIdx(i)}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        pickItem(item);
+                      }}
+                      className={`w-full text-left px-3.5 py-2.5 transition cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#E6F4FF]'
+                          : isHighlighted
+                            ? 'bg-[#F1F8FE]'
+                            : 'bg-white hover:bg-[#F1F8FE]'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="font-bold text-[13px] text-[#0F172A] leading-snug">
+                          {item.jenisBelanja}
+                        </div>
+                        <span className="shrink-0 font-mono font-bold text-[11px] px-2 py-0.5 rounded-md bg-[#EBFBF9] text-[#0F8B8D] border border-[#B5E8E6]">
+                          {item.kodeRekening}
+                        </span>
+                      </div>
+                      {item.uraianRincian &&
+                        item.uraianRincian.trim().toLowerCase() !==
+                          item.jenisBelanja.trim().toLowerCase() && (
+                          <div className="mt-1 text-[11px] font-semibold text-slate-700 leading-snug">
+                            Uraian: {item.uraianRincian}
+                          </div>
+                        )}
+                      {item.subKegiatan && (
+                        <div className="mt-0.5 text-[10px] font-semibold text-slate-500 truncate">
+                          Sub Kegiatan: {item.subKegiatan}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+};
 
 export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
   user,
@@ -190,8 +435,6 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
     return [row1, row2];
   };
 
-  const [manualRows, setManualRows] = useState<Record<string, boolean>>({});
-
   const [rincianBelanja, setRincianBelanja] = useState<NotaDinasItem[]>(() => {
     if (initialNota?.rincianBelanja?.length) return initialNota.rincianBelanja;
     const initOpts = (master.dpaBelanja || []).filter(
@@ -200,29 +443,7 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
     return buildInitialTwoRows(initOpts, bidangObj.kodeRekening, 'GU');
   });
 
-  const findMatchedDpaId = (row: NotaDinasItem): string => {
-    const exactByBoth = dpaOptions.find(
-      (d) =>
-        d.kodeRekening.trim().toLowerCase() === row.kodeRekening.trim().toLowerCase() &&
-        d.jenisBelanja.trim().toLowerCase() === row.jenisBelanja.trim().toLowerCase()
-    );
-    if (exactByBoth) return exactByBoth.id;
-    const byJenis = dpaOptions.find(
-      (d) => d.jenisBelanja.trim().toLowerCase() === row.jenisBelanja.trim().toLowerCase()
-    );
-    if (byJenis) return byJenis.id;
-    return '';
-  };
-
-  const handleSelectDpaForRow = (idx: number, rowId: string, selectedVal: string) => {
-    if (selectedVal === '__manual__') {
-      setManualRows((prev) => ({ ...prev, [rowId]: true }));
-      return;
-    }
-    setManualRows((prev) => ({ ...prev, [rowId]: false }));
-    if (!selectedVal) return;
-    const dpa = dpaOptions.find((d) => d.id === selectedVal);
-    if (!dpa) return;
+  const handleApplyDpaToRow = (idx: number, dpa: DpaBelanjaItem) => {
     setRincianBelanja((prev) =>
       prev.map((x, i) =>
         i === idx
@@ -661,133 +882,110 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-slate-500 border-b border-slate-200">
-                  <th className="py-2 pr-2 w-8">No</th>
-                  <th className="py-2 px-2 w-64">Jenis Belanja (Pilih dari DPA SIPD)</th>
-                  <th className="py-2 px-2 w-52">Kode Rekening (Otomatis)</th>
-                  <th className="py-2 px-2 min-w-[220px]">Uraian Rincian (Otomatis)</th>
-                  <th className="py-2 px-2 w-24">Mekanisme</th>
-                  <th className="py-2 px-2 w-36 text-right">Jumlah (Rp)</th>
-                  <th className="py-2 w-8" />
+                <tr className="text-left text-[#334155] font-bold border-b-2 border-[#C5D8EC]">
+                  <th className="py-2.5 pr-2 w-8 font-extrabold">No</th>
+                  <th className="py-2.5 px-2 w-72 font-extrabold">Jenis Belanja (Ketik / Cari DPA SIPD)</th>
+                  <th className="py-2.5 px-2 w-52 font-extrabold">Kode Rekening (Otomatis)</th>
+                  <th className="py-2.5 px-2 min-w-[230px] font-extrabold">Uraian Rincian (Otomatis)</th>
+                  <th className="py-2.5 px-2 w-24 font-extrabold">Mekanisme</th>
+                  <th className="py-2.5 px-2 w-36 text-right font-extrabold">Jumlah (Rp)</th>
+                  <th className="py-2.5 w-8" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200/70">
-                {rincianBelanja.map((row, idx) => {
-                  const matchedId = findMatchedDpaId(row);
-                  const isManual =
-                    manualRows[row.id] || (Boolean(row.jenisBelanja.trim()) && !matchedId);
-                  return (
-                    <tr key={row.id} className="align-top">
-                      <td className="py-3 pr-2 font-bold text-slate-400">{idx + 1}.</td>
-                      <td className="py-2 px-2 space-y-1.5">
-                        <select
-                          value={isManual ? '__manual__' : matchedId}
-                          onChange={(e) => handleSelectDpaForRow(idx, row.id, e.target.value)}
-                          className="w-full px-2.5 py-2 rounded-xl bg-[#EFF5FC] border border-[#C0D5EC] focus:bg-white focus:border-[#0F8B8D] font-bold text-[#1E293B]"
-                        >
-                          <option value="">-- Pilih Jenis Belanja DPA SIPD --</option>
-                          {dpaOptions.map((d) => (
-                            <option key={d.id} value={d.id}>
-                              {d.jenisBelanja}
-                            </option>
-                          ))}
-                          <option value="__manual__">✏️ Input Manual / Belanja Lainnya...</option>
-                        </select>
-                        {isManual && (
-                          <input
-                            type="text"
-                            value={row.jenisBelanja}
-                            onChange={(e) =>
-                              setRincianBelanja((prev) =>
-                                prev.map((x, i) =>
-                                  i === idx ? { ...x, jenisBelanja: e.target.value } : x
-                                )
-                              )
-                            }
-                            placeholder="Ketik nama jenis belanja..."
-                            className="w-full px-2.5 py-1.5 rounded-xl bg-white border border-[#4FB6F8] font-bold text-[#1E293B]"
-                          />
-                        )}
-                      </td>
-                      <td className="py-2 px-2">
-                        <input
-                          type="text"
-                          value={row.kodeRekening}
-                          onChange={(e) =>
-                            setRincianBelanja((prev) =>
-                              prev.map((x, i) =>
-                                i === idx ? { ...x, kodeRekening: e.target.value } : x
-                              )
+              <tbody className="divide-y divide-slate-200/80">
+                {rincianBelanja.map((row, idx) => (
+                  <tr key={row.id} className="align-top">
+                    <td className="py-3 pr-2 font-extrabold text-slate-600">{idx + 1}.</td>
+                    <td className="py-2 px-2">
+                      <DpaBelanjaCombobox
+                        value={row.jenisBelanja}
+                        options={dpaOptions}
+                        onChangeText={(text) =>
+                          setRincianBelanja((prev) =>
+                            prev.map((x, i) => (i === idx ? { ...x, jenisBelanja: text } : x))
+                          )
+                        }
+                        onSelectDpa={(dpa) => handleApplyDpaToRow(idx, dpa)}
+                      />
+                    </td>
+                    <td className="py-2 px-2">
+                      <input
+                        type="text"
+                        value={row.kodeRekening}
+                        onChange={(e) =>
+                          setRincianBelanja((prev) =>
+                            prev.map((x, i) =>
+                              i === idx ? { ...x, kodeRekening: e.target.value } : x
                             )
-                          }
-                          placeholder="Otomatis dari DPA SIPD"
-                          className="w-full px-2.5 py-2 rounded-xl bg-[#EFF5FC] border border-[#C0D5EC] focus:bg-white font-mono text-[11px] font-semibold text-[#1E293B]"
-                        />
-                      </td>
-                      <td className="py-2 px-2">
-                        <input
-                          type="text"
-                          value={row.uraian}
-                          onChange={(e) =>
-                            setRincianBelanja((prev) =>
-                              prev.map((x, i) => (i === idx ? { ...x, uraian: e.target.value } : x))
+                          )
+                        }
+                        placeholder="Otomatis dari DPA SIPD"
+                        className="w-full px-2.5 py-2 rounded-xl bg-[#EFF5FC] border-[1.5px] border-[#B4CCE6] focus:bg-white focus:border-[#0F8B8D] focus:outline-none font-mono text-[12px] font-bold text-[#0F172A]"
+                      />
+                    </td>
+                    <td className="py-2 px-2">
+                      <input
+                        type="text"
+                        value={row.uraian}
+                        onChange={(e) =>
+                          setRincianBelanja((prev) =>
+                            prev.map((x, i) => (i === idx ? { ...x, uraian: e.target.value } : x))
+                          )
+                        }
+                        placeholder="Otomatis dari DPA SIPD (bisa disesuaikan)..."
+                        className="w-full px-2.5 py-2 rounded-xl bg-[#EFF5FC] border-[1.5px] border-[#B4CCE6] focus:bg-white focus:border-[#0F8B8D] focus:outline-none text-[13px] font-semibold text-[#0F172A]"
+                      />
+                    </td>
+                    <td className="py-2 px-2">
+                      <select
+                        value={row.mekanisme}
+                        onChange={(e) =>
+                          setRincianBelanja((prev) =>
+                            prev.map((x, i) =>
+                              i === idx
+                                ? { ...x, mekanisme: e.target.value as MekanismePencairan }
+                                : x
                             )
-                          }
-                          placeholder="Otomatis dari DPA SIPD (bisa disesuaikan)..."
-                          className="w-full px-2.5 py-2 rounded-xl bg-[#EFF5FC] border border-[#C0D5EC] focus:bg-white text-[#1E293B]"
-                        />
-                      </td>
-                      <td className="py-2 px-2">
-                        <select
-                          value={row.mekanisme}
-                          onChange={(e) =>
-                            setRincianBelanja((prev) =>
-                              prev.map((x, i) =>
-                                i === idx
-                                  ? { ...x, mekanisme: e.target.value as MekanismePencairan }
-                                  : x
-                              )
+                          )
+                        }
+                        className="w-full px-2 py-2 rounded-xl bg-[#EFF5FC] border-[1.5px] border-[#B4CCE6] font-extrabold text-[13px] text-[#1C7ED6]"
+                      >
+                        {MEKANISME_LIST.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="py-2 px-2">
+                      <input
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={row.jumlah}
+                        onChange={(e) =>
+                          setRincianBelanja((prev) =>
+                            prev.map((x, i) =>
+                              i === idx ? { ...x, jumlah: Number(e.target.value) } : x
                             )
-                          }
-                          className="w-full px-2 py-2 rounded-xl bg-[#EFF5FC] border border-[#C0D5EC] font-extrabold text-[#1C7ED6]"
-                        >
-                          {MEKANISME_LIST.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.label}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-2 px-2">
-                        <input
-                          type="number"
-                          min={0}
-                          step="any"
-                          value={row.jumlah}
-                          onChange={(e) =>
-                            setRincianBelanja((prev) =>
-                              prev.map((x, i) =>
-                                i === idx ? { ...x, jumlah: Number(e.target.value) } : x
-                              )
-                            )
-                          }
-                          className="w-full px-2.5 py-2 rounded-xl bg-[#EFF5FC] border border-[#C0D5EC] focus:bg-white text-right font-extrabold text-[#1E293B]"
-                        />
-                      </td>
-                      <td className="py-2.5 text-center">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setRincianBelanja((prev) => prev.filter((_, i) => i !== idx))
-                          }
-                          className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                          )
+                        }
+                        className="w-full px-2.5 py-2 rounded-xl bg-[#EFF5FC] border-[1.5px] border-[#B4CCE6] focus:bg-white text-right text-[13px] font-extrabold text-[#0F172A]"
+                      />
+                    </td>
+                    <td className="py-2.5 text-center">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRincianBelanja((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="p-1.5 rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

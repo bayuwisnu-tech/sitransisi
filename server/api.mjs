@@ -1154,6 +1154,18 @@ export async function handleApiRequest(req, res) {
   if (pathname === '/api/cloud/status' && method === 'GET') {
     const cfg = getCloudConfig(req, db);
     const isSuper = sessionUser.role === 'super_admin';
+    if (cfg.scriptUrl && !cloudMetaCache.spreadsheetUrl && !db.cloudConfig?.spreadsheetUrl) {
+      try {
+        const ping = await callGoogleAppsScript(cfg, 'ping');
+        cloudMetaCache.spreadsheetName = ping.spreadsheetName || '';
+        cloudMetaCache.spreadsheetUrl = ping.spreadsheetUrl || '';
+        cloudMetaCache.folderName = ping.folderName || '';
+        cloudMetaCache.folderUrl = ping.folderUrl || '';
+        cloudMetaCache.lastSyncError = '';
+      } catch (err) {
+        cloudMetaCache.lastSyncError = String(err?.message || err);
+      }
+    }
     sendJson(res, 200, {
       connected: Boolean(cfg.scriptUrl),
       source: cfg.source,

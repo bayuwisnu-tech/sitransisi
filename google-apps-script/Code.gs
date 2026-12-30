@@ -21,7 +21,7 @@
  */
 
 var SECRET_TOKEN = 'SIJALAN-DISHUB-LAMSEL-2026';
-var DRIVE_FOLDER_ID = ''; // Kosongkan agar otomatis membuat folder "SI-JALAN Foto Kegiatan" di Google Drive Anda
+var DRIVE_FOLDER_ID = '1KZ4cRGH3rR6GehEIED1YG9u4q55DDUiU'; // Folder Google Drive SI-JALAN Dishub Lampung Selatan
 
 function doGet() {
   return jsonResponse({

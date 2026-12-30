@@ -14,9 +14,7 @@ import {
   FileCheck2,
   Camera,
   Layers,
-  CheckCircle2,
   Upload,
-  ShieldCheck,
   Plus,
   Save,
   Trash2,
@@ -33,7 +31,6 @@ import type {
   PejabatPenandatangan,
   SpjRecord,
   SrikandiStatus,
-  StatusVerifikasi,
   UserSession,
 } from '../types';
 import {
@@ -220,7 +217,6 @@ function splitParagraphs(text: string): string[] {
 export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
   spj,
   master,
-  user,
   onBack,
   onEdit,
   onUpdated,
@@ -228,7 +224,6 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
   const [activeDoc, setActiveDoc] = useState<DocType>('st');
   const [stFont, setStFont] = useState<'tnr' | 'bookman'>('tnr');
   const [uploading, setUploading] = useState(false);
-  const [verifNote, setVerifNote] = useState(spj.catatanVerifikasi || '');
   const [updatingMeta, setUpdatingMeta] = useState(false);
 
   // Quick inline report expander right inside Berkas #6
@@ -238,7 +233,6 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
   const [quickBagianJudul, setQuickBagianJudul] = useState('');
   const [quickBagianIsi, setQuickBagianIsi] = useState('');
 
-  const isAdmin = user.role === 'super_admin' || user.role === 'admin_sekretariat';
   const instansi = master.instansi;
   const bidang = master.bidangList.find((b) => b.id === spj.bidangId) || master.bidangList[0];
   const pejabat: PejabatPenandatangan =
@@ -326,19 +320,6 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
       const res = await api.updateSpj(spj.id, {
         srikandiStatus: status,
         statusVerifikasi: status === 'selesai_tte' ? 'proses' : 'menunggu_srikandi',
-      });
-      onUpdated(res.spj);
-    } finally {
-      setUpdatingMeta(false);
-    }
-  };
-
-  const handleVerifikasi = async (statusVerifikasi: StatusVerifikasi) => {
-    setUpdatingMeta(true);
-    try {
-      const res = await api.updateSpj(spj.id, {
-        statusVerifikasi,
-        catatanVerifikasi: verifNote,
       });
       onUpdated(res.spj);
     } finally {
@@ -597,50 +578,6 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
             >
               Buka SRIKANDI <ExternalLink className="w-3.5 h-3.5" />
             </a>
-          </div>
-        </div>
-      )}
-
-      {/* Sekretariat / Admin Verification Panel */}
-      {isAdmin && (
-        <div className="no-print soft-card p-4 rounded-3xl flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-full bg-[#EAF6FF] text-[#4FB6F8] flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-5 h-5" />
-            </span>
-            <div>
-              <div className="font-bold text-sm text-[#1E293B]">
-                Verifikasi Transparansi Sekretariat
-              </div>
-              <div className="text-xs text-slate-400">
-                Verifikasi kelengkapan 7 berkas SPJ SPPD dari {bidang.nama}.
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 flex-1 max-w-xl justify-end">
-            <input
-              type="text"
-              value={verifNote}
-              onChange={(e) => setVerifNote(e.target.value)}
-              placeholder="Catatan verifikasi Sekretariat..."
-              className="flex-1 min-w-[180px] px-4 py-2 rounded-full bg-[#F4F8FD] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#4FB6F8]/40"
-            />
-            <button
-              type="button"
-              disabled={updatingMeta}
-              onClick={() => handleVerifikasi('terverifikasi')}
-              className="soft-pill px-4 py-2 rounded-full bg-[#53D3D1] hover:bg-[#3FC2BF] text-white font-bold text-xs cursor-pointer flex items-center gap-1"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" /> Setujui
-            </button>
-            <button
-              type="button"
-              disabled={updatingMeta}
-              onClick={() => handleVerifikasi('revisi')}
-              className="soft-pill px-4 py-2 rounded-full bg-rose-50 hover:bg-rose-500 text-rose-600 hover:text-white font-bold text-xs cursor-pointer"
-            >
-              Revisi
-            </button>
           </div>
         </div>
       )}

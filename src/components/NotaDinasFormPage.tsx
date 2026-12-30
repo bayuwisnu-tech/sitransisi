@@ -110,9 +110,11 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
     (
       initialNota?.tembusan || [
         'Pejabat Penatausahaan Keuangan (PPK-SKPD)',
-        'Bendahara Pengeluaran / Bendahara Pengeluaran Pembantu',
+        'Bendahara Pengeluaran',
       ]
-    ).join('\n')
+    )
+      .map((t) => t.replace(/\s*\/\s*Bendahara Pengeluaran Pembantu/gi, '').trim())
+      .join('\n')
   );
 
   const [pptkNama, setPptkNama] = useState(initialNota?.pptkNama || pptkMaster?.nama || '');

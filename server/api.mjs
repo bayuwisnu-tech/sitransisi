@@ -647,7 +647,7 @@ function createInitialDb() {
         dariPengirim: 'Pejabat Pelaksana Teknis Kegiatan (PPTK) Sub Kegiatan Koordinasi dan Penyusunan Laporan Keuangan Akhir Tahun SKPD — Sekretariat',
         tembusan: [
           'Pejabat Penatausahaan Keuangan (PPK-SKPD)',
-          'Bendahara Pengeluaran / Bendahara Pengeluaran Pembantu',
+          'Bendahara Pengeluaran',
         ],
         namaSubKegiatan: 'Koordinasi dan Penyusunan Laporan Keuangan Akhir Tahun SKPD',
         mekanismeDefault: 'GU',
@@ -1926,7 +1926,7 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
             ? body.tembusan
             : [
                 'Pejabat Penatausahaan Keuangan (PPK-SKPD)',
-                'Bendahara Pengeluaran / Bendahara Pengeluaran Pembantu',
+                'Bendahara Pengeluaran',
               ],
         namaSubKegiatan: String(body.namaSubKegiatan || bidangObj.subKegiatan).trim(),
         mekanismeDefault: body.mekanismeDefault || 'GU',

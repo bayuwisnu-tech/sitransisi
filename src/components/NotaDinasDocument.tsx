@@ -138,7 +138,7 @@ export const NotaDinasDocument: React.FC<NotaDinasDocumentProps> = ({
                   <td className="align-top py-0.5">
                     {(nota.tembusan || []).map((t, i) => (
                       <div key={i}>
-                        {i + 1}. {t}
+                        {i + 1}. {String(t).replace(/\s*\/\s*Bendahara Pengeluaran Pembantu/gi, '').trim()}
                       </div>
                     ))}
                   </td>

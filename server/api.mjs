@@ -2147,6 +2147,11 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
       const kodeOpd = String(body.kodeOpd || 'IV.14').trim() || 'IV.14';
       const now = new Date().toISOString();
 
+      const subKegiatanList = Array.isArray(body.subKegiatanList)
+        ? body.subKegiatanList.map((s) => String(s || '').trim()).filter(Boolean)
+        : [String(body.namaSubKegiatan || bidangObj.subKegiatan).trim()].filter(Boolean);
+      const joinedSubKeg = subKegiatanList.join('; ') || bidangObj.subKegiatan;
+
       const newNota = {
         id: `nd-${crypto.randomUUID().slice(0, 8)}`,
         bidangId: targetBidang,
@@ -2167,7 +2172,9 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
           'Pengguna Anggaran / Kuasa Pengguna Anggaran (PA/KPA) Dinas Perhubungan Kab. Lampung Selatan',
         dariPengirim:
           String(body.dariPengirim || '').trim() ||
-          `Pejabat Pelaksana Teknis Kegiatan (PPTK) Sub Kegiatan ${body.namaSubKegiatan || bidangObj.subKegiatan} — ${bidangObj.nama}`,
+          (subKegiatanList.length > 1
+            ? `Pejabat Pelaksana Teknis Kegiatan (PPTK) — ${bidangObj.nama}`
+            : `Pejabat Pelaksana Teknis Kegiatan (PPTK) Sub Kegiatan ${joinedSubKeg} — ${bidangObj.nama}`),
         tembusan:
           Array.isArray(body.tembusan) && body.tembusan.length > 0
             ? body.tembusan
@@ -2175,7 +2182,8 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
                 'Pejabat Penatausahaan Keuangan (PPK-SKPD)',
                 'Bendahara Pengeluaran',
               ],
-        namaSubKegiatan: String(body.namaSubKegiatan || bidangObj.subKegiatan).trim(),
+        namaSubKegiatan: joinedSubKeg,
+        subKegiatanList,
         mekanismeDefault: body.mekanismeDefault || 'GU',
         rincianBelanja: Array.isArray(body.rincianBelanja) ? body.rincianBelanja : [],
         pptkNama: String(body.pptkNama || pptkDefault.nama).trim(),

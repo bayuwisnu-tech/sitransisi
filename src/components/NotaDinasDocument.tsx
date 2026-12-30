@@ -47,6 +47,15 @@ export const NotaDinasDocument: React.FC<NotaDinasDocumentProps> = ({
     nota.nomorUrut && nota.nomorUrut.trim() ? nota.nomorUrut.trim() : '          '
   }/${nota.kodeOpd || 'IV.14'}/${tahun}`;
 
+  const subKegiatanItems =
+    nota.subKegiatanList && nota.subKegiatanList.filter((s) => s.trim()).length > 0
+      ? nota.subKegiatanList.map((s) => s.trim()).filter(Boolean)
+      : String(nota.namaSubKegiatan || '')
+          .split(/\s*;\s*/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+  const isMultiSubKeg = subKegiatanItems.length > 1;
+
   const handlePrint = () => {
     const styleId = 'sijalan-dynamic-print-page';
     let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
@@ -173,16 +182,37 @@ export const NotaDinasDocument: React.FC<NotaDinasDocumentProps> = ({
 
             {/* Body Opening */}
             <div className="mt-3 mb-2">Dengan hormat,</div>
-            <p className="text-justify mb-3 indent-8">
-              Sehubungan dengan pelaksanaan kegiatan pada Sub Kegiatan{' '}
-              <strong>{nota.namaSubKegiatan}</strong> Tahun Anggaran <strong>{tahun}</strong> untuk
-              usulan pencairan Bulan{' '}
-              <strong>
-                {bulanNama} {tahun}
-              </strong>{' '}
-              (Mekanisme Pencairan: <strong>{nota.mekanismeDefault}</strong>), bersama ini kami
-              mengajukan usulan pencairan dana dengan rincian sebagai berikut:
-            </p>
+            {isMultiSubKeg ? (
+              <div className="mb-3">
+                <p className="text-justify indent-8 mb-1.5">
+                  Sehubungan dengan pelaksanaan kegiatan Tahun Anggaran <strong>{tahun}</strong>{' '}
+                  untuk usulan pencairan Bulan{' '}
+                  <strong>
+                    {bulanNama} {tahun}
+                  </strong>{' '}
+                  (Mekanisme Pencairan: <strong>{nota.mekanismeDefault}</strong>) pada Sub Kegiatan:
+                </p>
+                <ol className="list-decimal pl-12 mb-1.5 space-y-0.5 font-bold">
+                  {subKegiatanItems.map((sk, idx) => (
+                    <li key={idx}>{sk}</li>
+                  ))}
+                </ol>
+                <p className="text-justify">
+                  bersama ini kami mengajukan usulan pencairan dana dengan rincian sebagai berikut:
+                </p>
+              </div>
+            ) : (
+              <p className="text-justify mb-3 indent-8">
+                Sehubungan dengan pelaksanaan kegiatan pada Sub Kegiatan{' '}
+                <strong>{subKegiatanItems[0] || nota.namaSubKegiatan}</strong> Tahun Anggaran{' '}
+                <strong>{tahun}</strong> untuk usulan pencairan Bulan{' '}
+                <strong>
+                  {bulanNama} {tahun}
+                </strong>{' '}
+                (Mekanisme Pencairan: <strong>{nota.mekanismeDefault}</strong>), bersama ini kami
+                mengajukan usulan pencairan dana dengan rincian sebagai berikut:
+              </p>
+            )}
 
             {/* Rincian Belanja Table */}
             <table className="w-full border-collapse border border-black text-[9.5pt] mb-3.5">
@@ -215,6 +245,11 @@ export const NotaDinasDocument: React.FC<NotaDinasDocumentProps> = ({
                     <td className="border border-black px-2 py-2 align-top">
                       <div className="font-bold">{item.jenisBelanja}</div>
                       {item.uraian && <div className="text-[9pt] mt-0.5">{item.uraian}</div>}
+                      {isMultiSubKeg && item.subKegiatan && (
+                        <div className="text-[8.3pt] italic text-slate-700 mt-0.5">
+                          Sub Kegiatan: {item.subKegiatan}
+                        </div>
+                      )}
                     </td>
                     <td className="border border-black px-2 py-2 text-center align-middle font-bold">
                       {item.mekanisme}

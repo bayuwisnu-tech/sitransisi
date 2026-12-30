@@ -334,9 +334,18 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
   const [kodeOpd, setKodeOpd] = useState(initialNota?.kodeOpd || 'IV.14');
   const [sifat, setSifat] = useState(initialNota?.sifat || 'Penting');
   const [lampiran, setLampiran] = useState(initialNota?.lampiran || '1 (satu) berkas');
-  const [namaSubKegiatan, setNamaSubKegiatan] = useState(
-    initialNota?.namaSubKegiatan || bidangObj.subKegiatan
-  );
+  const [subKegiatanList, setSubKegiatanList] = useState<string[]>(() => {
+    if (initialNota?.subKegiatanList && initialNota.subKegiatanList.length > 0) {
+      return initialNota.subKegiatanList;
+    }
+    if (initialNota?.namaSubKegiatan?.trim()) {
+      return initialNota.namaSubKegiatan
+        .split(/\s*;\s*/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+    return [bidangObj.subKegiatan];
+  });
   const [mekanismeDefault, setMekanismeDefault] = useState<MekanismePencairan>(
     initialNota?.mekanismeDefault || 'GU'
   );
@@ -379,6 +388,15 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
     if (own.length > 0) return own;
     return all.filter((d) => !d.bidangId || d.bidangId === 'all');
   }, [master.dpaBelanja, bidangId]);
+
+  const dpaSubKegiatanSuggestions = useMemo<string[]>(() => {
+    const set = new Set<string>();
+    for (const d of dpaOptions) {
+      if (d.subKegiatan?.trim()) set.add(d.subKegiatan.trim());
+    }
+    if (bidangObj.subKegiatan) set.add(bidangObj.subKegiatan);
+    return Array.from(set);
+  }, [dpaOptions, bidangObj.subKegiatan]);
 
   const buildInitialTwoRows = (options: DpaBelanjaItem[], defaultKode: string, mek: MekanismePencairan): NotaDinasItem[] => {
     const sppdDpa = options.find(
@@ -453,12 +471,25 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
               kodeRekening: dpa.kodeRekening,
               jenisBelanja: dpa.jenisBelanja,
               uraian: dpa.uraianRincian,
+              subKegiatan: dpa.subKegiatan || x.subKegiatan,
             }
           : x
       )
     );
-    if (dpa.subKegiatan && !namaSubKegiatan.trim()) {
-      setNamaSubKegiatan(dpa.subKegiatan);
+    if (dpa.subKegiatan?.trim()) {
+      const incomingSub = dpa.subKegiatan.trim();
+      setSubKegiatanList((prev) => {
+        const cleaned = prev.map((s) => s.trim()).filter(Boolean);
+        const already = cleaned.some((s) => s.toLowerCase() === incomingSub.toLowerCase());
+        if (already) return prev;
+        if (
+          cleaned.length === 0 ||
+          (cleaned.length === 1 && cleaned[0] === bidangObj.subKegiatan)
+        ) {
+          return [incomingSub];
+        }
+        return [...cleaned, incomingSub];
+      });
     }
   };
 
@@ -470,7 +501,7 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
     setBidangId(nextBidang);
     const bObj = master.bidangList.find((b) => b.id === nextBidang);
     const pObj = master.instansi.pptk?.[nextBidang];
-    if (bObj) setNamaSubKegiatan(bObj.subKegiatan);
+    if (bObj) setSubKegiatanList([bObj.subKegiatan]);
     if (pObj) {
       setPptkNama(pObj.nama || '');
       setPptkNip(pObj.nip || '');
@@ -562,6 +593,10 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
       return;
     }
 
+    const cleanedSubList = subKegiatanList.map((s) => s.trim()).filter(Boolean);
+    const finalSubList = cleanedSubList.length > 0 ? cleanedSubList : [bidangObj.subKegiatan];
+    const joinedSubKeg = finalSubList.join('; ');
+
     const payload: Partial<NotaDinasRecord> = {
       bidangId,
       kodeKlasifikasi: kodeKlasifikasi.trim() || '900',
@@ -575,12 +610,16 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
       lampiran: lampiran.trim() || '1 (satu) berkas',
       hal: hal.trim(),
       ythTujuan: ythTujuan.trim(),
-      dariPengirim: `Pejabat Pelaksana Teknis Kegiatan (PPTK) Sub Kegiatan ${namaSubKegiatan.trim()} — ${bidangObj.nama}`,
+      dariPengirim:
+        finalSubList.length > 1
+          ? `Pejabat Pelaksana Teknis Kegiatan (PPTK) — ${bidangObj.nama}`
+          : `Pejabat Pelaksana Teknis Kegiatan (PPTK) Sub Kegiatan ${joinedSubKeg} — ${bidangObj.nama}`,
       tembusan: tembusanText
         .split('\n')
         .map((x) => x.trim())
         .filter(Boolean),
-      namaSubKegiatan: namaSubKegiatan.trim() || bidangObj.subKegiatan,
+      namaSubKegiatan: joinedSubKeg,
+      subKegiatanList: finalSubList,
       mekanismeDefault,
       rincianBelanja: validRows,
       pptkNama: pptkNama.trim() || '-',
@@ -753,18 +792,59 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
             </div>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-bold text-slate-500 mb-1">
-                Nama Sub Kegiatan
-              </label>
-              <input
-                type="text"
-                required
-                value={namaSubKegiatan}
-                onChange={(e) => setNamaSubKegiatan(e.target.value)}
-                className={inputCls}
-              />
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
+            <div className="sm:col-span-2 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-bold text-slate-600">
+                  Nama Sub Kegiatan ({subKegiatanList.length}) — Bisa lebih dari 1
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setSubKegiatanList((prev) => [...prev, ''])}
+                  className="soft-pill px-3 py-1 rounded-full bg-[#EBFBF9] hover:bg-[#0F8B8D] text-[#0F8B8D] hover:text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" /> Tambah Sub Kegiatan
+                </button>
+              </div>
+              <datalist id="dpa-subkeg-suggestions">
+                {dpaSubKegiatanSuggestions.map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
+              <div className="space-y-2">
+                {subKegiatanList.map((sub, sIdx) => (
+                  <div key={sIdx} className="flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-full bg-[#EAF6FF] text-[#1C7ED6] text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                      {sIdx + 1}
+                    </span>
+                    <input
+                      type="text"
+                      list="dpa-subkeg-suggestions"
+                      required={sIdx === 0}
+                      value={sub}
+                      onChange={(e) =>
+                        setSubKegiatanList((prev) =>
+                          prev.map((v, i) => (i === sIdx ? e.target.value : v))
+                        )
+                      }
+                      placeholder="Ketik atau pilih Sub Kegiatan dari DPA SIPD..."
+                      className={inputCls}
+                    />
+                    {subKegiatanList.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSubKegiatanList((prev) => prev.filter((_, i) => i !== sIdx))
+                        }
+                        className="p-2 rounded-xl bg-white border border-slate-200 text-slate-400 hover:text-rose-500 hover:border-rose-200 cursor-pointer shrink-0"
+                        title="Hapus Sub Kegiatan"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-500 mb-1">

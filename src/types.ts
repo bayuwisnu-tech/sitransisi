@@ -264,6 +264,7 @@ export interface NotaDinasItem {
   kodeRekening: string;
   jenisBelanja: string;
   uraian: string;
+  subKegiatan?: string;
   mekanisme: MekanismePencairan;
   jumlah: number;
 }
@@ -285,6 +286,7 @@ export interface NotaDinasRecord {
   dariPengirim: string;
   tembusan: string[];
   namaSubKegiatan: string;
+  subKegiatanList?: string[];
   mekanismeDefault: MekanismePencairan;
   rincianBelanja: NotaDinasItem[];
   pptkNama: string;

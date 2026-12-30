@@ -606,9 +606,16 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
     setError('');
     try {
       const uploaded: FotoKegiatan[] = [];
+      const bidangObj = master.bidangList.find((b) => b.id === bidangId);
+      const tahunFoto = String(tanggalBerangkat || tanggalSurat || '').slice(0, 4) || String(new Date().getFullYear());
       for (const file of Array.from(files)) {
         const compressed = await compressImageToDataUrl(file);
-        const res = await api.uploadPhoto(compressed);
+        const res = await api.uploadPhoto(compressed, {
+          fileName: file.name,
+          year: tahunFoto,
+          bidangNama: bidangObj?.nama || user.bidangNama,
+          kategori: 'SPPD',
+        });
         uploaded.push({
           id: `foto-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           url: res.url,

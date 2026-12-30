@@ -18,9 +18,16 @@ import {
   Sparkles,
   ClipboardPaste,
   FileText,
+  Cloud,
+  RefreshCw,
+  Copy,
+  ExternalLink,
+  Check,
+  HardDrive,
 } from 'lucide-react';
 import type {
   BidangId,
+  CloudStatus,
   DpaBelanjaItem,
   InstansiConfig,
   MasterData,
@@ -28,7 +35,8 @@ import type {
   PejabatPenandatangan,
   UserSession,
 } from '../types';
-import { api } from '../utils/api';
+import { api, getStoredCloudConfig } from '../utils/api';
+import gasScriptSource from '../../google-apps-script/Code.gs?raw';
 import {
   formatRupiah,
   getTanggalLahirFromNip,
@@ -59,7 +67,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
   const canEditMaster = isSuperAdmin;
   const canSwitchDasarBidang = isSuperAdmin;
 
-  const [subTab, setSubTab] = useState<'pegawai' | 'dpa' | 'pejabat' | 'dasar' | 'instansi'>(
+  const [subTab, setSubTab] = useState<'pegawai' | 'dpa' | 'pejabat' | 'dasar' | 'instansi' | 'cloud'>(
     isSuperAdmin ? 'pegawai' : 'dpa'
   );
   const [toast, setToast] = useState('');
@@ -122,6 +130,101 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
   );
   const [instansiForm, setInstansiForm] = useState<InstansiConfig>(master.instansi);
   const [saving, setSaving] = useState(false);
+
+  // Cloud Google (Sheets & Drive) state
+  const [cloudStatus, setCloudStatus] = useState<CloudStatus | null>(null);
+  const [cloudScriptUrl, setCloudScriptUrl] = useState(() => getStoredCloudConfig().scriptUrl || '');
+  const [cloudToken, setCloudToken] = useState(
+    () => getStoredCloudConfig().secretToken || 'SIJALAN-DISHUB-LAMSEL-2026'
+  );
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [copiedGas, setCopiedGas] = useState(false);
+
+  const loadCloudStatus = () => {
+    api
+      .getCloudStatus()
+      .then((st) => {
+        setCloudStatus(st);
+        if (st.scriptUrl && st.scriptUrl.startsWith('https://') && !cloudScriptUrl) {
+          setCloudScriptUrl(st.scriptUrl);
+        }
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadCloudStatus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSaveCloudConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCloudBusy(true);
+    setErrorMsg('');
+    try {
+      const res = await api.saveCloudConfig(cloudScriptUrl, cloudToken);
+      loadCloudStatus();
+      if (res.connected) {
+        notify(
+          `Terhubung ke Google Sheets "${res.ping?.spreadsheetName || 'SI-JALAN'}" & Folder Drive "${res.ping?.folderName || 'SI-JALAN Foto Kegiatan'}"!`
+        );
+      } else {
+        notify('Koneksi Google Sheets & Drive diputuskan (kembali ke mode lokal).');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal menghubungkan ke Google Apps Script.');
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleCloudSync = async (direction: 'push' | 'pull' | 'test') => {
+    setCloudBusy(true);
+    setErrorMsg('');
+    try {
+      const res = await api.syncCloud(direction);
+      loadCloudStatus();
+      if (direction === 'test') {
+        notify(
+          `Koneksi aktif! Spreadsheet: "${res.ping?.spreadsheetName || '-'}" • Folder Drive: "${res.ping?.folderName || '-'}".`
+        );
+      } else if (direction === 'push') {
+        notify(
+          `Backup ke Google Sheets berhasil! (${res.counts?.spj || 0} SPPD, ${res.counts?.lembur || 0} Lembur, ${res.counts?.notaDinas || 0} Nota Dinas, ${res.counts?.pegawai || 0} Pegawai, ${res.counts?.dpaBelanja || 0} DPA).`
+        );
+      } else {
+        onRefresh();
+        notify(
+          `Berhasil menarik data dari Google Sheets! (${res.counts?.spj || 0} SPPD, ${res.counts?.lembur || 0} Lembur, ${res.counts?.notaDinas || 0} Nota Dinas, ${res.counts?.pegawai || 0} Pegawai, ${res.counts?.dpaBelanja || 0} DPA).`
+        );
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Sinkronisasi Google Sheets gagal.');
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleCopyGasCode = async () => {
+    try {
+      await navigator.clipboard.writeText(gasScriptSource);
+      setCopiedGas(true);
+      notify('Kode Google Apps Script (Code.gs) berhasil disalin ke clipboard!');
+      setTimeout(() => setCopiedGas(false), 2500);
+    } catch {
+      setErrorMsg('Gagal menyalin otomatis. Silakan gunakan tombol Unduh Code.gs.');
+    }
+  };
+
+  const handleDownloadGasCode = () => {
+    const blob = new Blob([gasScriptSource], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'SI-JALAN_Code.gs';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     setPejabatForm(master.pejabatPenandatangan);
@@ -558,6 +661,14 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
             label: 'Kop Surat, PPK, Bendahara & PPTK',
             icon: Building2,
             color: '#53D3D1',
+          },
+          {
+            id: 'cloud',
+            label: cloudStatus?.connected
+              ? 'Cloud Google (Aktif ✓)'
+              : 'Cloud Google (Sheets & Drive)',
+            icon: Cloud,
+            color: '#16A34A',
           },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -2073,6 +2184,255 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
             >
               <Save className="w-4 h-4" /> Simpan Pengaturan Instansi
             </button>
+          )}
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* TAB CLOUD GOOGLE — BACKUP GOOGLE SPREADSHEET & GOOGLE DRIVE    */}
+      {/* ============================================================== */}
+      {subTab === 'cloud' && (
+        <div className="space-y-5">
+          {/* Status Card */}
+          <div
+            style={{ borderTopColor: cloudStatus?.connected ? '#16A34A' : '#F6B744' }}
+            className="soft-card rounded-3xl p-6 space-y-4"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex items-start gap-3.5">
+                <div
+                  className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
+                    cloudStatus?.connected
+                      ? 'bg-emerald-50 text-emerald-600'
+                      : 'bg-amber-50 text-amber-600'
+                  }`}
+                >
+                  <Cloud className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-extrabold text-base text-[#1E293B]">
+                      Penyimpanan Permanen: Google Spreadsheet &amp; Google Drive
+                    </h3>
+                    <span
+                      className={`px-3 py-0.5 rounded-full text-[11px] font-extrabold ${
+                        cloudStatus?.connected
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {cloudStatus?.connected
+                        ? '● TERHUBUNG & AKTIF'
+                        : '● BELUM TERHUBUNG (MODE LOKAL)'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Seluruh data <strong>SPPD, Laporan Lembur, Nota Dinas, General Data Pegawai, DPA SIPD, Pejabat TTD &amp; Dasar Surat</strong> tersimpan otomatis di <strong>Google Spreadsheet</strong>, dan seluruh <strong>Foto Kegiatan SPPD &amp; Lembur</strong> tersimpan otomatis di folder <strong>Google Drive</strong> (rapi per Tahun / Bidang / Kategori) — aman untuk 5–10+ tahun &amp; sinkron di semua komputer kantor!
+                  </p>
+                </div>
+              </div>
+
+              {cloudStatus?.connected && (
+                <div className="flex flex-wrap gap-2">
+                  {cloudStatus.spreadsheetUrl && (
+                    <a
+                      href={cloudStatus.spreadsheetUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="soft-pill px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" /> Buka Google Sheets{' '}
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                  {cloudStatus.folderUrl && (
+                    <a
+                      href={cloudStatus.folderUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="soft-pill px-4 py-2 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs flex items-center gap-1.5"
+                    >
+                      <HardDrive className="w-3.5 h-3.5" /> Buka Folder Foto Drive{' '}
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {cloudStatus?.lastSyncedAt && (
+              <div className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-2xl inline-block">
+                Sinkronisasi terakhir: {new Date(cloudStatus.lastSyncedAt).toLocaleString('id-ID')}
+                {cloudStatus.source === 'env'
+                  ? ' • Sumber: Vercel Environment Variables (Aktif di semua komputer!)'
+                  : ' • Sumber: Konfigurasi Browser Admin'}
+              </div>
+            )}
+
+            {cloudStatus?.lastSyncError && (
+              <div className="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 px-4 py-2.5 rounded-2xl">
+                Peringatan sinkronisasi terakhir: {cloudStatus.lastSyncError}
+              </div>
+            )}
+          </div>
+
+          {canEditMaster ? (
+            <>
+              {/* Connection Form */}
+              <form
+                onSubmit={handleSaveCloudConfig}
+                style={{ borderTopColor: '#4FB6F8' }}
+                className="soft-card rounded-3xl p-6 space-y-4"
+              >
+                <div className="font-extrabold text-base text-[#1E293B]">
+                  1. Hubungkan Web App Google Apps Script
+                </div>
+                <div className="grid sm:grid-cols-12 gap-3">
+                  <div className="sm:col-span-8">
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      URL Web App Google Apps Script (berakhiran <code>/exec</code>)
+                    </label>
+                    <input
+                      type="url"
+                      value={cloudScriptUrl}
+                      onChange={(e) => setCloudScriptUrl(e.target.value)}
+                      placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Secret Token (harus sama dengan di Code.gs)
+                    </label>
+                    <input
+                      type="text"
+                      value={cloudToken}
+                      onChange={(e) => setCloudToken(e.target.value)}
+                      placeholder="SIJALAN-DISHUB-LAMSEL-2026"
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <button
+                    type="submit"
+                    disabled={cloudBusy}
+                    className="soft-pill px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    {cloudBusy ? 'Menguji Koneksi...' : 'Simpan & Uji Koneksi'}
+                  </button>
+
+                  {cloudStatus?.connected && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={cloudBusy}
+                        onClick={() => handleCloudSync('push')}
+                        className="soft-pill px-5 py-2.5 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                      >
+                        <Upload className="w-4 h-4" /> Backup Semua Data ke Sheets (Push)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={cloudBusy}
+                        onClick={() => handleCloudSync('pull')}
+                        className="soft-pill px-5 py-2.5 rounded-full bg-[#7482D6] hover:bg-[#5E6CC5] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                      >
+                        <RefreshCw className="w-4 h-4" /> Tarik Data dari Sheets (Pull)
+                      </button>
+                    </>
+                  )}
+                </div>
+              </form>
+
+              {/* Step-by-step Setup Guide + 1-Click Copy Code.gs */}
+              <div
+                style={{ borderTopColor: '#0F8B8D' }}
+                className="soft-card rounded-3xl p-6 space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-extrabold text-base text-[#1E293B]">
+                      2. Panduan Setup Google Spreadsheet &amp; Google Drive (Cukup 3 Menit!)
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      100% gratis memakai akun Google Dinas / pribadi Anda — data &amp; foto 100% berada di Google Drive milik Anda sendiri.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCopyGasCode}
+                      className="soft-pill px-4 py-2 rounded-full bg-[#0F8B8D] hover:bg-[#0B7375] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedGas ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                      {copiedGas ? 'Kode Tersalin!' : 'Salin Kode Code.gs'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadGasCode}
+                      className="soft-pill px-4 py-2 rounded-full bg-[#EFF5FC] hover:bg-[#EAF6FF] text-[#1C7ED6] border border-[#B4CCE6] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" /> Unduh Code.gs
+                    </button>
+                  </div>
+                </div>
+
+                <ol className="space-y-2.5 text-xs sm:text-[13px] text-slate-700 font-medium list-decimal pl-5">
+                  <li>
+                    Buka <strong>Google Drive</strong> → buat 1 <strong>Google Spreadsheet</strong> baru (beri nama misal:{' '}
+                    <code>Database SI-JALAN Dishub Lamsel</code>).
+                  </li>
+                  <li>
+                    Di dalam Spreadsheet tersebut, klik menu <strong>Ekstensi (Extensions) → Apps Script</strong>.
+                  </li>
+                  <li>
+                    Hapus kode bawaan, klik tombol <strong>Salin Kode Code.gs</strong> di atas lalu <strong>Tempel (Ctrl+V)</strong> dan klik ikon <strong>Simpan</strong>.
+                  </li>
+                  <li>
+                    Klik <strong>Terapkan (Deploy) → Deployment baru (New deployment)</strong> → pilih jenis{' '}
+                    <strong>Aplikasi web (Web app)</strong>:
+                    <ul className="list-disc pl-5 mt-1 space-y-0.5 text-slate-600">
+                      <li>
+                        <em>Jalankan sebagai (Execute as)</em>: <strong>Saya (Me)</strong>
+                      </li>
+                      <li>
+                        <em>Yang memiliki akses (Who has access)</em>: <strong>Siapa saja (Anyone)</strong>
+                      </li>
+                    </ul>
+                    Klik <strong>Terapkan</strong>, izinkan akses Google Sheets &amp; Drive, lalu salin <strong>URL Web App</strong> (yang berakhiran <code>/exec</code>).
+                  </li>
+                  <li>
+                    Tempel URL tersebut pada kotak di atas lalu klik <strong>Simpan &amp; Uji Koneksi</strong>, kemudian klik <strong>Backup Semua Data ke Sheets (Push)</strong>.
+                  </li>
+                </ol>
+
+                <div className="p-4 rounded-2xl bg-[#EFF6FF] border border-[#B4CCE6] space-y-1.5">
+                  <div className="font-extrabold text-xs text-[#0B2A4A]">
+                    Agar Aktif Otomatis di Semua Komputer 4 Bidang (Rekomendasi):
+                  </div>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Setelah tes koneksi berhasil, masukkan 2 variabel ini ke{' '}
+                    <strong>Vercel Project Settings → Environment Variables</strong> (atau kirimkan URL Web App-nya ke saya agar langsung saya pasangkan via Vercel CLI):
+                  </p>
+                  <div className="font-mono text-[11px] bg-white border border-[#C0D5EC] rounded-xl p-2.5 text-[#0F172A] space-y-1">
+                    <div>
+                      <strong>GOOGLE_APPS_SCRIPT_URL</strong> = {cloudScriptUrl || 'https://script.google.com/macros/s/.../exec'}
+                    </div>
+                    <div>
+                      <strong>GOOGLE_APPS_SCRIPT_TOKEN</strong> = {cloudToken || 'SIJALAN-DISHUB-LAMSEL-2026'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="p-4 rounded-2xl bg-[#EAF6FF] text-xs font-bold text-[#1C7ED6] flex items-center gap-2">
+              <Lock className="w-4 h-4 shrink-0" />
+              Pengaturan koneksi Google Spreadsheet &amp; Google Drive dikelola oleh <strong>Admin Utama</strong> (@admin). Begitu Admin Utama menghubungkan, seluruh berkas &amp; foto bidang Anda otomatis tersimpan aman di Google Sheets &amp; Google Drive.
+            </div>
           )}
         </div>
       )}

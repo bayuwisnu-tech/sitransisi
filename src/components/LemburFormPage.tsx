@@ -366,9 +366,15 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
     setUploading(true);
     try {
       const uploaded: FotoKegiatan[] = [];
+      const tahunFoto = String(firstHari.tanggal || tanggalSurat || '').slice(0, 4) || String(new Date().getFullYear());
       for (const file of Array.from(files)) {
         const dataUrl = await compressImage(file);
-        const res = await api.uploadPhoto(dataUrl);
+        const res = await api.uploadPhoto(dataUrl, {
+          fileName: file.name,
+          year: tahunFoto,
+          bidangNama: bidangObj?.nama || user.bidangNama,
+          kategori: 'Lembur',
+        });
         uploaded.push({
           id: `fl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           url: res.url,

@@ -1,6 +1,7 @@
 import type {
   BidangInfo,
   BusyScheduleEntry,
+  CloudStatus,
   DpaBelanjaItem,
   InstansiConfig,
   LemburBusyEntry,
@@ -28,6 +29,23 @@ const LOCAL_DPA_KEY = 'sijalan_dpa_belanja_cache_v1';
 const DELETED_DPA_KEY = 'sijalan_dpa_deleted_v1';
 const LOCAL_PEJABAT_KEY = 'sitransisi_pejabat_cache_v1';
 const LOCAL_INSTANSI_KEY = 'sitransisi_instansi_cache_v1';
+const LOCAL_CLOUD_CONFIG_KEY = 'sijalan_cloud_google_config_v1';
+
+interface StoredCloudConfig {
+  scriptUrl: string;
+  secretToken: string;
+}
+
+export function getStoredCloudConfig(): StoredCloudConfig {
+  return readJsonStorage<StoredCloudConfig>(LOCAL_CLOUD_CONFIG_KEY, {
+    scriptUrl: '',
+    secretToken: 'SIJALAN-DISHUB-LAMSEL-2026',
+  });
+}
+
+export function setStoredCloudConfig(cfg: StoredCloudConfig) {
+  writeJsonStorage(LOCAL_CLOUD_CONFIG_KEY, cfg);
+}
 
 export function getStoredToken(): string | null {
   try {
@@ -219,12 +237,19 @@ class ApiError extends Error {
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
+  const cloudCfg = getStoredCloudConfig();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string> | undefined),
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
+  }
+  if (cloudCfg.scriptUrl) {
+    headers['X-Cloud-Script-Url'] = cloudCfg.scriptUrl;
+    if (cloudCfg.secretToken) {
+      headers['X-Cloud-Script-Token'] = cloudCfg.secretToken;
+    }
   }
   const res = await fetch(path, { ...options, headers });
   const data = await res.json().catch(() => ({}));
@@ -850,11 +875,139 @@ export const api = {
     return { ok: true };
   },
 
-  uploadPhoto: (dataUrl: string) =>
-    request<{ url: string; filename: string }>('/api/uploads', {
+  uploadPhoto: (
+    dataUrl: string,
+    meta?: { fileName?: string; year?: string | number; bidangNama?: string; kategori?: 'SPPD' | 'Lembur' }
+  ) =>
+    request<{
+      ok: boolean;
+      url: string;
+      provider?: 'google_drive' | 'local' | 'local_fallback';
+      driveViewUrl?: string;
+      folderPath?: string;
+      warning?: string;
+    }>('/api/media/upload', {
       method: 'POST',
-      body: JSON.stringify({ dataUrl }),
+      body: JSON.stringify({
+        dataUrl,
+        fileName: meta?.fileName,
+        year: meta?.year,
+        bidangNama: meta?.bidangNama,
+        kategori: meta?.kategori || 'SPPD',
+      }),
     }),
+
+  // ==================== CLOUD BACKUP (GOOGLE SHEETS & DRIVE) ====================
+  getCloudStatus: () => request<CloudStatus>('/api/cloud/status'),
+
+  saveCloudConfig: async (scriptUrl: string, secretToken: string) => {
+    const cleanUrl = scriptUrl.trim();
+    const cleanToken = secretToken.trim() || 'SIJALAN-DISHUB-LAMSEL-2026';
+    const res = await request<{
+      ok: boolean;
+      connected: boolean;
+      ping?: {
+        spreadsheetName?: string;
+        spreadsheetUrl?: string;
+        folderName?: string;
+        folderUrl?: string;
+      };
+    }>('/api/cloud/config', {
+      method: 'PUT',
+      body: JSON.stringify({ scriptUrl: cleanUrl, secretToken: cleanToken }),
+    });
+    setStoredCloudConfig({ scriptUrl: cleanUrl, secretToken: cleanToken });
+    return res;
+  },
+
+  syncCloud: async (direction: 'push' | 'pull' | 'test') => {
+    let clientDb: Record<string, unknown> | undefined;
+    if (direction === 'push') {
+      const spjMap = readJsonStorage<Record<string, SpjRecord>>(LOCAL_SPJ_KEY, {});
+      const lemburMap = readJsonStorage<Record<string, LemburRecord>>(LOCAL_LEMBUR_KEY, {});
+      const notaMap = readJsonStorage<Record<string, NotaDinasRecord>>(LOCAL_NOTADINAS_KEY, {});
+      const pegawai = readJsonStorage<Pegawai[] | null>(LOCAL_PEGAWAI_KEY, null);
+      const dpaBelanja = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null);
+      const pejabat = readJsonStorage<PejabatPenandatangan[] | null>(LOCAL_PEJABAT_KEY, null);
+      const instansi = readJsonStorage<InstansiConfig | null>(LOCAL_INSTANSI_KEY, null);
+      const dasar = readJsonStorage<Record<string, string[]>>(LOCAL_DASAR_KEY, {});
+      clientDb = {
+        spjList: Object.values(spjMap),
+        lemburList: Object.values(lemburMap),
+        notaDinasList: Object.values(notaMap),
+        ...(pegawai && pegawai.length > 0 ? { pegawai } : {}),
+        ...(dpaBelanja && dpaBelanja.length > 0 ? { dpaBelanja } : {}),
+        ...(pejabat && pejabat.length > 0 ? { pejabatPenandatangan: pejabat } : {}),
+        ...(instansi ? { instansi } : {}),
+        ...(Object.keys(dasar).length > 0 ? { dasarSuratPerBidang: dasar } : {}),
+      };
+    }
+
+    const res = await request<{
+      ok: boolean;
+      direction?: string;
+      syncedAt?: string;
+      counts?: { spj: number; lembur: number; notaDinas: number; pegawai: number; dpaBelanja: number };
+      ping?: {
+        spreadsheetName?: string;
+        spreadsheetUrl?: string;
+        folderName?: string;
+        folderUrl?: string;
+      };
+      db?: {
+        spjList: SpjRecord[];
+        lemburList: LemburRecord[];
+        notaDinasList: NotaDinasRecord[];
+        pegawai: Pegawai[];
+        dpaBelanja: DpaBelanjaItem[];
+        instansi?: InstansiConfig;
+        pejabatPenandatangan?: PejabatPenandatangan[];
+        dasarSuratPerBidang?: Record<string, string[]>;
+      };
+    }>('/api/cloud/sync', {
+      method: 'POST',
+      body: JSON.stringify({ direction, clientDb }),
+    });
+
+    if (direction === 'pull' && res.db) {
+      if (Array.isArray(res.db.spjList)) {
+        const m: Record<string, SpjRecord> = {};
+        for (const s of res.db.spjList) m[s.id] = s;
+        writeJsonStorage(LOCAL_SPJ_KEY, m);
+        writeJsonStorage(DELETED_SPJ_KEY, []);
+      }
+      if (Array.isArray(res.db.lemburList)) {
+        const m: Record<string, LemburRecord> = {};
+        for (const l of res.db.lemburList) m[l.id] = l;
+        writeJsonStorage(LOCAL_LEMBUR_KEY, m);
+        writeJsonStorage(DELETED_LEMBUR_KEY, []);
+      }
+      if (Array.isArray(res.db.notaDinasList)) {
+        const m: Record<string, NotaDinasRecord> = {};
+        for (const n of res.db.notaDinasList) m[n.id] = n;
+        writeJsonStorage(LOCAL_NOTADINAS_KEY, m);
+        writeJsonStorage(DELETED_NOTADINAS_KEY, []);
+      }
+      if (Array.isArray(res.db.pegawai) && res.db.pegawai.length > 0) {
+        writeJsonStorage(LOCAL_PEGAWAI_KEY, res.db.pegawai);
+      }
+      if (Array.isArray(res.db.dpaBelanja) && res.db.dpaBelanja.length > 0) {
+        writeJsonStorage(LOCAL_DPA_KEY, res.db.dpaBelanja);
+        writeJsonStorage(DELETED_DPA_KEY, []);
+      }
+      if (res.db.pejabatPenandatangan && res.db.pejabatPenandatangan.length > 0) {
+        writeJsonStorage(LOCAL_PEJABAT_KEY, res.db.pejabatPenandatangan);
+      }
+      if (res.db.instansi) {
+        writeJsonStorage(LOCAL_INSTANSI_KEY, res.db.instansi);
+      }
+      if (res.db.dasarSuratPerBidang) {
+        writeJsonStorage(LOCAL_DASAR_KEY, res.db.dasarSuratPerBidang);
+      }
+    }
+
+    return res;
+  },
 
   // ==================== LEMBUR API ====================
   getLemburBusySchedule: async (dates: string[], excludeId?: string) => {

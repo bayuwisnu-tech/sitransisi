@@ -800,6 +800,133 @@ function saveDb(db) {
   fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8');
 }
 
+// ==================== GOOGLE SHEETS & GOOGLE DRIVE CLOUD BRIDGE ====================
+let lastGoogleHydrateMs = 0;
+let cloudMetaCache = {
+  spreadsheetName: '',
+  spreadsheetUrl: '',
+  folderName: '',
+  folderUrl: '',
+  lastSyncedAt: '',
+  lastSyncError: '',
+};
+
+function getCloudConfig(req, db) {
+  const envUrl = String(process.env.GOOGLE_APPS_SCRIPT_URL || '').trim();
+  const envToken = String(process.env.GOOGLE_APPS_SCRIPT_TOKEN || 'SIJALAN-DISHUB-LAMSEL-2026').trim();
+  if (envUrl) {
+    return { scriptUrl: envUrl, secretToken: envToken, source: 'env' };
+  }
+  const hdrUrl = String(req?.headers?.['x-cloud-script-url'] || '').trim();
+  const hdrToken = String(req?.headers?.['x-cloud-script-token'] || 'SIJALAN-DISHUB-LAMSEL-2026').trim();
+  if (hdrUrl) {
+    return { scriptUrl: hdrUrl, secretToken: hdrToken, source: 'client' };
+  }
+  const dbUrl = String(db?.cloudConfig?.scriptUrl || '').trim();
+  const dbToken = String(db?.cloudConfig?.secretToken || 'SIJALAN-DISHUB-LAMSEL-2026').trim();
+  if (dbUrl) {
+    return { scriptUrl: dbUrl, secretToken: dbToken, source: 'db' };
+  }
+  return { scriptUrl: '', secretToken: '', source: 'none' };
+}
+
+async function callGoogleAppsScript(cfg, action, extraPayload = {}) {
+  if (!cfg || !cfg.scriptUrl) {
+    throw new Error('Google Apps Script URL belum dikonfigurasi.');
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 22000);
+  try {
+    const resp = await fetch(cfg.scriptUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        token: cfg.secretToken || 'SIJALAN-DISHUB-LAMSEL-2026',
+        action,
+        ...extraPayload,
+      }),
+      signal: controller.signal,
+    });
+    const text = await resp.text();
+    let data = {};
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error(
+        'Respons Google Apps Script bukan JSON. Pastikan Deploy Web App diatur "Who has access: Anyone".'
+      );
+    }
+    if (!data.ok) {
+      throw new Error(data.error || 'Google Apps Script mengembalikan error.');
+    }
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function ensureHydratedFromGoogle(req, db, force = false) {
+  const cfg = getCloudConfig(req, db);
+  if (!cfg.scriptUrl) return false;
+  const now = Date.now();
+  if (!force && now - lastGoogleHydrateMs < 60000) return false;
+  try {
+    const res = await callGoogleAppsScript(cfg, 'load_all');
+    const g = res.db || {};
+    if (Array.isArray(g.spjList) && g.spjList.length > 0) db.spjList = g.spjList;
+    if (Array.isArray(g.lemburList) && g.lemburList.length > 0) db.lemburList = g.lemburList;
+    if (Array.isArray(g.notaDinasList) && g.notaDinasList.length > 0) db.notaDinasList = g.notaDinasList;
+    if (Array.isArray(g.pegawai) && g.pegawai.length > 0) db.pegawai = g.pegawai;
+    if (Array.isArray(g.dpaBelanja) && g.dpaBelanja.length > 0) db.dpaBelanja = g.dpaBelanja;
+    if (g.instansi && typeof g.instansi === 'object' && g.instansi.dinas) {
+      db.instansi = { ...db.instansi, ...g.instansi };
+    }
+    if (Array.isArray(g.pejabatPenandatangan) && g.pejabatPenandatangan.length > 0) {
+      db.pejabatPenandatangan = g.pejabatPenandatangan;
+    }
+    if (g.dasarSuratPerBidang && typeof g.dasarSuratPerBidang === 'object') {
+      db.dasarSuratPerBidang = { ...db.dasarSuratPerBidang, ...g.dasarSuratPerBidang };
+    }
+    saveDb(db);
+    lastGoogleHydrateMs = now;
+    cloudMetaCache.lastSyncError = '';
+    return true;
+  } catch (err) {
+    cloudMetaCache.lastSyncError = String(err?.message || err);
+    return false;
+  }
+}
+
+async function syncDbToGoogle(req, db) {
+  const cfg = getCloudConfig(req, db);
+  if (!cfg.scriptUrl) return;
+  try {
+    const res = await callGoogleAppsScript(cfg, 'sync_db', {
+      db: {
+        spjList: db.spjList || [],
+        lemburList: db.lemburList || [],
+        notaDinasList: db.notaDinasList || [],
+        pegawai: db.pegawai || [],
+        dpaBelanja: db.dpaBelanja || [],
+        instansi: db.instansi || {},
+        pejabatPenandatangan: db.pejabatPenandatangan || [],
+        dasarSuratPerBidang: db.dasarSuratPerBidang || {},
+      },
+    });
+    cloudMetaCache.lastSyncedAt = res.syncedAt || new Date().toISOString();
+    cloudMetaCache.lastSyncError = '';
+    lastGoogleHydrateMs = Date.now();
+  } catch (err) {
+    cloudMetaCache.lastSyncError = String(err?.message || err);
+  }
+}
+
+async function persistDb(req, db) {
+  saveDb(db);
+  await syncDbToGoogle(req, db);
+}
+
 function sendJson(res, status, data, extraHeaders = {}) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -1007,6 +1134,232 @@ export async function handleApiRequest(req, res) {
     return true;
   }
 
+  // Hydrate from Google Sheets automatically on cold start (if configured)
+  if (!pathname.startsWith('/api/cloud/')) {
+    await ensureHydratedFromGoogle(req, db, false);
+  }
+
+  // ==================== CLOUD BACKUP (GOOGLE SHEETS & GOOGLE DRIVE) ENDPOINTS ====================
+  if (pathname === '/api/cloud/status' && method === 'GET') {
+    const cfg = getCloudConfig(req, db);
+    const isSuper = sessionUser.role === 'super_admin';
+    sendJson(res, 200, {
+      connected: Boolean(cfg.scriptUrl),
+      source: cfg.source,
+      scriptUrl: isSuper ? cfg.scriptUrl : cfg.scriptUrl ? 'Terhubung (dikelola Admin Utama)' : '',
+      hasToken: Boolean(cfg.secretToken),
+      spreadsheetName: db.cloudConfig?.spreadsheetName || cloudMetaCache.spreadsheetName || '',
+      spreadsheetUrl: db.cloudConfig?.spreadsheetUrl || cloudMetaCache.spreadsheetUrl || '',
+      folderName: db.cloudConfig?.folderName || cloudMetaCache.folderName || '',
+      folderUrl: db.cloudConfig?.folderUrl || cloudMetaCache.folderUrl || '',
+      lastSyncedAt: db.cloudConfig?.lastSyncedAt || cloudMetaCache.lastSyncedAt || '',
+      lastSyncError: cloudMetaCache.lastSyncError || '',
+    });
+    return true;
+  }
+
+  if (pathname === '/api/cloud/config' && method === 'PUT') {
+    if (sessionUser.role !== 'super_admin') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat mengatur koneksi Google Sheets & Drive.' });
+      return true;
+    }
+    try {
+      const body = await readBody(req);
+      const scriptUrl = String(body.scriptUrl || '').trim();
+      const secretToken = String(body.secretToken || 'SIJALAN-DISHUB-LAMSEL-2026').trim();
+
+      if (!scriptUrl) {
+        db.cloudConfig = { scriptUrl: '', secretToken: '' };
+        saveDb(db);
+        sendJson(res, 200, { ok: true, connected: false });
+        return true;
+      }
+
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(scriptUrl)) {
+        sendJson(res, 400, {
+          error:
+            'URL tidak valid. URL Web App Google Apps Script harus berformat https://script.google.com/macros/s/.../exec',
+        });
+        return true;
+      }
+
+      const ping = await callGoogleAppsScript({ scriptUrl, secretToken }, 'ping');
+      db.cloudConfig = {
+        scriptUrl,
+        secretToken,
+        spreadsheetName: ping.spreadsheetName || '',
+        spreadsheetUrl: ping.spreadsheetUrl || '',
+        folderName: ping.folderName || '',
+        folderUrl: ping.folderUrl || '',
+        lastSyncedAt: new Date().toISOString(),
+      };
+      cloudMetaCache = {
+        spreadsheetName: ping.spreadsheetName || '',
+        spreadsheetUrl: ping.spreadsheetUrl || '',
+        folderName: ping.folderName || '',
+        folderUrl: ping.folderUrl || '',
+        lastSyncedAt: db.cloudConfig.lastSyncedAt,
+        lastSyncError: '',
+      };
+      saveDb(db);
+      sendJson(res, 200, { ok: true, connected: true, ping, config: db.cloudConfig });
+      return true;
+    } catch (err) {
+      sendJson(res, 400, { error: err.message || 'Gagal menguji koneksi ke Google Apps Script.' });
+      return true;
+    }
+  }
+
+  if (pathname === '/api/cloud/sync' && method === 'POST') {
+    if (sessionUser.role !== 'super_admin') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat menjalankan sinkronisasi manual.' });
+      return true;
+    }
+    try {
+      const body = await readBody(req);
+      const cfg = getCloudConfig(req, db);
+      if (!cfg.scriptUrl) {
+        sendJson(res, 400, { error: 'URL Google Apps Script belum diatur.' });
+        return true;
+      }
+
+      const direction = String(body.direction || 'push');
+      if (direction === 'test') {
+        const ping = await callGoogleAppsScript(cfg, 'ping');
+        cloudMetaCache.spreadsheetName = ping.spreadsheetName || '';
+        cloudMetaCache.spreadsheetUrl = ping.spreadsheetUrl || '';
+        cloudMetaCache.folderName = ping.folderName || '';
+        cloudMetaCache.folderUrl = ping.folderUrl || '';
+        cloudMetaCache.lastSyncError = '';
+        sendJson(res, 200, { ok: true, ping });
+        return true;
+      }
+
+      if (direction === 'pull') {
+        const ok = await ensureHydratedFromGoogle(req, db, true);
+        if (!ok) {
+          sendJson(res, 400, { error: cloudMetaCache.lastSyncError || 'Gagal menarik data dari Google Sheets.' });
+          return true;
+        }
+        sendJson(res, 200, {
+          ok: true,
+          direction: 'pull',
+          counts: {
+            spj: (db.spjList || []).length,
+            lembur: (db.lemburList || []).length,
+            notaDinas: (db.notaDinasList || []).length,
+            pegawai: (db.pegawai || []).length,
+            dpaBelanja: (db.dpaBelanja || []).length,
+          },
+          db: {
+            spjList: db.spjList || [],
+            lemburList: db.lemburList || [],
+            notaDinasList: db.notaDinasList || [],
+            pegawai: db.pegawai || [],
+            dpaBelanja: db.dpaBelanja || [],
+            instansi: db.instansi,
+            pejabatPenandatangan: db.pejabatPenandatangan,
+            dasarSuratPerBidang: db.dasarSuratPerBidang,
+          },
+        });
+        return true;
+      }
+
+      // direction === 'push': merge client browser data first so nothing cached locally is lost
+      if (body.clientDb && typeof body.clientDb === 'object') {
+        const c = body.clientDb;
+        if (Array.isArray(c.spjList) && c.spjList.length > 0) db.spjList = c.spjList;
+        if (Array.isArray(c.lemburList) && c.lemburList.length > 0) db.lemburList = c.lemburList;
+        if (Array.isArray(c.notaDinasList) && c.notaDinasList.length > 0) db.notaDinasList = c.notaDinasList;
+        if (Array.isArray(c.pegawai) && c.pegawai.length > 0) db.pegawai = c.pegawai;
+        if (Array.isArray(c.dpaBelanja) && c.dpaBelanja.length > 0) db.dpaBelanja = c.dpaBelanja;
+        if (c.instansi && c.instansi.dinas) db.instansi = { ...db.instansi, ...c.instansi };
+        if (Array.isArray(c.pejabatPenandatangan) && c.pejabatPenandatangan.length > 0) {
+          db.pejabatPenandatangan = c.pejabatPenandatangan;
+        }
+        if (c.dasarSuratPerBidang) {
+          db.dasarSuratPerBidang = { ...db.dasarSuratPerBidang, ...c.dasarSuratPerBidang };
+        }
+        saveDb(db);
+      }
+
+      const syncRes = await callGoogleAppsScript(cfg, 'sync_db', {
+        db: {
+          spjList: db.spjList || [],
+          lemburList: db.lemburList || [],
+          notaDinasList: db.notaDinasList || [],
+          pegawai: db.pegawai || [],
+          dpaBelanja: db.dpaBelanja || [],
+          instansi: db.instansi || {},
+          pejabatPenandatangan: db.pejabatPenandatangan || [],
+          dasarSuratPerBidang: db.dasarSuratPerBidang || {},
+        },
+      });
+      cloudMetaCache.lastSyncedAt = syncRes.syncedAt || new Date().toISOString();
+      cloudMetaCache.lastSyncError = '';
+      if (db.cloudConfig) {
+        db.cloudConfig.lastSyncedAt = cloudMetaCache.lastSyncedAt;
+        saveDb(db);
+      }
+      sendJson(res, 200, { ok: true, direction: 'push', ...syncRes });
+      return true;
+    } catch (err) {
+      sendJson(res, 400, { error: err.message || 'Gagal sinkronisasi ke Google Sheets.' });
+      return true;
+    }
+  }
+
+  // Upload compressed photo directly to Google Drive (or gracefully return compressed dataUrl if Drive not connected yet)
+  if (pathname === '/api/media/upload' && method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const dataUrl = String(body.dataUrl || '');
+      if (!dataUrl) {
+        sendJson(res, 400, { error: 'Data foto kosong.' });
+        return true;
+      }
+      const cfg = getCloudConfig(req, db);
+      if (!cfg.scriptUrl) {
+        sendJson(res, 200, {
+          ok: true,
+          provider: 'local',
+          url: dataUrl,
+        });
+        return true;
+      }
+      try {
+        const up = await callGoogleAppsScript(cfg, 'upload_image', {
+          dataUrl,
+          fileName: body.fileName || `foto_${Date.now()}.jpg`,
+          year: body.year || new Date().getFullYear(),
+          bidangNama: body.bidangNama || sessionUser.bidangNama,
+          kategori: body.kategori || 'SPPD',
+        });
+        sendJson(res, 200, {
+          ok: true,
+          provider: 'google_drive',
+          url: up.url,
+          driveViewUrl: up.driveViewUrl,
+          fileId: up.fileId,
+          folderPath: up.folderPath,
+        });
+        return true;
+      } catch (driveErr) {
+        // Fallback smoothly to compressed dataUrl while reporting warning
+        sendJson(res, 200, {
+          ok: true,
+          provider: 'local_fallback',
+          url: dataUrl,
+          warning: String(driveErr?.message || 'Gagal unggah ke Google Drive, disimpan lokal.'),
+        });
+        return true;
+      }
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return true;
+    }
+  }
+
   if (pathname === '/api/master' && method === 'GET') {
     const allDpa =
       Array.isArray(db.dpaBelanja) && db.dpaBelanja.length > 0
@@ -1114,7 +1467,7 @@ export async function handleApiRequest(req, res) {
           addedCount++;
         }
       }
-      saveDb(db);
+      await persistDb(req, db);
       sendJson(res, 201, { addedCount, updatedCount, dpaBelanja: getVisibleDpaForUser() });
       return true;
     } catch (err) {
@@ -1148,7 +1501,7 @@ export async function handleApiRequest(req, res) {
         bidangId: targetBidang,
       };
       db.dpaBelanja.push(item);
-      saveDb(db);
+      await persistDb(req, db);
       sendJson(res, 201, { item, dpaBelanja: getVisibleDpaForUser() });
       return true;
     } catch (err) {
@@ -1179,7 +1532,7 @@ export async function handleApiRequest(req, res) {
           ? body.bidangId ?? existing.bidangId
           : sessionUser.bidangId;
       db.dpaBelanja[idx] = { ...existing, ...body, bidangId: nextBidang, id };
-      saveDb(db);
+      await persistDb(req, db);
       sendJson(res, 200, { item: db.dpaBelanja[idx], dpaBelanja: getVisibleDpaForUser() });
       return true;
     } catch (err) {
@@ -1204,7 +1557,7 @@ export async function handleApiRequest(req, res) {
       return true;
     }
     db.dpaBelanja.splice(idx, 1);
-    saveDb(db);
+    await persistDb(req, db);
     sendJson(res, 200, { ok: true, dpaBelanja: getVisibleDpaForUser() });
     return true;
   }
@@ -1220,7 +1573,7 @@ export async function handleApiRequest(req, res) {
         ? body.items.map((x) => String(x || '').trim()).filter(Boolean)
         : [];
       db.dasarSuratPerBidang[targetBidang] = items;
-      saveDb(db);
+      await persistDb(req, db);
       sendJson(res, 200, {
         bidangId: targetBidang,
         items,
@@ -1289,7 +1642,7 @@ export async function handleApiRequest(req, res) {
           added.push(item);
         }
       }
-      saveDb(db);
+      await persistDb(req, db);
       sendJson(res, 201, {
         addedCount: added.length,
         updatedCount,
@@ -1327,7 +1680,7 @@ export async function handleApiRequest(req, res) {
         bidangId: targetBidang,
       };
       db.pegawai.push(item);
-      saveDb(db);
+      await persistDb(req, db);
       sendJson(res, 201, { pegawai: item });
       return true;
     } catch (err) {
@@ -1362,7 +1715,7 @@ export async function handleApiRequest(req, res) {
           '-',
         bidangId: body.bidangId || db.pegawai[idx].bidangId,
       };
-      saveDb(db);
+      await persistDb(req, db);
       sendJson(res, 200, { pegawai: db.pegawai[idx] });
       return true;
     } catch (err) {
@@ -1383,7 +1736,7 @@ export async function handleApiRequest(req, res) {
       return true;
     }
     db.pegawai.splice(idx, 1);
-    saveDb(db);
+    await persistDb(req, db);
     sendJson(res, 200, { ok: true });
     return true;
   }
@@ -1396,7 +1749,7 @@ export async function handleApiRequest(req, res) {
     try {
       const body = await readBody(req);
       db.instansi = { ...db.instansi, ...body };
-      saveDb(db);
+      await persistDb(req, db);
       sendJson(res, 200, { instansi: db.instansi });
       return true;
     } catch (err) {
@@ -1414,7 +1767,7 @@ export async function handleApiRequest(req, res) {
       const body = await readBody(req);
       if (Array.isArray(body.pejabatPenandatangan)) {
         db.pejabatPenandatangan = body.pejabatPenandatangan;
-        saveDb(db);
+        await persistDb(req, db);
       }
       sendJson(res, 200, { pejabatPenandatangan: db.pejabatPenandatangan });
       return true;
@@ -1676,7 +2029,7 @@ function findScheduleConflicts(spjList, pegawaiList, tanggalBerangkat, tanggalKe
       };
 
       db.spjList.unshift(newSpj);
-      saveDb(db);
+      await persistDb(req, db);
       sendJson(res, 201, { spj: newSpj, dasarSuratPerBidang: db.dasarSuratPerBidang });
       return true;
     } catch (err) {
@@ -1751,7 +2104,7 @@ function findScheduleConflicts(spjList, pegawaiList, tanggalBerangkat, tanggalKe
         updated.statusVerifikasi = existing.statusVerifikasi;
       }
       db.spjList[idx] = updated;
-      saveDb(db);
+      await persistDb(req, db);
       sendJson(res, 200, { spj: updated, dasarSuratPerBidang: db.dasarSuratPerBidang });
       return true;
     } catch (err) {
@@ -1775,7 +2128,7 @@ function findScheduleConflicts(spjList, pegawaiList, tanggalBerangkat, tanggalKe
       return true;
     }
     db.spjList.splice(idx, 1);
-    saveDb(db);
+    await persistDb(req, db);
     sendJson(res, 200, { ok: true });
     return true;
   }
@@ -2035,7 +2388,7 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
         updatedAt: now,
       };
       db.lemburList = [newLembur, ...(db.lemburList || [])];
-      saveDb(db);
+      await persistDb(req, db);
       sendJson(res, 201, { lembur: newLembur });
       return true;
     } catch (err) {
@@ -2083,7 +2436,7 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
         updatedAt: new Date().toISOString(),
       };
       db.lemburList[idx] = updated;
-      saveDb(db);
+      await persistDb(req, db);
       sendJson(res, 200, { lembur: updated });
       return true;
     } catch (err) {
@@ -2107,7 +2460,7 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
       return true;
     }
     db.lemburList.splice(idx, 1);
-    saveDb(db);
+    await persistDb(req, db);
     sendJson(res, 200, { ok: true });
     return true;
   }
@@ -2195,7 +2548,7 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
         updatedAt: now,
       };
       db.notaDinasList = [newNota, ...(db.notaDinasList || [])];
-      saveDb(db);
+      await persistDb(req, db);
       sendJson(res, 201, { notaDinas: newNota });
       return true;
     } catch (err) {
@@ -2228,7 +2581,7 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
         updatedAt: new Date().toISOString(),
       };
       db.notaDinasList[idx] = updated;
-      saveDb(db);
+      await persistDb(req, db);
       sendJson(res, 200, { notaDinas: updated });
       return true;
     } catch (err) {
@@ -2252,7 +2605,7 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
       return true;
     }
     db.notaDinasList.splice(idx, 1);
-    saveDb(db);
+    await persistDb(req, db);
     sendJson(res, 200, { ok: true });
     return true;
   }

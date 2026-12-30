@@ -309,6 +309,19 @@ export interface DpaBelanjaItem {
   bidangId?: BidangId | 'all';
 }
 
+export interface CloudStatus {
+  connected: boolean;
+  source: 'env' | 'client' | 'db' | 'none';
+  scriptUrl: string;
+  hasToken: boolean;
+  spreadsheetName?: string;
+  spreadsheetUrl?: string;
+  folderName?: string;
+  folderUrl?: string;
+  lastSyncedAt?: string;
+  lastSyncError?: string;
+}
+
 export interface MasterData {
   bidangList: BidangInfo[];
   instansi: InstansiConfig;

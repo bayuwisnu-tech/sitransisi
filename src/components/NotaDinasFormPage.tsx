@@ -138,12 +138,13 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
     const sppdDpa = options.find(
       (d) =>
         d.jenisBelanja.toLowerCase().includes('perjalanan dinas') ||
-        d.kodeRekening.includes('5.1.02.04.01')
+        d.kodeRekening.includes('5.1.02.04.')
     );
     const lemburDpa = options.find(
       (d) =>
         d.jenisBelanja.toLowerCase().includes('lembur') ||
-        d.kodeRekening.includes('5.1.02.02.01.0071')
+        d.kodeRekening.includes('00071') ||
+        d.kodeRekening.includes('0071')
     );
     const first = sppdDpa || options[0];
     const second =
@@ -234,6 +235,9 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
           : x
       )
     );
+    if (dpa.subKegiatan && !namaSubKegiatan.trim()) {
+      setNamaSubKegiatan(dpa.subKegiatan);
+    }
   };
 
   const [saving, setSaving] = useState(false);
@@ -271,12 +275,13 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
     const sppdDpa = dpaOptions.find(
       (d) =>
         d.jenisBelanja.toLowerCase().includes('perjalanan dinas') ||
-        d.kodeRekening.includes('5.1.02.04.01')
+        d.kodeRekening.includes('5.1.02.04.')
     );
     const lemburDpa = dpaOptions.find(
       (d) =>
         d.jenisBelanja.toLowerCase().includes('lembur') ||
-        d.kodeRekening.includes('5.1.02.02.01.0071')
+        d.kodeRekening.includes('00071') ||
+        d.kodeRekening.includes('0071')
     );
 
     const nextRows: NotaDinasItem[] = [];

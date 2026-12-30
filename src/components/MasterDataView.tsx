@@ -174,7 +174,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
       const rows = await parseDpaFromFile(file, dpaDefaultBidang);
       if (rows.length === 0) {
         setErrorMsg(
-          'Tidak ditemukan kode rekening belanja (5.1.xx.xx.xx.xxxx / 5.2.xx.xx.xx.xxxx) di file tersebut. Pastikan file adalah PDF DPA SIPD berbasis teks (bukan scan gambar), atau gunakan Paste Teks / Template Excel.'
+          'Tidak ditemukan kode rekening belanja (misal: 5.1.02.01.001.00024 atau 5.1.02.04.01.0001) di file tersebut. Pastikan file adalah PDF DPA/RKA SIPD-RI berbasis teks (bukan scan gambar), atau gunakan Paste Teks / Template Excel.'
         );
       } else {
         setDpaPreview(rows);
@@ -1179,7 +1179,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                           : 'Pilih File PDF DPA SIPD (.pdf) atau Excel (.xlsx, .xls, .csv)'}
                       </div>
                       <div className="text-[11px] text-slate-500">
-                        Otomatis mendeteksi Sub Kegiatan &amp; Rekening 5.1.xx.xx.xx.xxxx / 5.2.xx.xx.xx.xxxx
+                        Mendukung Formulir RKA-BELANJA / DPA-BELANJA SIPD-RI (kode 5.1.02.xx.xxx.xxxxx &amp; 5.2.xx)
                       </div>
                     </div>
                     <input

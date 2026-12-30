@@ -14,8 +14,9 @@ function sanitizeFileName(raw: string): string {
 const SHEET_SELECTOR = '.a4-page, .a4-page-landscape, .a4-flow-page';
 
 /**
- * Langsung membuka dialog printer sistem / aplikasi printer dengan ukuran kertas A4 presisi
- * menggunakan iframe terisolasi (fallback otomatis ke window.print() bila diblokir).
+ * Langsung membuka dialog printer sistem / aplikasi printer secara sinkron di dalam event klik
+ * pengguna (tanpa hidden iframe & tanpa setTimeout yang sering diblokir browser).
+ * Seluruh tampilan non-dokumen disembunyikan oleh CSS @media print (.no-print & .print-reset-layout).
  */
 export function printDocumentDirect(options: {
   title: string;
@@ -25,7 +26,7 @@ export function printDocumentDirect(options: {
   const orientation = options.orientation || 'portrait';
   const cleanTitle = sanitizeFileName(options.title);
 
-  // Set global dynamic @page rule for fallback window.print()
+  // Set global dynamic @page rule; named @page a4-landscape in index.css tetap bekerja saat mode cetak semua berkas
   const styleId = 'sijalan-dynamic-print-page';
   let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
   if (!styleEl) {
@@ -33,128 +34,27 @@ export function printDocumentDirect(options: {
     styleEl.id = styleId;
     document.head.appendChild(styleEl);
   }
-  styleEl.textContent = `@media print { @page { size: A4 ${orientation}; margin: 0; } }`;
+  styleEl.textContent =
+    orientation === 'landscape'
+      ? `@media print { @page { size: A4 landscape; margin: 0; } }`
+      : `@media print { @page { size: A4 portrait; margin: 0; } }`;
 
-  const fallbackWindowPrint = () => {
-    const prevTitle = document.title;
-    document.title = cleanTitle;
-    const restoreTitle = () => {
-      document.title = prevTitle;
-      window.removeEventListener('afterprint', restoreTitle);
-    };
-    window.addEventListener('afterprint', restoreTitle);
-    window.setTimeout(restoreTitle, 4000);
-    window.focus();
-    window.print();
+  const prevTitle = document.title;
+  document.title = cleanTitle;
+
+  let restored = false;
+  const restoreTitle = () => {
+    if (restored) return;
+    restored = true;
+    document.title = prevTitle;
+    window.removeEventListener('afterprint', restoreTitle);
   };
+  window.addEventListener('afterprint', restoreTitle);
+  window.setTimeout(restoreTitle, 15000);
 
-  if (!options.containerEl) {
-    fallbackWindowPrint();
-    return;
-  }
-
-  try {
-    // Collect active stylesheets so Tailwind & paper classes render identically inside iframe
-    const headNodes = Array.from(
-      document.querySelectorAll('link[rel="stylesheet"], style')
-    )
-      .map((node) => node.outerHTML)
-      .join('\n');
-
-    const clone = options.containerEl.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll('.no-print').forEach((el) => el.remove());
-
-    const iframe = document.createElement('iframe');
-    iframe.setAttribute('aria-hidden', 'true');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    iframe.style.opacity = '0';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentWindow?.document;
-    if (!doc || !iframe.contentWindow) {
-      iframe.remove();
-      fallbackWindowPrint();
-      return;
-    }
-
-    doc.open();
-    doc.write(`<!doctype html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8" />
-  <base href="${window.location.origin}/" />
-  <title>${cleanTitle}</title>
-  ${headNodes}
-  <style>
-    @page { size: A4 ${orientation}; margin: 0; }
-    html, body {
-      margin: 0 !important;
-      padding: 0 !important;
-      background: #ffffff !important;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
-    }
-    .a4-page, .a4-page-landscape, .a4-flow-page {
-      margin: 0 !important;
-      border: none !important;
-      box-shadow: none !important;
-      break-after: page;
-      page-break-after: always;
-    }
-    .a4-page:last-child, .a4-page-landscape:last-child, .a4-flow-page:last-child {
-      break-after: auto !important;
-      page-break-after: auto !important;
-    }
-  </style>
-</head>
-<body>${clone.innerHTML}</body>
-</html>`);
-    doc.close();
-
-    const triggerPrint = () => {
-      try {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-      } catch {
-        fallbackWindowPrint();
-      } finally {
-        window.setTimeout(() => {
-          iframe.remove();
-        }, 3000);
-      }
-    };
-
-    const imgs = Array.from(doc.querySelectorAll('img'));
-    if (imgs.length === 0) {
-      window.setTimeout(triggerPrint, 120);
-    } else {
-      let done = false;
-      const runOnce = () => {
-        if (done) return;
-        done = true;
-        window.setTimeout(triggerPrint, 120);
-      };
-      Promise.all(
-        imgs.map(
-          (img) =>
-            img.complete
-              ? Promise.resolve()
-              : new Promise<void>((resolve) => {
-                  img.onload = () => resolve();
-                  img.onerror = () => resolve();
-                })
-        )
-      ).then(runOnce);
-      window.setTimeout(runOnce, 1500);
-    }
-  } catch {
-    fallbackWindowPrint();
-  }
+  // Panggil window.print() langsung & sinkron dalam klik user agar dialog pratinjau printer pasti muncul
+  window.focus();
+  window.print();
 }
 
 /**
@@ -196,7 +96,8 @@ export async function saveContainerAsPdf(
         quality: 0.94,
         pixelRatio: 2.0,
         backgroundColor: '#ffffff',
-        cacheBust: true,
+        cacheBust: false,
+        skipAutoScale: true,
         filter: (node) => {
           if (node instanceof HTMLElement && node.classList.contains('no-print')) {
             return false;

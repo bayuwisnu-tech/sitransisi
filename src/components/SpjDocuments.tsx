@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   Printer,
   ArrowLeft,
@@ -295,23 +296,13 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
     const isLandscape = target === 'tanda_terima';
     const title = target === 'all' ? `${spjFileBase}_7_Berkas` : `${spjFileBase}_${target}`;
     if (docToPrint && docToPrint !== activeDoc) {
-      setActiveDoc(docToPrint);
-      setTimeout(
-        () =>
-          printDocumentDirect({
-            title,
-            orientation: isLandscape ? 'landscape' : 'portrait',
-            containerEl: printAreaRef.current,
-          }),
-        200
-      );
-    } else {
-      printDocumentDirect({
-        title,
-        orientation: isLandscape ? 'landscape' : 'portrait',
-        containerEl: printAreaRef.current,
-      });
+      flushSync(() => setActiveDoc(docToPrint));
     }
+    printDocumentDirect({
+      title,
+      orientation: isLandscape ? 'landscape' : 'portrait',
+      containerEl: printAreaRef.current,
+    });
   };
 
   const handleSavePdf = async (docToExport?: DocType) => {
@@ -320,8 +311,8 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
     setSavingPdf(true);
     try {
       if (docToExport && docToExport !== activeDoc) {
-        setActiveDoc(docToExport);
-        await new Promise((r) => setTimeout(r, 220));
+        flushSync(() => setActiveDoc(docToExport));
+        await new Promise((r) => window.requestAnimationFrame(() => r(undefined)));
       }
       await saveContainerAsPdf(printAreaRef.current, title);
     } finally {

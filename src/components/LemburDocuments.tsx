@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   ArrowLeft,
   Camera,
@@ -137,23 +138,13 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
     const title = target === 'all' ? `${lemburFileBase}_4_Berkas` : `${lemburFileBase}_${target}`;
 
     if (mode && mode !== activeDoc) {
-      setActiveDoc(mode);
-      setTimeout(
-        () =>
-          printDocumentDirect({
-            title,
-            orientation: isLandscape ? 'landscape' : 'portrait',
-            containerEl: printAreaRef.current,
-          }),
-        220
-      );
-    } else {
-      printDocumentDirect({
-        title,
-        orientation: isLandscape ? 'landscape' : 'portrait',
-        containerEl: printAreaRef.current,
-      });
+      flushSync(() => setActiveDoc(mode));
     }
+    printDocumentDirect({
+      title,
+      orientation: isLandscape ? 'landscape' : 'portrait',
+      containerEl: printAreaRef.current,
+    });
   };
 
   const handleSavePdf = async (mode?: LemburDocType) => {
@@ -162,8 +153,8 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
     setSavingPdf(true);
     try {
       if (mode && mode !== activeDoc) {
-        setActiveDoc(mode);
-        await new Promise((r) => setTimeout(r, 240));
+        flushSync(() => setActiveDoc(mode));
+        await new Promise((r) => window.requestAnimationFrame(() => r(undefined)));
       }
       await saveContainerAsPdf(printAreaRef.current, title);
     } finally {
@@ -209,7 +200,7 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 print-reset-layout">
       {/* Top Toolbar */}
       <div className="no-print soft-card rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">

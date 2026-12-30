@@ -79,7 +79,7 @@ export const NotaDinasDocument: React.FC<NotaDinasDocumentProps> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 print-reset-layout">
       {/* Toolbar */}
       <div className="no-print soft-card rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border border-slate-100">
         <div className="flex items-center gap-3 min-w-0">

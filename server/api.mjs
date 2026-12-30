@@ -51,6 +51,17 @@ function verifyToken(token, secret) {
 
 export const BIDANG_LIST = [
   {
+    id: 'sekretariat',
+    kode: 'SEK',
+    nama: 'Sekretariat',
+    singkatan: 'Sekretariat',
+    deskripsi: 'Perencanaan, keuangan, umum, kepegawaian, dan verifikasi SPJ seluruh bidang.',
+    color: '#1E5AA8',
+    accent: '#15417D',
+    kodeRekening: '2.15.01.2.06.09.5.1.02.04.01.0001',
+    subKegiatan: 'Administrasi Umum Perangkat Daerah & Penatausahaan Keuangan',
+  },
+  {
     id: 'lalulintas',
     kode: 'LL',
     nama: 'Bidang Lalu Lintas',
@@ -82,17 +93,6 @@ export const BIDANG_LIST = [
     accent: '#23945C',
     kodeRekening: '2.15.01.2.06.09.5.1.02.04.01.0001',
     subKegiatan: 'Pengujian Berkala Kendaraan Bermotor & Keselamatan Jalan',
-  },
-  {
-    id: 'sekretariat',
-    kode: 'SEK',
-    nama: 'Sekretariat',
-    singkatan: 'Sekretariat',
-    deskripsi: 'Perencanaan, keuangan, umum, kepegawaian, dan verifikasi SPJ seluruh bidang.',
-    color: '#1E5AA8',
-    accent: '#15417D',
-    kodeRekening: '2.15.01.2.06.09.5.1.02.04.01.0001',
-    subKegiatan: 'Administrasi Umum Perangkat Daerah & Penatausahaan Keuangan',
   },
 ];
 

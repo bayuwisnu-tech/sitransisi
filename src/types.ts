@@ -1,4 +1,4 @@
-export type BidangId = 'lalulintas' | 'angkutan' | 'tspk' | 'sekretariat';
+export type BidangId = 'sekretariat' | 'lalulintas' | 'angkutan' | 'tspk';
 
 export type PenandatanganId = 'bupati' | 'sekda' | 'asisten_ekbang' | 'kadishub';
 

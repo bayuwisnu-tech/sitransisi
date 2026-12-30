@@ -18,6 +18,14 @@ const ADMIN_UTAMA_ACCOUNT = {
 
 const BIDANG_ACCOUNTS = [
   {
+    username: 'sekretariat',
+    label: 'Sekretariat',
+    kode: 'SEK',
+    desc: 'SPJ Sekretariat + Monitoring Bidang',
+    dot: '#4FB6F8',
+    softBg: '#EAF6FF',
+  },
+  {
     username: 'lalulintas',
     label: 'Bidang Lalu Lintas',
     kode: 'LL',
@@ -40,14 +48,6 @@ const BIDANG_ACCOUNTS = [
     desc: 'SPJ & Pegawai Bidang TSPK',
     dot: '#53D3D1',
     softBg: '#EBFBF9',
-  },
-  {
-    username: 'sekretariat',
-    label: 'Sekretariat',
-    kode: 'SEK',
-    desc: 'SPJ Sekretariat + Monitoring Bidang',
-    dot: '#4FB6F8',
-    softBg: '#EAF6FF',
   },
 ];
 
@@ -234,7 +234,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="lalulintas / angkutan / tspk / sekretariat"
+                  placeholder="sekretariat / lalulintas / angkutan / tspk"
                   className="w-full pl-11 pr-4 py-3 rounded-2xl bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-sm font-semibold text-[#1E293B] transition"
                 />
               </div>

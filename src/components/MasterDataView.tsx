@@ -90,7 +90,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
   const [editingPegawai, setEditingPegawai] = useState<Pegawai | null>(null);
 
   // Document Importer (Excel / Word / CSV / Paste Text)
-  const [importDefaultBidang, setImportDefaultBidang] = useState<BidangId>('lalulintas');
+  const [importDefaultBidang, setImportDefaultBidang] = useState<BidangId>('sekretariat');
   const [parsedPreview, setParsedPreview] = useState<ParsedPegawaiRow[]>([]);
   const [parsingDoc, setParsingDoc] = useState(false);
   const [showPasteBox, setShowPasteBox] = useState(false);

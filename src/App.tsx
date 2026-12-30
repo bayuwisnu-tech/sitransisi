@@ -128,6 +128,12 @@ export default function App() {
   const [expandedNotaMonths, setExpandedNotaMonths] = useState<Record<string, boolean>>({});
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [realtimeNow, setRealtimeNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setRealtimeNow(new Date()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const loadAppData = useCallback(async () => {
     setLoadingData(true);
@@ -417,15 +423,66 @@ export default function App() {
       }));
   }, [notaDinasList, user, filterBidang, searchQuery]);
 
+  // Lembur scoped by bidang filter (matches bidangScopedSpj)
+  const bidangScopedLembur = useMemo(() => {
+    if (!user) return [];
+    const elevated = user.role === 'super_admin' || user.role === 'admin_sekretariat';
+    if (!elevated || filterBidang === 'all') return lemburList;
+    return lemburList.filter((l) => l.bidangId === filterBidang);
+  }, [lemburList, user, filterBidang]);
+
   const stats = useMemo(() => {
+    const BULAN_SHORT = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    ];
+    const y = realtimeNow.getFullYear();
+    const m = realtimeNow.getMonth() + 1;
+    const d = realtimeNow.getDate();
+    const yearStart = `${y}-01-01`;
+    const todayStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const bulanLabel = `${BULAN_SHORT[m - 1]} ${y}`;
+    const todayLabel = `${d} ${BULAN_SHORT[m - 1]} ${y}`;
+
+    const sppdYtd = bidangScopedSpj.filter((s) => {
+      const tgl = String(s.tanggalBerangkat || s.tanggalSurat || '').slice(0, 10);
+      return tgl >= yearStart && tgl <= todayStr;
+    });
+
+    const lemburYtd = bidangScopedLembur.filter((l) => {
+      const tgl = String(l.tanggalMulai || l.tanggalSurat || '').slice(0, 10);
+      return tgl >= yearStart && tgl <= todayStr;
+    });
+
+    const sppdYtdCount = sppdYtd.length;
+    const sppdYtdDana = sppdYtd.reduce((acc, s) => acc + hitungTotalBiaya(s).grandTotal, 0);
+
+    const lemburYtdCount = lemburYtd.length;
+    const lemburYtdDana = lemburYtd.reduce((acc, l) => acc + hitungBiayaLembur(l).totalBersih, 0);
+
+    const totalGabunganYtd = sppdYtdDana + lemburYtdDana;
+
     const total = bidangScopedSpj.length;
     const srikandiPending = bidangScopedSpj.filter(
       (s) => s.penandatanganId === 'bupati' && s.srikandiStatus !== 'selesai_tte'
     ).length;
     const verified = bidangScopedSpj.filter((s) => s.statusVerifikasi === 'terverifikasi').length;
     const totalDana = bidangScopedSpj.reduce((acc, s) => acc + hitungTotalBiaya(s).grandTotal, 0);
-    return { total, srikandiPending, verified, totalDana };
-  }, [bidangScopedSpj]);
+
+    return {
+      total,
+      srikandiPending,
+      verified,
+      totalDana,
+      sppdYtdCount,
+      sppdYtdDana,
+      lemburYtdCount,
+      lemburYtdDana,
+      totalGabunganYtd,
+      bulanLabel,
+      todayLabel,
+    };
+  }, [bidangScopedSpj, bidangScopedLembur, realtimeNow]);
 
   if (checkingAuth) {
     return (
@@ -1180,18 +1237,24 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* RIGHT: Big Sky-Blue Card — Rekap & Laporan Ringkas + SRIKANDI */}
-                <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#4FB6F8] to-[#2F98E6] text-white p-5 sm:p-6 border-2 border-[#7CC8FA]/75 shadow-[0_14px_34px_rgba(79,182,248,0.3)] flex flex-col justify-between gap-4 overflow-hidden relative">
+                {/* RIGHT: Big Sky-Blue Card — Rekap & Laporan Ringkas (Real-Time Akumulasi s.d. Hari Ini) */}
+                <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#4FB6F8] to-[#2F98E6] text-white p-5 sm:p-6 border-2 border-[#7CC8FA]/75 shadow-[0_14px_34px_rgba(79,182,248,0.3)] flex flex-col justify-between gap-3.5 overflow-hidden relative">
                   <div className="flex items-center justify-between gap-3">
                     <div className="space-y-1">
-                      <span className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-xs text-white text-[11px] font-bold px-3 py-1 rounded-full">
-                        <Sparkles className="w-3.5 h-3.5" /> Rekap &amp; Laporan {user.bidangNama}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-xs text-white text-[11px] font-bold px-3 py-1 rounded-full">
+                          <Sparkles className="w-3.5 h-3.5" /> Rekap {user.bidangNama}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 bg-[#0B2A4A]/30 border border-white/25 text-white text-[10px] font-bold px-2.5 py-1 rounded-full">
+                          <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse" />
+                          Real-Time s.d. {stats.todayLabel}
+                        </span>
+                      </div>
                       <h2 className="text-xl sm:text-2xl font-extrabold leading-snug">
-                        Ringkasan Pertanggungjawaban
+                        Akumulasi SPPD &amp; Lembur
                       </h2>
                     </div>
-                    <HeroBannerIllustration className="hidden sm:block w-28 h-24 shrink-0" />
+                    <HeroBannerIllustration className="hidden sm:block w-24 h-20 shrink-0" />
                   </div>
 
                   {/* 3 Clean Recap Boxes inside the Big Card */}
@@ -1204,28 +1267,36 @@ export default function App() {
                       }}
                       className="text-left rounded-2xl bg-white/18 hover:bg-white/26 border border-white/30 p-3 transition cursor-pointer"
                     >
-                      <div className="text-[10px] font-bold uppercase text-white/85">Total SPPD</div>
-                      <div className="text-2xl sm:text-3xl font-extrabold leading-tight mt-0.5">
-                        {stats.total}
+                      <div className="text-[10px] font-bold uppercase text-white/85">
+                        Total SPPD
                       </div>
-                      <div className="text-[11px] font-semibold text-white/95 truncate mt-0.5">
-                        {formatRupiah(stats.totalDana)}
+                      <div className="text-2xl sm:text-3xl font-extrabold leading-tight mt-0.5">
+                        {stats.sppdYtdCount}
+                      </div>
+                      <div className="text-[11px] font-extrabold text-white truncate mt-0.5">
+                        {formatRupiah(stats.sppdYtdDana)}
+                      </div>
+                      <div className="text-[9px] font-semibold text-white/80 truncate mt-0.5">
+                        Jan – {stats.bulanLabel}
                       </div>
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => setStatusFilter('terverifikasi')}
+                      onClick={() => setView('lembur')}
                       className="text-left rounded-2xl bg-white/18 hover:bg-white/26 border border-white/30 p-3 transition cursor-pointer"
                     >
                       <div className="text-[10px] font-bold uppercase text-white/85">
-                        Terverifikasi
+                        Total Lembur
                       </div>
                       <div className="text-2xl sm:text-3xl font-extrabold leading-tight mt-0.5">
-                        {stats.verified}
+                        {stats.lemburYtdCount}
                       </div>
-                      <div className="text-[11px] font-semibold text-white/95 truncate mt-0.5">
-                        {lemburList.length} Lembur • {notaDinasList.length} Nota
+                      <div className="text-[11px] font-extrabold text-white truncate mt-0.5">
+                        {formatRupiah(stats.lemburYtdDana)}
+                      </div>
+                      <div className="text-[9px] font-semibold text-white/80 truncate mt-0.5">
+                        Jan – {stats.bulanLabel}
                       </div>
                     </button>
 
@@ -1255,6 +1326,16 @@ export default function App() {
                           Buka <ExternalLink className="w-2.5 h-2.5" />
                         </a>
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Total Akumulasi Gabungan Bar */}
+                  <div className="rounded-2xl bg-[#0B2A4A]/25 border border-white/25 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-[11px] font-bold text-white/90">
+                      Total Akumulasi SPPD + Lembur (s.d. {stats.todayLabel})
+                    </div>
+                    <div className="text-sm sm:text-base font-extrabold text-white tracking-tight">
+                      {formatRupiah(stats.totalGabunganYtd)}
                     </div>
                   </div>
                 </div>

@@ -143,6 +143,7 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
           printDocumentDirect({
             title,
             orientation: isLandscape ? 'landscape' : 'portrait',
+            containerEl: printAreaRef.current,
           }),
         220
       );
@@ -150,6 +151,7 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
       printDocumentDirect({
         title,
         orientation: isLandscape ? 'landscape' : 'portrait',
+        containerEl: printAreaRef.current,
       });
     }
   };

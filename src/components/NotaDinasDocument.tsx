@@ -62,7 +62,11 @@ export const NotaDinasDocument: React.FC<NotaDinasDocumentProps> = ({
   const isMultiSubKeg = subKegiatanItems.length > 1;
 
   const handlePrint = () => {
-    printDocumentDirect({ title: docFileName, orientation: 'portrait' });
+    printDocumentDirect({
+      title: docFileName,
+      orientation: 'portrait',
+      containerEl: printAreaRef.current,
+    });
   };
 
   const handleSavePdf = async () => {

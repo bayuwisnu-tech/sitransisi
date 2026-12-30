@@ -292,12 +292,25 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
 
   const handlePrint = (docToPrint?: DocType) => {
     const target = docToPrint || activeDoc;
+    const isLandscape = target === 'tanda_terima';
     const title = target === 'all' ? `${spjFileBase}_7_Berkas` : `${spjFileBase}_${target}`;
     if (docToPrint && docToPrint !== activeDoc) {
       setActiveDoc(docToPrint);
-      setTimeout(() => printDocumentDirect({ title, orientation: 'portrait' }), 180);
+      setTimeout(
+        () =>
+          printDocumentDirect({
+            title,
+            orientation: isLandscape ? 'landscape' : 'portrait',
+            containerEl: printAreaRef.current,
+          }),
+        200
+      );
     } else {
-      printDocumentDirect({ title, orientation: 'portrait' });
+      printDocumentDirect({
+        title,
+        orientation: isLandscape ? 'landscape' : 'portrait',
+        containerEl: printAreaRef.current,
+      });
     }
   };
 

@@ -1848,6 +1848,187 @@ export default function App() {
                 })}
               </div>
             )}
+
+            {/* Daftar Laporan Lembur Dikelompokkan per Bulan (juga tampil di Beranda!) */}
+            {view === 'beranda' && (
+              <div className="space-y-4 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-extrabold text-base sm:text-lg text-[#1E293B]">
+                      Daftar Laporan Lembur Dikelompokkan per Bulan
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Menampilkan {groupedLemburByMonth.reduce((s, g) => s + g.items.length, 0)} berkas lembur dalam {groupedLemburByMonth.length} bulan
+                    </p>
+                  </div>
+                  {groupedLemburByMonth.length > 0 && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const allOpen: Record<string, boolean> = {};
+                          for (const g of groupedLemburByMonth) allOpen[g.key] = true;
+                          setExpandedLemburMonths(allOpen);
+                        }}
+                        className="soft-pill px-3.5 py-1.5 rounded-full bg-white border border-[#C5CCF0] text-[#5260B8] hover:bg-[#F0F2FD] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" /> Show Semua Bulan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedLemburMonths({})}
+                        className="soft-pill px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <EyeOff className="w-3.5 h-3.5" /> Hide Semua Bulan
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {groupedLemburByMonth.length === 0 ? (
+                  <div className="soft-card rounded-3xl p-8 text-center space-y-2.5 border border-[#C5CCF0]">
+                    <div className="font-extrabold text-sm text-[#1E293B]">
+                      Belum ada Laporan Lembur pada TA {activeYear}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openCreateLembur}
+                      className="soft-pill inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#7482D6] hover:bg-[#5E6CC5] text-white font-bold text-xs cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" /> Buat Laporan Lembur
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {groupedLemburByMonth.map((group) => {
+                      const isCollapsed = !expandedLemburMonths[group.key];
+                      return (
+                        <section key={group.key} className="space-y-3">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedLemburMonths((prev) => ({
+                                ...prev,
+                                [group.key]: !prev[group.key],
+                              }))
+                            }
+                            className="w-full rounded-2xl px-5 py-3.5 bg-gradient-to-r from-[#EFF1FE] via-[#F5F7FF] to-[#EAF6FF] border-[1.5px] border-[#C5CCF0] flex flex-wrap items-center justify-between gap-3 cursor-pointer shadow-xs"
+                          >
+                            <div className="flex items-center gap-3">
+                              <span className="w-10 h-10 rounded-xl bg-[#7482D6] text-white flex items-center justify-center shrink-0">
+                                <Timer className="w-5 h-5" />
+                              </span>
+                              <div className="text-left">
+                                <div className="font-extrabold text-sm sm:text-base text-[#0B2A4A]">
+                                  {group.label}
+                                </div>
+                                <div className="text-xs font-semibold text-slate-600">
+                                  {group.items.length} berkas Lembur • Total{' '}
+                                  <span className="text-[#5260B8] font-extrabold">
+                                    {formatRupiah(group.totalBiaya)}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="px-3 py-1 rounded-full bg-white text-[#5260B8] border border-[#C5CCF0] text-[11px] font-extrabold">
+                                {group.items.length} Lembur
+                              </span>
+                              <span
+                                className={`px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 border ${
+                                  isCollapsed
+                                    ? 'bg-[#7482D6] text-white border-[#7482D6]'
+                                    : 'bg-white text-[#1E293B] border-[#C5CCF0]'
+                                }`}
+                              >
+                                {isCollapsed ? (
+                                  <>
+                                    <Eye className="w-3.5 h-3.5" /> Show <ChevronDown className="w-3.5 h-3.5" />
+                                  </>
+                                ) : (
+                                  <>
+                                    <EyeOff className="w-3.5 h-3.5" /> Hide <ChevronUp className="w-3.5 h-3.5" />
+                                  </>
+                                )}
+                              </span>
+                            </div>
+                          </button>
+
+                          {!isCollapsed && (
+                            <div className="grid md:grid-cols-2 gap-4">
+                              {group.items.map((l) => {
+                                const total = hitungBiayaLembur(l).totalBersih;
+                                const cardStyle = getBidangCardStyle(l.bidangId);
+                                return (
+                                  <div
+                                    key={l.id}
+                                    style={{
+                                      background: cardStyle.bg,
+                                      borderColor: cardStyle.border,
+                                      borderTopColor: '#7482D6',
+                                    }}
+                                    className="rounded-3xl p-5 border-[1.5px] border-t-4 shadow-sm flex flex-col justify-between gap-4"
+                                  >
+                                    <div className="space-y-2.5">
+                                      <div className="flex items-center justify-between gap-2">
+                                        {getBidangPill(l.bidangId)}
+                                        <span className="text-[11px] font-bold text-slate-500">
+                                          {l.jamMulai} – {l.jamSelesai} WIB
+                                        </span>
+                                      </div>
+                                      <h4
+                                        onClick={() => openDocLembur(l)}
+                                        className="font-extrabold text-base text-[#1E293B] hover:text-[#5260B8] cursor-pointer line-clamp-2"
+                                      >
+                                        {l.peruntukan}
+                                      </h4>
+                                      <div className="text-xs text-slate-600 space-y-1">
+                                        <div className="truncate font-semibold">
+                                          {l.pegawai.map((p) => p.nama).join(', ')}
+                                        </div>
+                                        <div>
+                                          {formatHariTanggalID(l.tanggalMulai)} • Total:{' '}
+                                          <strong className="text-[#5260B8]">{formatRupiah(total)}</strong>
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <div className="pt-3 border-t border-slate-200/70 flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => openDocLembur(l)}
+                                        className="soft-pill flex-1 py-2.5 px-4 rounded-full bg-[#7482D6] hover:bg-[#5E6CC5] text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                                      >
+                                        <Printer className="w-3.5 h-3.5" /> Buka &amp; Cetak 4 Berkas
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditLembur(l)}
+                                        className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-600 hover:text-[#5260B8] flex items-center justify-center cursor-pointer"
+                                        title="Edit Lembur"
+                                      >
+                                        <Edit3 className="w-4 h-4" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteLembur(l)}
+                                        className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-rose-500 flex items-center justify-center cursor-pointer"
+                                        title="Hapus Lembur"
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </section>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </main>

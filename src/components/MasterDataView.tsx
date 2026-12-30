@@ -41,6 +41,7 @@ import type {
 } from '../types';
 import { api, getStoredCloudConfig } from '../utils/api';
 import gasScriptSource from '../../google-apps-script/Code.gs?raw';
+import setupScriptSource from '../../google-apps-script/Setup.gs?raw';
 import {
   formatRupiah,
   getTanggalLahirFromNip,
@@ -143,6 +144,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
   );
   const [cloudBusy, setCloudBusy] = useState(false);
   const [copiedGas, setCopiedGas] = useState(false);
+  const [copiedSetup, setCopiedSetup] = useState(false);
 
   // Akun Login (Username & Password per Bagian — tersimpan di sheet Akun_Pengguna)
   const [userAccounts, setUserAccounts] = useState<UserAccountItem[]>([]);
@@ -247,6 +249,17 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
       setTimeout(() => setCopiedGas(false), 2500);
     } catch {
       setErrorMsg('Gagal menyalin otomatis. Silakan gunakan tombol Unduh Code.gs.');
+    }
+  };
+
+  const handleCopySetupCode = async () => {
+    try {
+      await navigator.clipboard.writeText(setupScriptSource);
+      setCopiedSetup(true);
+      notify('Kode Setup.gs berhasil disalin! Paste di Apps Script -> pilih setupAwalSpreadsheet -> klik Jalankan.');
+      setTimeout(() => setCopiedSetup(false), 2500);
+    } catch {
+      setErrorMsg('Gagal menyalin otomatis. Silakan gunakan tombol Unduh Setup.gs.');
     }
   };
 
@@ -2588,7 +2601,15 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                       className="soft-pill px-4 py-2 rounded-full bg-[#0F8B8D] hover:bg-[#0B7375] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
                     >
                       {copiedGas ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                      {copiedGas ? 'Kode Tersalin!' : 'Salin Kode Code.gs'}
+                      {copiedGas ? 'Code.gs Tersalin!' : 'Salin Code.gs'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopySetupCode}
+                      className="soft-pill px-4 py-2 rounded-full bg-[#7482D6] hover:bg-[#5E6CC5] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedSetup ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                      {copiedSetup ? 'Setup.gs Tersalin!' : 'Salin Setup.gs'}
                     </button>
                     <button
                       type="button"

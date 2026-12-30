@@ -24,6 +24,9 @@ import {
   ExternalLink,
   Check,
   HardDrive,
+  KeyRound,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import type {
   BidangId,
@@ -33,6 +36,7 @@ import type {
   MasterData,
   Pegawai,
   PejabatPenandatangan,
+  UserAccountItem,
   UserSession,
 } from '../types';
 import { api, getStoredCloudConfig } from '../utils/api';
@@ -67,7 +71,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
   const canEditMaster = isSuperAdmin;
   const canSwitchDasarBidang = isSuperAdmin;
 
-  const [subTab, setSubTab] = useState<'pegawai' | 'dpa' | 'pejabat' | 'dasar' | 'instansi' | 'cloud'>(
+  const [subTab, setSubTab] = useState<'pegawai' | 'dpa' | 'pejabat' | 'dasar' | 'instansi' | 'akun' | 'cloud'>(
     isSuperAdmin ? 'pegawai' : 'dpa'
   );
   const [toast, setToast] = useState('');
@@ -140,6 +144,35 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
   const [cloudBusy, setCloudBusy] = useState(false);
   const [copiedGas, setCopiedGas] = useState(false);
 
+  // Akun Login (Username & Password per Bagian — tersimpan di sheet Akun_Pengguna)
+  const [userAccounts, setUserAccounts] = useState<UserAccountItem[]>([]);
+  const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
+  const [savingUsers, setSavingUsers] = useState(false);
+
+  const loadUserAccounts = () => {
+    if (!isSuperAdmin) return;
+    api
+      .getUsers()
+      .then((res) => setUserAccounts(res.users || []))
+      .catch(() => {});
+  };
+
+  const handleSaveUserAccounts = async () => {
+    setSavingUsers(true);
+    setErrorMsg('');
+    try {
+      const res = await api.updateUsers(userAccounts);
+      setUserAccounts(res.users);
+      notify(
+        'Username & Password seluruh bagian berhasil disimpan dan disinkronkan ke sheet Akun_Pengguna di Google Spreadsheet!'
+      );
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal menyimpan akun pengguna.');
+    } finally {
+      setSavingUsers(false);
+    }
+  };
+
   const loadCloudStatus = () => {
     api
       .getCloudStatus()
@@ -154,6 +187,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
 
   useEffect(() => {
     loadCloudStatus();
+    loadUserAccounts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -662,6 +696,16 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
             icon: Building2,
             color: '#53D3D1',
           },
+          ...(isSuperAdmin
+            ? [
+                {
+                  id: 'akun',
+                  label: `Akun & Password (${userAccounts.length || 5})`,
+                  icon: KeyRound,
+                  color: '#E85D75',
+                },
+              ]
+            : []),
           {
             id: 'cloud',
             label: cloudStatus?.connected
@@ -2193,6 +2237,174 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
               <Save className="w-4 h-4" /> Simpan Pengaturan Instansi
             </button>
           )}
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* TAB AKUN & PASSWORD PER BAGIAN (TERSIMPAN DI SPREADSHEET)      */}
+      {/* ============================================================== */}
+      {subTab === 'akun' && isSuperAdmin && (
+        <div className="space-y-5">
+          <div style={{ borderTopColor: '#E85D75' }} className="soft-card rounded-3xl p-6 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-rose-50 text-[#E85D75] flex items-center justify-center shrink-0">
+                  <KeyRound className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-extrabold text-base text-[#1E293B]">
+                      Username &amp; Password Tiap Bagian (Tersimpan di Google Spreadsheet)
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-extrabold">
+                      SHEET: Akun_Pengguna
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                    Ubah username atau password untuk <strong>Admin Utama, Sekretariat, Bidang Lalu Lintas, Bidang Angkutan, dan Bidang TSPK</strong> di bawah ini — otomatis tersimpan ke sheet{' '}
+                    <code>Akun_Pengguna</code> di Google Spreadsheet Anda! Anda juga bisa mengedit password langsung dari Google Spreadsheet dan perubahan langsung aktif saat login.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={savingUsers}
+                onClick={handleSaveUserAccounts}
+                className="soft-pill px-5 py-2.5 rounded-full bg-[#E85D75] hover:bg-[#D44660] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                <Save className="w-4 h-4" />
+                {savingUsers ? 'Menyimpan...' : 'Simpan & Sinkron ke Spreadsheet'}
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-left text-slate-600 font-extrabold border-b-2 border-[#C5D8EC]">
+                    <th className="py-2.5 pr-2">Bagian / Nama Akun</th>
+                    <th className="py-2.5 px-2 w-36">Hak Akses</th>
+                    <th className="py-2.5 px-2 w-48">Username Login</th>
+                    <th className="py-2.5 px-2 w-56">Password</th>
+                    <th className="py-2.5 px-2 w-32">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/70">
+                  {userAccounts.map((acc, idx) => {
+                    const isVisible = Boolean(showPasswords[acc.id]);
+                    const roleLabel =
+                      acc.role === 'super_admin'
+                        ? 'Admin Utama'
+                        : acc.role === 'admin_sekretariat'
+                          ? 'Koordinator'
+                          : 'Bidang';
+                    return (
+                      <tr key={acc.id}>
+                        <td className="py-2.5 pr-2">
+                          <input
+                            type="text"
+                            value={acc.nama}
+                            onChange={(e) =>
+                              setUserAccounts((prev) =>
+                                prev.map((x, i) => (i === idx ? { ...x, nama: e.target.value } : x))
+                              )
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-[#EFF5FC] border border-[#B4CCE6] focus:bg-white font-bold text-[#0F172A]"
+                          />
+                        </td>
+                        <td className="py-2.5 px-2">
+                          <span
+                            className={`inline-block px-2.5 py-1 rounded-full text-[11px] font-extrabold ${
+                              acc.role === 'super_admin'
+                                ? 'bg-[#0B2A4A] text-white'
+                                : acc.role === 'admin_sekretariat'
+                                  ? 'bg-[#EAF6FF] text-[#1C7ED6]'
+                                  : 'bg-[#F0F2FD] text-[#5260B8]'
+                            }`}
+                          >
+                            {roleLabel}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2">
+                          <input
+                            type="text"
+                            value={acc.username}
+                            onChange={(e) =>
+                              setUserAccounts((prev) =>
+                                prev.map((x, i) =>
+                                  i === idx ? { ...x, username: e.target.value } : x
+                                )
+                              )
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-[#EFF5FC] border border-[#B4CCE6] focus:bg-white font-mono font-bold text-[#0F172A]"
+                          />
+                        </td>
+                        <td className="py-2.5 px-2">
+                          <div className="relative">
+                            <input
+                              type={isVisible ? 'text' : 'password'}
+                              value={acc.password}
+                              onChange={(e) =>
+                                setUserAccounts((prev) =>
+                                  prev.map((x, i) =>
+                                    i === idx ? { ...x, password: e.target.value } : x
+                                  )
+                                )
+                              }
+                              className="w-full pl-3 pr-9 py-2 rounded-xl bg-[#EFF5FC] border border-[#B4CCE6] focus:bg-white font-mono font-bold text-[#0F172A]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setShowPasswords((prev) => ({
+                                  ...prev,
+                                  [acc.id]: !prev[acc.id],
+                                }))
+                              }
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0F172A] cursor-pointer"
+                              title={isVisible ? 'Sembunyikan' : 'Tampilkan'}
+                            >
+                              {isVisible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                            </button>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-2">
+                          {acc.role === 'super_admin' ? (
+                            <span className="inline-block px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[11px]">
+                              Selalu Aktif
+                            </span>
+                          ) : (
+                            <select
+                              value={acc.status || 'Aktif'}
+                              onChange={(e) =>
+                                setUserAccounts((prev) =>
+                                  prev.map((x, i) =>
+                                    i === idx
+                                      ? {
+                                          ...x,
+                                          status: e.target.value as 'Aktif' | 'Nonaktif',
+                                        }
+                                      : x
+                                  )
+                                )
+                              }
+                              className={`w-full px-2.5 py-2 rounded-xl border font-bold text-xs ${
+                                acc.status === 'Nonaktif'
+                                  ? 'bg-rose-50 border-rose-300 text-rose-700'
+                                  : 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                              }`}
+                            >
+                              <option value="Aktif">Aktif</option>
+                              <option value="Nonaktif">Nonaktif</option>
+                            </select>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
 

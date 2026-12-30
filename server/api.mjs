@@ -198,42 +198,52 @@ function createInitialDb() {
       {
         id: 'u-super',
         username: 'admin',
+        password: 'admin123',
         passwordHash: hashPassword('admin123'),
-        nama: 'Admin Utama SITRANSISI',
+        nama: 'Admin Utama SI-JALAN',
         bidangId: 'sekretariat',
         role: 'super_admin',
-      },
-      {
-        id: 'u-ll',
-        username: 'lalulintas',
-        passwordHash: defaultPass,
-        nama: 'Admin Bidang Lalu Lintas',
-        bidangId: 'lalulintas',
-        role: 'bidang',
-      },
-      {
-        id: 'u-ang',
-        username: 'angkutan',
-        passwordHash: defaultPass,
-        nama: 'Admin Bidang Angkutan',
-        bidangId: 'angkutan',
-        role: 'bidang',
-      },
-      {
-        id: 'u-tspk',
-        username: 'tspk',
-        passwordHash: defaultPass,
-        nama: 'Admin Bidang TSPK',
-        bidangId: 'tspk',
-        role: 'bidang',
+        status: 'Aktif',
       },
       {
         id: 'u-sek',
         username: 'sekretariat',
+        password: 'dishub123',
         passwordHash: defaultPass,
-        nama: 'Admin Sekretariat (Koordinator)',
+        nama: 'Sekretariat',
         bidangId: 'sekretariat',
         role: 'admin_sekretariat',
+        status: 'Aktif',
+      },
+      {
+        id: 'u-ll',
+        username: 'lalulintas',
+        password: 'dishub123',
+        passwordHash: defaultPass,
+        nama: 'Bidang Lalu Lintas',
+        bidangId: 'lalulintas',
+        role: 'bidang',
+        status: 'Aktif',
+      },
+      {
+        id: 'u-ang',
+        username: 'angkutan',
+        password: 'dishub123',
+        passwordHash: defaultPass,
+        nama: 'Bidang Angkutan',
+        bidangId: 'angkutan',
+        role: 'bidang',
+        status: 'Aktif',
+      },
+      {
+        id: 'u-tspk',
+        username: 'tspk',
+        password: 'dishub123',
+        passwordHash: defaultPass,
+        nama: 'Bidang TSPK',
+        bidangId: 'tspk',
+        role: 'bidang',
+        status: 'Aktif',
       },
     ],
     pegawai: [
@@ -754,14 +764,21 @@ function loadDb() {
         {
           id: 'u-super',
           username: 'admin',
+          password: 'admin123',
           passwordHash: hashPassword('admin123'),
-          nama: 'Admin Utama SITRANSISI',
+          nama: 'Admin Utama SI-JALAN',
           bidangId: 'sekretariat',
           role: 'super_admin',
+          status: 'Aktif',
         },
         ...(parsed.users || []),
       ];
     }
+    parsed.users = (parsed.users || []).map((u) => ({
+      ...u,
+      password: u.password || (u.role === 'super_admin' ? 'admin123' : 'dishub123'),
+      status: u.status || 'Aktif',
+    }));
     if (!parsed.dasarSuratPerBidang) {
       parsed.dasarSuratPerBidang = {
         lalulintas: [...DEFAULT_DASAR_SURAT],
@@ -890,6 +907,25 @@ async function ensureHydratedFromGoogle(req, db, force = false) {
     if (Array.isArray(g.notaDinasList) && g.notaDinasList.length > 0) db.notaDinasList = g.notaDinasList;
     if (Array.isArray(g.pegawai) && g.pegawai.length > 0) db.pegawai = g.pegawai;
     if (Array.isArray(g.dpaBelanja) && g.dpaBelanja.length > 0) db.dpaBelanja = g.dpaBelanja;
+    if (Array.isArray(g.users) && g.users.length > 0) {
+      db.users = g.users.map((u) => {
+        const cleanPass = String(u.password || '').trim();
+        const existingLocal = (db.users || []).find((x) => x.id === u.id || x.username === u.username);
+        return {
+          id: String(u.id || existingLocal?.id || `u-${crypto.randomUUID().slice(0, 6)}`),
+          nama: String(u.nama || existingLocal?.nama || u.username).trim(),
+          bidangId: u.bidangId || existingLocal?.bidangId || 'sekretariat',
+          role: u.role || existingLocal?.role || 'bidang',
+          username: String(u.username || '').trim(),
+          password: cleanPass || existingLocal?.password || (u.role === 'super_admin' ? 'admin123' : 'dishub123'),
+          passwordHash: cleanPass
+            ? hashPassword(cleanPass)
+            : existingLocal?.passwordHash || hashPassword(u.role === 'super_admin' ? 'admin123' : 'dishub123'),
+          status: String(u.status || 'Aktif').trim() || 'Aktif',
+          updatedAt: u.updatedAt || existingLocal?.updatedAt || '',
+        };
+      });
+    }
     if (g.instansi && typeof g.instansi === 'object' && g.instansi.dinas) {
       db.instansi = { ...db.instansi, ...g.instansi };
     }
@@ -920,6 +956,16 @@ async function syncDbToGoogle(req, db) {
         notaDinasList: db.notaDinasList || [],
         pegawai: db.pegawai || [],
         dpaBelanja: db.dpaBelanja || [],
+        users: (db.users || []).map((u) => ({
+          id: u.id,
+          nama: u.nama,
+          bidangId: u.bidangId,
+          role: u.role,
+          username: u.username,
+          password: u.password || (u.role === 'super_admin' ? 'admin123' : 'dishub123'),
+          status: u.status || 'Aktif',
+          updatedAt: u.updatedAt || new Date().toISOString(),
+        })),
         instansi: db.instansi || {},
         pejabatPenandatangan: db.pejabatPenandatangan || [],
         dasarSuratPerBidang: db.dasarSuratPerBidang || {},
@@ -1083,11 +1129,33 @@ export async function handleApiRequest(req, res) {
       const body = await readBody(req);
       const username = String(body.username || '').trim().toLowerCase();
       const password = String(body.password || '');
-      const user = db.users.find((u) => u.username.toLowerCase() === username);
-      if (!user || !verifyPassword(password, user.passwordHash)) {
+
+      await ensureHydratedFromGoogle(req, db, false);
+      const findAndCheck = () => {
+        const u = (db.users || []).find((x) => x.username.toLowerCase() === username);
+        if (!u) return { user: null, ok: false };
+        const passOk =
+          (u.password && password === String(u.password)) ||
+          (u.passwordHash && verifyPassword(password, u.passwordHash));
+        return { user: u, ok: Boolean(passOk) };
+      };
+
+      let match = findAndCheck();
+      // Jika gagal login dan Google Sheets aktif, tarik ulang terbaru (antisipasi password baru diubah di Spreadsheet)
+      if (!match.ok && getCloudConfig(req, db).scriptUrl) {
+        await ensureHydratedFromGoogle(req, db, true);
+        match = findAndCheck();
+      }
+
+      if (!match.user || !match.ok) {
         sendJson(res, 401, { error: 'Username atau password salah. Silakan coba lagi.' });
         return true;
       }
+      if (String(match.user.status || 'Aktif').toLowerCase() === 'nonaktif') {
+        sendJson(res, 403, { error: 'Akun ini sedang dinonaktifkan oleh Admin Utama.' });
+        return true;
+      }
+      const user = match.user;
       const bidang = BIDANG_LIST.find((b) => b.id === user.bidangId) || BIDANG_LIST[0];
       const token = signToken(
         { userId: user.id, bidangId: user.bidangId, role: user.role, exp: Date.now() + 7 * 24 * 3600 * 1000 },
@@ -1313,6 +1381,16 @@ export async function handleApiRequest(req, res) {
           notaDinasList: db.notaDinasList || [],
           pegawai: db.pegawai || [],
           dpaBelanja: db.dpaBelanja || [],
+          users: (db.users || []).map((u) => ({
+            id: u.id,
+            nama: u.nama,
+            bidangId: u.bidangId,
+            role: u.role,
+            username: u.username,
+            password: u.password || (u.role === 'super_admin' ? 'admin123' : 'dishub123'),
+            status: u.status || 'Aktif',
+            updatedAt: u.updatedAt || new Date().toISOString(),
+          })),
           instansi: db.instansi || {},
           pejabatPenandatangan: db.pejabatPenandatangan || [],
           dasarSuratPerBidang: db.dasarSuratPerBidang || {},
@@ -1328,6 +1406,83 @@ export async function handleApiRequest(req, res) {
       return true;
     } catch (err) {
       sendJson(res, 400, { error: err.message || 'Gagal sinkronisasi ke Google Sheets.' });
+      return true;
+    }
+  }
+
+  // ==================== AKUN PENGGUNA (USERNAME & PASSWORD PER BAGIAN) ====================
+  if (pathname === '/api/master/users' && method === 'GET') {
+    if (sessionUser.role !== 'super_admin') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat melihat daftar username & password.' });
+      return true;
+    }
+    const cleanUsers = (db.users || []).map((u) => ({
+      id: u.id,
+      nama: u.nama,
+      bidangId: u.bidangId,
+      role: u.role,
+      username: u.username,
+      password: u.password || (u.role === 'super_admin' ? 'admin123' : 'dishub123'),
+      status: u.status || 'Aktif',
+      updatedAt: u.updatedAt || '',
+    }));
+    sendJson(res, 200, { users: cleanUsers });
+    return true;
+  }
+
+  if (pathname === '/api/master/users' && method === 'PUT') {
+    if (sessionUser.role !== 'super_admin') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat mengubah username & password.' });
+      return true;
+    }
+    try {
+      const body = await readBody(req);
+      const list = Array.isArray(body.users) ? body.users : [];
+      if (list.length === 0) {
+        sendJson(res, 400, { error: 'Daftar akun kosong.' });
+        return true;
+      }
+      const seenUsernames = new Set();
+      const now = new Date().toISOString();
+      const nextUsers = [];
+      for (const raw of list) {
+        const username = String(raw.username || '').trim();
+        const password = String(raw.password || '').trim();
+        if (!username || !password) {
+          sendJson(res, 400, { error: 'Username dan password tiap bagian tidak boleh kosong.' });
+          return true;
+        }
+        const low = username.toLowerCase();
+        if (seenUsernames.has(low)) {
+          sendJson(res, 400, { error: `Username "${username}" duplikat. Gunakan username yang berbeda untuk tiap bagian.` });
+          return true;
+        }
+        seenUsernames.add(low);
+        nextUsers.push({
+          id: String(raw.id || `u-${crypto.randomUUID().slice(0, 6)}`),
+          nama: String(raw.nama || username).trim(),
+          bidangId: raw.bidangId || 'sekretariat',
+          role: raw.role || 'bidang',
+          username,
+          password,
+          passwordHash: hashPassword(password),
+          status: raw.role === 'super_admin' ? 'Aktif' : raw.status === 'Nonaktif' ? 'Nonaktif' : 'Aktif',
+          updatedAt: now,
+        });
+      }
+      if (!nextUsers.some((u) => u.role === 'super_admin')) {
+        sendJson(res, 400, { error: 'Minimal harus ada 1 akun Admin Utama.' });
+        return true;
+      }
+      db.users = nextUsers;
+      await persistDb(req, db);
+      sendJson(res, 200, {
+        ok: true,
+        users: nextUsers.map(({ passwordHash: _ph, ...rest }) => rest),
+      });
+      return true;
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
       return true;
     }
   }

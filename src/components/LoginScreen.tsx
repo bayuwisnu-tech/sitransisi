@@ -121,9 +121,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     }
   };
 
-  const quickFill = (uname: string, pass = 'dishub123') => {
+  const quickFill = (uname: string) => {
     setUsername(uname);
-    setPassword(pass);
+    setPassword('');
     setError('');
   };
 
@@ -204,7 +204,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             {/* Admin Utama Highlight Card */}
             <button
               type="button"
-              onClick={() => quickFill(ADMIN_UTAMA_ACCOUNT.username, ADMIN_UTAMA_ACCOUNT.password)}
+              onClick={() => quickFill(ADMIN_UTAMA_ACCOUNT.username)}
               className={`soft-pill w-full text-left p-3.5 rounded-2xl border flex items-center justify-between gap-3 cursor-pointer ${
                 username === ADMIN_UTAMA_ACCOUNT.username
                   ? 'bg-[#1E293B] text-white border-[#1E293B] shadow-[0_8px_22px_rgba(30,41,59,0.28)]'
@@ -248,7 +248,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   <button
                     key={acc.username}
                     type="button"
-                    onClick={() => quickFill(acc.username, 'dishub123')}
+                    onClick={() => quickFill(acc.username)}
                     className={`soft-pill text-left p-3 rounded-2xl border flex items-center gap-2.5 cursor-pointer ${
                       active
                         ? 'bg-[#4FB6F8] text-white border-[#4FB6F8] shadow-[0_8px_20px_rgba(79,182,248,0.3)]'

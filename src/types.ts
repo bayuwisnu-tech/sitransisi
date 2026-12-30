@@ -311,6 +311,17 @@ export interface DpaBelanjaItem {
   bidangId?: BidangId | 'all';
 }
 
+export interface UserAccountItem {
+  id: string;
+  nama: string;
+  bidangId: BidangId;
+  role: 'bidang' | 'admin_sekretariat' | 'super_admin';
+  username: string;
+  password: string;
+  status: 'Aktif' | 'Nonaktif';
+  updatedAt?: string;
+}
+
 export interface CloudStatus {
   connected: boolean;
   source: 'env' | 'client' | 'db' | 'none';

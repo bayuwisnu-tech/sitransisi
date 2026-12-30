@@ -12,6 +12,7 @@ import type {
   Pegawai,
   PejabatPenandatangan,
   SpjRecord,
+  UserAccountItem,
   UserSession,
 } from '../types';
 import { isSppdLuarDaerah } from './tarif';
@@ -955,6 +956,15 @@ export const api = {
         bidangNama: meta?.bidangNama,
         kategori: meta?.kategori || 'SPPD',
       }),
+    }),
+
+  // ==================== AKUN LOGIN (USERNAME & PASSWORD PER BAGIAN) ====================
+  getUsers: () => request<{ users: UserAccountItem[] }>('/api/master/users'),
+
+  updateUsers: (users: UserAccountItem[]) =>
+    request<{ ok: boolean; users: UserAccountItem[] }>('/api/master/users', {
+      method: 'PUT',
+      body: JSON.stringify({ users }),
     }),
 
   // ==================== CLOUD BACKUP (GOOGLE SHEETS & DRIVE) ====================

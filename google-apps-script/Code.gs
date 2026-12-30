@@ -394,6 +394,28 @@ function handleSyncDb(db) {
   ];
   writeTableSheet(ss, 'Master_Config', ['Key', 'JSON_RAW'], configRows);
 
+  // 7. Sheet Akun Pengguna (Username & Password per Bagian — bisa diedit langsung di Spreadsheet!)
+  var userRows = (db.users || []).map(function (u) {
+    return [
+      u.id || '',
+      u.nama || '',
+      u.bidangId || 'sekretariat',
+      u.role || 'bidang',
+      u.username || '',
+      u.password ? "'" + String(u.password) : '',
+      u.status || 'Aktif',
+      u.updatedAt || new Date().toISOString(),
+    ];
+  });
+  if (userRows.length > 0) {
+    writeTableSheet(
+      ss,
+      'Akun_Pengguna',
+      ['ID', 'Bagian / Nama', 'Bidang ID', 'Role', 'Username', 'Password', 'Status', 'Updated At'],
+      userRows
+    );
+  }
+
   return jsonResponse({
     ok: true,
     syncedAt: new Date().toISOString(),
@@ -403,6 +425,7 @@ function handleSyncDb(db) {
       notaDinas: notaRows.length,
       pegawai: pegawaiRows.length,
       dpaBelanja: dpaRows.length,
+      users: userRows.length,
     },
   });
 }
@@ -414,6 +437,29 @@ function handleLoadAll() {
   var notaDinasList = readJsonColumnFromSheet(ss, 'Nota_Dinas', 10);
   var pegawai = readJsonColumnFromSheet(ss, 'Master_Pegawai', 7);
   var dpaBelanja = readJsonColumnFromSheet(ss, 'Master_DPA_SIPD', 9);
+
+  // Baca Sheet Akun_Pengguna (Username & Password per Bagian)
+  var users = [];
+  var userSheet = ss.getSheetByName('Akun_Pengguna');
+  if (userSheet && userSheet.getLastRow() >= 2) {
+    var uVals = userSheet.getRange(2, 1, userSheet.getLastRow() - 1, 8).getValues();
+    for (var j = 0; j < uVals.length; j++) {
+      var uRow = uVals[j];
+      var uname = String(uRow[4] || '').trim();
+      var upass = String(uRow[5] || '').trim();
+      if (!uname) continue;
+      users.push({
+        id: String(uRow[0] || 'u-' + (j + 1)).trim(),
+        nama: String(uRow[1] || uname).trim(),
+        bidangId: String(uRow[2] || 'sekretariat').trim(),
+        role: String(uRow[3] || 'bidang').trim(),
+        username: uname,
+        password: upass,
+        status: String(uRow[6] || 'Aktif').trim() || 'Aktif',
+        updatedAt: String(uRow[7] || '').trim(),
+      });
+    }
+  }
 
   var configObj = {};
   var cfgSheet = ss.getSheetByName('Master_Config');
@@ -440,6 +486,7 @@ function handleLoadAll() {
       notaDinasList: notaDinasList,
       pegawai: pegawai,
       dpaBelanja: dpaBelanja,
+      users: users,
       instansi: configObj.instansi || null,
       pejabatPenandatangan: configObj.pejabatPenandatangan || null,
       dasarSuratPerBidang: configObj.dasarSuratPerBidang || null,

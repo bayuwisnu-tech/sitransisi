@@ -138,10 +138,10 @@ function createInitialDb() {
         pangkat: 'Penata Muda Tk. I (III/b)',
       },
       pptk: {
+        sekretariat: { nama: 'Sekretaris Dinas Perhubungan', nip: '-', jabatan: 'Sekretaris' },
         lalulintas: { nama: 'AGUS KURNIAWAN, S.T', nip: '19780809 200901 1 003', jabatan: 'Kepala Bidang Lalu Lintas' },
         angkutan: { nama: 'Kepala Bidang Angkutan', nip: '-', jabatan: 'PPTK Bidang Angkutan' },
         tspk: { nama: 'Kepala Bidang TSPK', nip: '-', jabatan: 'PPTK Bidang TSPK' },
-        sekretariat: { nama: 'BAYU WISNU SETIAWAN, S.Tr.Tra., M.M', nip: '19971111 202102 1 001', jabatan: 'Kasubag Perencanaan dan Keuangan' },
       },
     },
     pejabatPenandatangan: [
@@ -575,9 +575,9 @@ function createInitialDb() {
             pakaiTarifBiasa: false,
           },
         ],
-        penanggungJawabJabatan: 'Kasubag Perencanaan dan Keuangan',
-        penanggungJawabNama: 'BAYU WISNU SETIAWAN, S.Tr.Tra., M.M',
-        penanggungJawabNip: '19971111 202102 1 001',
+        penanggungJawabJabatan: 'Sekretaris',
+        penanggungJawabNama: 'Sekretaris Dinas Perhubungan',
+        penanggungJawabNip: '-',
         peruntukan: 'Penyelesaian Laporan Keuangan Akhir Tahun & Rekapitulasi SPJ Semester II Tahun Anggaran 2026',
         lokasi: 'Kantor Dinas Perhubungan Kab. Lampung Selatan',
         dasarSuratList: [...DEFAULT_DASAR_SURAT],
@@ -776,6 +776,17 @@ function loadDb() {
         nip: '19971111 202102 1 001',
         jabatan: 'Pejabat Penatausahaan Keuangan',
         pangkat: 'Penata Muda Tk. I (III/b)',
+      };
+    }
+    if (
+      parsed.instansi?.pptk?.sekretariat?.jabatan === 'Kasubag Perencanaan dan Keuangan'
+    ) {
+      parsed.instansi.pptk.sekretariat = {
+        ...parsed.instansi.pptk.sekretariat,
+        jabatan: 'Sekretaris',
+        ...(parsed.instansi.pptk.sekretariat.nama === 'BAYU WISNU SETIAWAN, S.Tr.Tra., M.M'
+          ? { nama: 'Sekretaris Dinas Perhubungan', nip: '-' }
+          : {}),
       };
     }
     if (!Array.isArray(parsed.lemburList)) {

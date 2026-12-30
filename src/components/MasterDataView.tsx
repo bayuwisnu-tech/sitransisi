@@ -2118,7 +2118,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                 const cur = instansiForm.pptk?.[b.id] || {
                   nama: '',
                   nip: '',
-                  jabatan: `PPTK ${b.nama}`,
+                  jabatan: b.id === 'sekretariat' ? 'Sekretaris' : `PPTK ${b.nama}`,
                   pangkat: '',
                 };
                 const patchPptk = (patch: Partial<typeof cur>) =>
@@ -2142,8 +2142,16 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                     className="p-4 rounded-2xl border-[1.5px] border-t-4 border-l-4 space-y-2.5"
                   >
                     <div className="font-extrabold text-xs" style={{ color: t.pillText }}>
-                      {b.nama}
+                      {b.nama} {b.id === 'sekretariat' ? '(PPTK: Sekretaris)' : ''}
                     </div>
+                    <input
+                      type="text"
+                      disabled={!canEditMaster}
+                      value={cur.jabatan || ''}
+                      onChange={(e) => patchPptk({ jabatan: e.target.value })}
+                      placeholder={b.id === 'sekretariat' ? 'Jabatan PPTK (misal: Sekretaris)' : `Jabatan PPTK ${b.nama}`}
+                      className={inputCls}
+                    />
                     <input
                       type="text"
                       disabled={!canEditMaster}

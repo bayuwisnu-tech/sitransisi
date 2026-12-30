@@ -528,13 +528,29 @@ export const api = {
           )
         : mergedAllDpa;
 
+    const mergedInstansi: InstansiConfig = cachedInstansi
+      ? { ...res.instansi, ...cachedInstansi }
+      : res.instansi;
+    if (mergedInstansi?.pptk?.sekretariat?.jabatan === 'Kasubag Perencanaan dan Keuangan') {
+      mergedInstansi.pptk = {
+        ...mergedInstansi.pptk,
+        sekretariat: {
+          ...mergedInstansi.pptk.sekretariat,
+          jabatan: 'Sekretaris',
+          ...(mergedInstansi.pptk.sekretariat.nama === 'BAYU WISNU SETIAWAN, S.Tr.Tra., M.M'
+            ? { nama: 'Sekretaris Dinas Perhubungan', nip: '-' }
+            : {}),
+        },
+      };
+    }
+
     return {
       ...res,
       pegawai,
       dpaBelanja,
       allPegawaiCount: pegawai.length,
       pejabatPenandatangan: cachedPejabat || res.pejabatPenandatangan,
-      instansi: cachedInstansi ? { ...res.instansi, ...cachedInstansi } : res.instansi,
+      instansi: mergedInstansi,
       dasarSuratPerBidang: mergedDasar as MasterData['dasarSuratPerBidang'],
     };
   },

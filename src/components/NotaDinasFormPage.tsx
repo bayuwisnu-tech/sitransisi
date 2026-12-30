@@ -378,7 +378,9 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
     initialNota?.pptkPangkat ?? pptkMaster?.pangkat ?? ''
   );
   const [pptkJabatan, setPptkJabatan] = useState(
-    initialNota?.pptkJabatan || pptkMaster?.jabatan || 'Pejabat Pelaksana Teknis Kegiatan (PPTK)'
+    initialNota?.pptkJabatan ||
+      pptkMaster?.jabatan ||
+      (bidangId === 'sekretariat' ? 'Sekretaris' : 'Pejabat Pelaksana Teknis Kegiatan (PPTK)')
   );
 
   const dpaOptions = useMemo<DpaBelanjaItem[]>(() => {
@@ -506,7 +508,10 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
       setPptkNama(pObj.nama || '');
       setPptkNip(pObj.nip || '');
       setPptkPangkat(pObj.pangkat || '');
-      setPptkJabatan(pObj.jabatan || 'Pejabat Pelaksana Teknis Kegiatan (PPTK)');
+      setPptkJabatan(
+        pObj.jabatan ||
+          (nextBidang === 'sekretariat' ? 'Sekretaris' : 'Pejabat Pelaksana Teknis Kegiatan (PPTK)')
+      );
     }
   };
 

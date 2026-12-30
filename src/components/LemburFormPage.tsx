@@ -149,7 +149,9 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
   );
 
   const [penanggungJawabJabatan, setPenanggungJawabJabatan] = useState(
-    initialLembur?.penanggungJawabJabatan || pptkDefault?.jabatan || `Kepala ${bidangObj.nama}`
+    initialLembur?.penanggungJawabJabatan ||
+      pptkDefault?.jabatan ||
+      (bidangId === 'sekretariat' ? 'Sekretaris' : `Kepala ${bidangObj.nama}`)
   );
   const [penanggungJawabNama, setPenanggungJawabNama] = useState(
     initialLembur?.penanggungJawabNama || pptkDefault?.nama || ''
@@ -551,7 +553,9 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                         setSubKegiatan(b.subKegiatan);
                         const p = master.instansi.pptk?.[b.id];
                         if (p) {
-                          setPenanggungJawabJabatan(p.jabatan || `Kepala ${b.nama}`);
+                          setPenanggungJawabJabatan(
+                            p.jabatan || (b.id === 'sekretariat' ? 'Sekretaris' : `Kepala ${b.nama}`)
+                          );
                           setPenanggungJawabNama(p.nama || '');
                           setPenanggungJawabNip(p.nip || '');
                         }

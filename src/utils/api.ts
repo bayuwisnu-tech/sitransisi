@@ -25,6 +25,7 @@ const DELETED_NOTADINAS_KEY = 'sijalan_notadinas_deleted_v1';
 const LOCAL_DASAR_KEY = 'sitransisi_dasar_surat_v1';
 const LOCAL_PEGAWAI_KEY = 'sitransisi_pegawai_cache_v1';
 const LOCAL_DPA_KEY = 'sijalan_dpa_belanja_cache_v1';
+const DELETED_DPA_KEY = 'sijalan_dpa_deleted_v1';
 const LOCAL_PEJABAT_KEY = 'sitransisi_pejabat_cache_v1';
 const LOCAL_INSTANSI_KEY = 'sitransisi_instansi_cache_v1';
 
@@ -399,6 +400,49 @@ function assertNoLocalLemburConflict(payload: Partial<LemburRecord>, excludeId?:
   }
 }
 
+function dpaCompositeKey(item: Pick<DpaBelanjaItem, 'bidangId' | 'kodeRekening' | 'kodeSubKegiatan' | 'subKegiatan'>): string {
+  const b = (item.bidangId || 'all').toLowerCase();
+  const sub = String(item.kodeSubKegiatan || item.subKegiatan || '')
+    .toLowerCase()
+    .replace(/\s+/g, '');
+  const kode = String(item.kodeRekening || '')
+    .toLowerCase()
+    .replace(/\s+/g, '');
+  return `${b}::${sub}::${kode}`;
+}
+
+function mergeDpaLists(
+  baseList: DpaBelanjaItem[],
+  incomingList: DpaBelanjaItem[],
+  deletedIds: Set<string>
+): DpaBelanjaItem[] {
+  const out: DpaBelanjaItem[] = [];
+  const keyToIdx = new Map<string, number>();
+  const idToIdx = new Map<string, number>();
+
+  const upsert = (item: DpaBelanjaItem) => {
+    if (!item || !item.id || deletedIds.has(item.id)) return;
+    const key = dpaCompositeKey(item);
+    const byId = idToIdx.get(item.id);
+    const byKey = keyToIdx.get(key);
+    const idx = byId !== undefined ? byId : byKey;
+    if (idx !== undefined) {
+      out[idx] = { ...out[idx], ...item };
+      idToIdx.set(item.id, idx);
+      keyToIdx.set(key, idx);
+    } else {
+      const nextIdx = out.length;
+      out.push(item);
+      idToIdx.set(item.id, nextIdx);
+      keyToIdx.set(key, nextIdx);
+    }
+  };
+
+  for (const b of baseList) upsert(b);
+  for (const inc of incomingList) upsert(inc);
+  return out;
+}
+
 export const api = {
   getBidangInfo: () => request<{ bidangList: BidangInfo[] }>('/api/auth/bidang-info'),
 
@@ -446,13 +490,18 @@ export const api = {
       pegawai = cachedPegawai;
     }
     const activeUser = getCachedUser();
-    const rawDpa = cachedDpa && cachedDpa.length > 0 ? cachedDpa : res.dpaBelanja || [];
+    const deletedDpaIds = new Set(readJsonStorage<string[]>(DELETED_DPA_KEY, []));
+    const mergedAllDpa = mergeDpaLists(
+      res.dpaBelanja || [],
+      cachedDpa || [],
+      deletedDpaIds
+    );
     const dpaBelanja =
       activeUser && activeUser.role !== 'super_admin'
-        ? rawDpa.filter(
+        ? mergedAllDpa.filter(
             (d) => d.bidangId === activeUser.bidangId || !d.bidangId || d.bidangId === 'all'
           )
-        : rawDpa;
+        : mergedAllDpa;
 
     return {
       ...res,
@@ -594,19 +643,32 @@ export const api = {
       }),
     });
     const activeUser = getCachedUser();
-    const existingCache = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null) || [];
-    if (activeUser && activeUser.role !== 'super_admin') {
-      // Preserve other bidang's DPA items in localStorage while updating ONLY this bidang's slice
-      const otherBidangs = existingCache.filter(
-        (d) => d.bidangId && d.bidangId !== 'all' && d.bidangId !== activeUser.bidangId
-      );
-      const myUpdated = res.dpaBelanja.filter((d) => d.bidangId === activeUser.bidangId);
-      const generals = res.dpaBelanja.filter((d) => !d.bidangId || d.bidangId === 'all');
-      writeJsonStorage(LOCAL_DPA_KEY, [...generals, ...otherBidangs, ...myUpdated]);
-    } else {
-      writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
+    const deletedDpaIds = new Set(readJsonStorage<string[]>(DELETED_DPA_KEY, []));
+    let existingCache = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null) || [];
+
+    if (options?.replaceExisting) {
+      if (activeUser && activeUser.role !== 'super_admin') {
+        existingCache = existingCache.filter((d) => d.bidangId !== activeUser.bidangId);
+      } else if (options.defaultBidangId && options.defaultBidangId !== 'all') {
+        existingCache = existingCache.filter((d) => d.bidangId !== options.defaultBidangId);
+      } else {
+        existingCache = [];
+      }
     }
-    return res;
+
+    // Merge newly generated items (e.g. Kegiatan B) ON TOP OF existing cache (e.g. Kegiatan A)
+    // so Vercel serverless cold starts NEVER erase previously generated activities!
+    const merged = mergeDpaLists(existingCache, res.dpaBelanja || [], deletedDpaIds);
+    writeJsonStorage(LOCAL_DPA_KEY, merged);
+    return {
+      ...res,
+      dpaBelanja:
+        activeUser && activeUser.role !== 'super_admin'
+          ? merged.filter(
+              (d) => d.bidangId === activeUser.bidangId || !d.bidangId || d.bidangId === 'all'
+            )
+          : merged,
+    };
   },
 
   addDpaBelanja: async (payload: Omit<DpaBelanjaItem, 'id'>) => {
@@ -617,22 +679,16 @@ export const api = {
         body: JSON.stringify(payload),
       }
     );
-    const activeUser = getCachedUser();
+    const deletedDpaIds = new Set(readJsonStorage<string[]>(DELETED_DPA_KEY, []));
     const existingCache = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null) || [];
-    if (activeUser && activeUser.role !== 'super_admin') {
-      const otherBidangs = existingCache.filter(
-        (d) => d.bidangId && d.bidangId !== 'all' && d.bidangId !== activeUser.bidangId
-      );
-      const myUpdated = res.dpaBelanja.filter((d) => d.bidangId === activeUser.bidangId);
-      const generals = res.dpaBelanja.filter((d) => !d.bidangId || d.bidangId === 'all');
-      writeJsonStorage(LOCAL_DPA_KEY, [...generals, ...otherBidangs, ...myUpdated]);
-    } else {
-      writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
-    }
-    return res;
+    const merged = mergeDpaLists(existingCache, [res.item, ...(res.dpaBelanja || [])], deletedDpaIds);
+    writeJsonStorage(LOCAL_DPA_KEY, merged);
+    return { ...res, dpaBelanja: merged };
   },
 
   updateDpaBelanja: async (id: string, payload: Partial<DpaBelanjaItem>) => {
+    const deletedDpaIds = new Set(readJsonStorage<string[]>(DELETED_DPA_KEY, []));
+    const existingCache = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null) || [];
     try {
       const res = await request<{ item: DpaBelanjaItem; dpaBelanja: DpaBelanjaItem[] }>(
         `/api/master/dpa/${id}`,
@@ -641,59 +697,34 @@ export const api = {
           body: JSON.stringify(payload),
         }
       );
-      const activeUser = getCachedUser();
-      const existingCache = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null) || [];
-      if (activeUser && activeUser.role !== 'super_admin') {
-        const otherBidangs = existingCache.filter(
-          (d) => d.bidangId && d.bidangId !== 'all' && d.bidangId !== activeUser.bidangId
-        );
-        const myUpdated = res.dpaBelanja.filter((d) => d.bidangId === activeUser.bidangId);
-        const generals = res.dpaBelanja.filter((d) => !d.bidangId || d.bidangId === 'all');
-        writeJsonStorage(LOCAL_DPA_KEY, [...generals, ...otherBidangs, ...myUpdated]);
-      } else {
-        writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
-      }
-      return res;
+      const merged = mergeDpaLists(existingCache, [res.item], deletedDpaIds);
+      writeJsonStorage(LOCAL_DPA_KEY, merged);
+      return { ...res, dpaBelanja: merged };
     } catch (err) {
       if (err instanceof ApiError && err.status !== 404) throw err;
-      const current = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null);
-      if (current) {
-        const next = current.map((x) => (x.id === id ? { ...x, ...payload, id } : x));
-        writeJsonStorage(LOCAL_DPA_KEY, next);
-        return { item: next.find((x) => x.id === id)!, dpaBelanja: next };
-      }
+      const next = existingCache.map((x) => (x.id === id ? { ...x, ...payload, id } : x));
+      writeJsonStorage(LOCAL_DPA_KEY, next);
+      const updated = next.find((x) => x.id === id);
+      if (updated) return { item: updated, dpaBelanja: next };
       throw err;
     }
   },
 
   deleteDpaBelanja: async (id: string) => {
     try {
-      const res = await request<{ ok: boolean; dpaBelanja: DpaBelanjaItem[] }>(
-        `/api/master/dpa/${id}`,
-        { method: 'DELETE' }
-      );
-      const activeUser = getCachedUser();
-      const existingCache = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null) || [];
-      if (activeUser && activeUser.role !== 'super_admin') {
-        const otherBidangs = existingCache.filter(
-          (d) => d.bidangId && d.bidangId !== 'all' && d.bidangId !== activeUser.bidangId
-        );
-        const myUpdated = res.dpaBelanja.filter((d) => d.bidangId === activeUser.bidangId);
-        const generals = res.dpaBelanja.filter((d) => !d.bidangId || d.bidangId === 'all');
-        writeJsonStorage(LOCAL_DPA_KEY, [...generals, ...otherBidangs, ...myUpdated]);
-      } else {
-        writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
-      }
-      return res;
+      await request<{ ok: boolean; dpaBelanja: DpaBelanjaItem[] }>(`/api/master/dpa/${id}`, {
+        method: 'DELETE',
+      });
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) throw err;
-      const current = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null);
-      if (current) {
-        const next = current.filter((x) => x.id !== id);
-        writeJsonStorage(LOCAL_DPA_KEY, next);
-      }
-      return { ok: true };
     }
+    const deletedSet = new Set(readJsonStorage<string[]>(DELETED_DPA_KEY, []));
+    deletedSet.add(id);
+    writeJsonStorage(DELETED_DPA_KEY, Array.from(deletedSet));
+    const current = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null) || [];
+    const next = current.filter((x) => x.id !== id);
+    writeJsonStorage(LOCAL_DPA_KEY, next);
+    return { ok: true, dpaBelanja: next };
   },
 
   getSpjList: async (bidangId?: string) => {

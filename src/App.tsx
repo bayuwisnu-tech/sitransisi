@@ -135,8 +135,8 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  const loadAppData = useCallback(async () => {
-    setLoadingData(true);
+  const loadAppData = useCallback(async (silent = false) => {
+    if (!silent) setLoadingData(true);
     try {
       const [mRes, sRes, lRes, nRes] = await Promise.all([
         api.getMaster(),
@@ -151,7 +151,7 @@ export default function App() {
     } catch (err) {
       console.error(err);
     } finally {
-      setLoadingData(false);
+      if (!silent) setLoadingData(false);
     }
   }, []);
 
@@ -729,7 +729,7 @@ export default function App() {
               setPrefillDate(undefined);
               setView(selectedSpj ? 'dokumen' : 'beranda');
             }}
-            onMasterRefresh={() => loadAppData()}
+            onMasterRefresh={() => loadAppData(true)}
             onSaved={(saved) => {
               setEditingSpj(null);
               setPrefillDate(undefined);
@@ -1152,7 +1152,7 @@ export default function App() {
           <MasterDataView
             user={user}
             master={master}
-            onRefresh={() => loadAppData()}
+            onRefresh={() => loadAppData(true)}
           />
         ) : (
           <div className="space-y-6">

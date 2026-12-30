@@ -1077,12 +1077,17 @@ export async function handleApiRequest(req, res) {
         // Akun bidang dipaksa masuk ke bidangId miliknya sendiri (tidak bisa generate untuk bidang lain)
         const bidangId = forcedBidang || raw.bidangId || body.defaultBidangId || 'all';
 
-        const existingIdx = db.dpaBelanja.findIndex(
-          (x) =>
-            (x.bidangId || 'all') === bidangId &&
+        const normSubKey = (kodeSubKegiatan || subKegiatan || '').toLowerCase().replace(/\s+/g, '');
+        const existingIdx = db.dpaBelanja.findIndex((x) => {
+          const xBidang = x.bidangId || 'all';
+          const xSubKey = String(x.kodeSubKegiatan || x.subKegiatan || '')
+            .toLowerCase()
+            .replace(/\s+/g, '');
+          const sameKode =
             kodeRekening &&
-            x.kodeRekening.replace(/\s+/g, '') === kodeRekening.replace(/\s+/g, '')
-        );
+            x.kodeRekening.replace(/\s+/g, '') === kodeRekening.replace(/\s+/g, '');
+          return xBidang === bidangId && sameKode && xSubKey === normSubKey;
+        });
         if (existingIdx > -1) {
           db.dpaBelanja[existingIdx] = {
             ...db.dpaBelanja[existingIdx],

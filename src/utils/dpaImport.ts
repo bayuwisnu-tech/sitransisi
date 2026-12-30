@@ -352,10 +352,13 @@ export function parseDpaFromLines(
 
   flushActive();
 
-  // Deduplicate by kodeRekening (keep richest uraian & highest pagu)
+  // Deduplicate by (subKegiatan + kodeRekening) so multiple Kegiatan/Sub Kegiatan with the same rekening stay distinct
   const dedup = new Map<string, ParsedDpaRow>();
   for (const row of results) {
-    const key = row.kodeRekening.toLowerCase();
+    const subKey = String(row.kodeSubKegiatan || row.subKegiatan || '')
+      .toLowerCase()
+      .replace(/\s+/g, '');
+    const key = `${subKey}::${row.kodeRekening.toLowerCase()}`;
     const prev = dedup.get(key);
     if (!prev) {
       dedup.set(key, row);
@@ -517,7 +520,10 @@ export async function parseDpaFromExcel(
 
   const seen = new Map<string, ParsedDpaRow>();
   for (const r of results) {
-    const key = r.kodeRekening.toLowerCase();
+    const subKey = String(r.kodeSubKegiatan || r.subKegiatan || '')
+      .toLowerCase()
+      .replace(/\s+/g, '');
+    const key = `${subKey}::${r.kodeRekening.toLowerCase()}`;
     if (!seen.has(key)) seen.set(key, r);
   }
   return Array.from(seen.values());

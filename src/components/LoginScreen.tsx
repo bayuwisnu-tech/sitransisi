@@ -273,46 +273,36 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           </div>
 
           <form onSubmit={handleSubmit} className="soft-card rounded-3xl p-6 space-y-4">
-            {/* Filter Tahun Anggaran (Otomatis bertambah tiap ganti tahun) */}
+            {/* Filter Tahun Anggaran (Sistem Dropdown List — Otomatis bertambah tiap ganti tahun) */}
             <div>
               <div className="flex items-center justify-between gap-2 mb-1.5">
-                <label className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+                <label
+                  htmlFor="login-tahun-anggaran"
+                  className="text-xs font-bold text-slate-600 flex items-center gap-1.5"
+                >
                   <Calendar className="w-3.5 h-3.5 text-[#0F8B8D]" /> Tahun Anggaran
                 </label>
                 <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#EBFBF9] text-[#0F8B8D]">
                   {selectedYear === currentYear ? 'Tahun Berjalan' : `Arsip TA ${selectedYear}`}
                 </span>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {availableYears.map((yr) => {
-                  const isSel = selectedYear === yr;
-                  return (
-                    <button
-                      key={yr}
-                      type="button"
-                      onClick={() => setSelectedYear(yr)}
-                      className={`soft-pill px-4 py-2 rounded-2xl text-xs font-extrabold border cursor-pointer flex items-center gap-1.5 ${
-                        isSel
-                          ? 'bg-[#0F8B8D] text-white border-[#0F8B8D] shadow-[0_6px_16px_rgba(15,139,141,0.28)]'
-                          : 'bg-[#EFF5FC] text-[#1E293B] border-[#B4CCE6] hover:border-[#0F8B8D]'
-                      }`}
-                    >
-                      <span>TA {yr}</span>
-                      {yr === currentYear && (
-                        <span
-                          className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${
-                            isSel ? 'bg-white/25 text-white' : 'bg-[#EAF6FF] text-[#1C7ED6]'
-                          }`}
-                        >
-                          Sekarang
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+              <div className="relative">
+                <Calendar className="w-4 h-4 text-[#0F8B8D] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <select
+                  id="login-tahun-anggaran"
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(Number(e.target.value))}
+                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-[#EFF5FC] border-[1.5px] border-[#B4CCE6] focus:bg-white focus:border-[#0F8B8D] focus:ring-4 focus:ring-[#0F8B8D]/15 focus:outline-none text-sm font-extrabold text-[#0F172A] cursor-pointer transition"
+                >
+                  {availableYears.map((yr) => (
+                    <option key={yr} value={yr} className="font-bold text-[#0F172A]">
+                      TA {yr} {yr === currentYear ? '(Tahun Berjalan / Terbaru)' : '(Arsip)'}
+                    </option>
+                  ))}
+                </select>
               </div>
               <p className="text-[11px] font-medium text-slate-500 mt-1.5">
-                Tahun otomatis bertambah saat pergantian tahun. Data tahun sebelumnya tetap aman &amp; bisa dicek kembali kapan saja.
+                Otomatis bertambah di daftar saat pergantian tahun &amp; bisa ganti tahun kapan saja tanpa logout.
               </p>
             </div>
 

@@ -763,10 +763,13 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right Action + Tahun Anggaran Switcher + Avatar + Logout */}
-          <div className="flex items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#EBFBF9] border border-[#8EE6E4] text-[#0F8B8D]">
-              <Calendar className="w-3.5 h-3.5 shrink-0" />
+          {/* Right Tahun Anggaran Switcher (ganti tahun tanpa logout) + Avatar + Logout */}
+          <div className="flex items-center gap-2.5">
+            <div
+              title="Ganti Tahun Anggaran tanpa logout"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#EBFBF9] border-[1.5px] border-[#8EE6E4] text-[#0F8B8D] shadow-xs"
+            >
+              <Calendar className="w-4 h-4 shrink-0" />
               <select
                 aria-label="Pilih Tahun Anggaran"
                 value={activeYear}
@@ -774,20 +777,12 @@ export default function App() {
                 className="bg-transparent text-xs font-extrabold text-[#0F8B8D] focus:outline-none cursor-pointer pr-1"
               >
                 {availableYears.map((yr) => (
-                  <option key={yr} value={yr} className="text-[#1E293B]">
-                    TA {yr}
+                  <option key={yr} value={yr} className="text-[#0F172A] font-bold">
+                    TA {yr} {yr === realtimeNow.getFullYear() ? '(Sekarang)' : '(Arsip)'}
                   </option>
                 ))}
               </select>
             </div>
-            <button
-              type="button"
-              onClick={() => openCreatePage()}
-              className="soft-pill hidden sm:inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs shadow-[0_8px_20px_rgba(79,182,248,0.32)] cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              Buat SPJ Baru
-            </button>
             <UserAvatar kode={user.bidangKode} color={avatarColor} />
             <button
               type="button"

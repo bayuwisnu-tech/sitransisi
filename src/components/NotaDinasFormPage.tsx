@@ -374,9 +374,10 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
 
   const dpaOptions = useMemo<DpaBelanjaItem[]>(() => {
     const all = master.dpaBelanja || [];
-    return all.filter(
-      (d) => !d.bidangId || d.bidangId === 'all' || d.bidangId === bidangId
-    );
+    const own = all.filter((d) => d.bidangId === bidangId);
+    // Jika bidang sudah generate DPA SIPD sendiri, tampilkan DPA bidang tersebut sebagai prioritas utama
+    if (own.length > 0) return own;
+    return all.filter((d) => !d.bidangId || d.bidangId === 'all');
   }, [master.dpaBelanja, bidangId]);
 
   const buildInitialTwoRows = (options: DpaBelanjaItem[], defaultKode: string, mek: MekanismePencairan): NotaDinasItem[] => {

@@ -440,12 +440,19 @@ export const api = {
     const cachedPejabat = readJsonStorage<PejabatPenandatangan[] | null>(LOCAL_PEJABAT_KEY, null);
     const cachedInstansi = readJsonStorage<InstansiConfig | null>(LOCAL_INSTANSI_KEY, null);
 
-    // Merge server & locally persisted Admin Utama updates seamlessly
+    // Merge server & locally persisted updates seamlessly while respecting per-bidang DPA isolation
     let pegawai = res.pegawai;
     if (cachedPegawai && cachedPegawai.length > 0) {
       pegawai = cachedPegawai;
     }
-    const dpaBelanja = cachedDpa && cachedDpa.length > 0 ? cachedDpa : res.dpaBelanja || [];
+    const activeUser = getCachedUser();
+    const rawDpa = cachedDpa && cachedDpa.length > 0 ? cachedDpa : res.dpaBelanja || [];
+    const dpaBelanja =
+      activeUser && activeUser.role !== 'super_admin'
+        ? rawDpa.filter(
+            (d) => d.bidangId === activeUser.bidangId || !d.bidangId || d.bidangId === 'all'
+          )
+        : rawDpa;
 
     return {
       ...res,
@@ -586,7 +593,19 @@ export const api = {
         replaceExisting: Boolean(options?.replaceExisting),
       }),
     });
-    writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
+    const activeUser = getCachedUser();
+    const existingCache = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null) || [];
+    if (activeUser && activeUser.role !== 'super_admin') {
+      // Preserve other bidang's DPA items in localStorage while updating ONLY this bidang's slice
+      const otherBidangs = existingCache.filter(
+        (d) => d.bidangId && d.bidangId !== 'all' && d.bidangId !== activeUser.bidangId
+      );
+      const myUpdated = res.dpaBelanja.filter((d) => d.bidangId === activeUser.bidangId);
+      const generals = res.dpaBelanja.filter((d) => !d.bidangId || d.bidangId === 'all');
+      writeJsonStorage(LOCAL_DPA_KEY, [...generals, ...otherBidangs, ...myUpdated]);
+    } else {
+      writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
+    }
     return res;
   },
 
@@ -598,7 +617,18 @@ export const api = {
         body: JSON.stringify(payload),
       }
     );
-    writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
+    const activeUser = getCachedUser();
+    const existingCache = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null) || [];
+    if (activeUser && activeUser.role !== 'super_admin') {
+      const otherBidangs = existingCache.filter(
+        (d) => d.bidangId && d.bidangId !== 'all' && d.bidangId !== activeUser.bidangId
+      );
+      const myUpdated = res.dpaBelanja.filter((d) => d.bidangId === activeUser.bidangId);
+      const generals = res.dpaBelanja.filter((d) => !d.bidangId || d.bidangId === 'all');
+      writeJsonStorage(LOCAL_DPA_KEY, [...generals, ...otherBidangs, ...myUpdated]);
+    } else {
+      writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
+    }
     return res;
   },
 
@@ -611,7 +641,18 @@ export const api = {
           body: JSON.stringify(payload),
         }
       );
-      writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
+      const activeUser = getCachedUser();
+      const existingCache = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null) || [];
+      if (activeUser && activeUser.role !== 'super_admin') {
+        const otherBidangs = existingCache.filter(
+          (d) => d.bidangId && d.bidangId !== 'all' && d.bidangId !== activeUser.bidangId
+        );
+        const myUpdated = res.dpaBelanja.filter((d) => d.bidangId === activeUser.bidangId);
+        const generals = res.dpaBelanja.filter((d) => !d.bidangId || d.bidangId === 'all');
+        writeJsonStorage(LOCAL_DPA_KEY, [...generals, ...otherBidangs, ...myUpdated]);
+      } else {
+        writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
+      }
       return res;
     } catch (err) {
       if (err instanceof ApiError && err.status !== 404) throw err;
@@ -631,9 +672,21 @@ export const api = {
         `/api/master/dpa/${id}`,
         { method: 'DELETE' }
       );
-      writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
+      const activeUser = getCachedUser();
+      const existingCache = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null) || [];
+      if (activeUser && activeUser.role !== 'super_admin') {
+        const otherBidangs = existingCache.filter(
+          (d) => d.bidangId && d.bidangId !== 'all' && d.bidangId !== activeUser.bidangId
+        );
+        const myUpdated = res.dpaBelanja.filter((d) => d.bidangId === activeUser.bidangId);
+        const generals = res.dpaBelanja.filter((d) => !d.bidangId || d.bidangId === 'all');
+        writeJsonStorage(LOCAL_DPA_KEY, [...generals, ...otherBidangs, ...myUpdated]);
+      } else {
+        writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
+      }
       return res;
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403) throw err;
       const current = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null);
       if (current) {
         const next = current.filter((x) => x.id !== id);

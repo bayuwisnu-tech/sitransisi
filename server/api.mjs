@@ -1008,25 +1008,39 @@ export async function handleApiRequest(req, res) {
   }
 
   if (pathname === '/api/master' && method === 'GET') {
-    // Return all pegawai so any bidang creating an SPT can search all Dishub personnel
+    const allDpa =
+      Array.isArray(db.dpaBelanja) && db.dpaBelanja.length > 0
+        ? db.dpaBelanja
+        : DEFAULT_DPA_BELANJA;
+    const visibleDpa =
+      sessionUser.role === 'super_admin'
+        ? allDpa
+        : allDpa.filter(
+            (d) => d.bidangId === sessionUser.bidangId || !d.bidangId || d.bidangId === 'all'
+          );
+    // Return all pegawai as General Data so any bidang creating an SPT can search all Dishub personnel
     sendJson(res, 200, {
       bidangList: BIDANG_LIST,
       instansi: db.instansi,
       pejabatPenandatangan: db.pejabatPenandatangan,
       pegawai: db.pegawai,
-      dpaBelanja: Array.isArray(db.dpaBelanja) && db.dpaBelanja.length > 0 ? db.dpaBelanja : DEFAULT_DPA_BELANJA,
+      dpaBelanja: visibleDpa,
       dasarSuratPerBidang: db.dasarSuratPerBidang,
       allPegawaiCount: db.pegawai.length,
     });
     return true;
   }
 
-  // ==================== DPA SIPD MASTER ENDPOINTS (ADMIN UTAMA ONLY) ====================
+  // ==================== DPA SIPD MASTER ENDPOINTS (ADMIN UTAMA & PER-BIDANG TERISOLASI) ====================
+  const getVisibleDpaForUser = () => {
+    const allDpa = Array.isArray(db.dpaBelanja) ? db.dpaBelanja : DEFAULT_DPA_BELANJA;
+    if (sessionUser.role === 'super_admin') return allDpa;
+    return allDpa.filter(
+      (d) => d.bidangId === sessionUser.bidangId || !d.bidangId || d.bidangId === 'all'
+    );
+  };
+
   if (pathname === '/api/master/dpa/bulk' && method === 'POST') {
-    if (sessionUser.role !== 'super_admin') {
-      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat meng-generate/import data DPA SIPD.' });
-      return true;
-    }
     try {
       const body = await readBody(req);
       const list = Array.isArray(body.items) ? body.items : [];
@@ -1035,9 +1049,21 @@ export async function handleApiRequest(req, res) {
         return true;
       }
       if (!Array.isArray(db.dpaBelanja)) db.dpaBelanja = [...DEFAULT_DPA_BELANJA];
+
+      const isSuperAdminUser = sessionUser.role === 'super_admin';
+      const forcedBidang = isSuperAdminUser ? null : sessionUser.bidangId;
+
       if (body.replaceExisting) {
-        db.dpaBelanja = [];
+        if (forcedBidang) {
+          // Akun bidang HANYA boleh mengganti DPA milik bidangnya sendiri
+          db.dpaBelanja = db.dpaBelanja.filter((x) => x.bidangId !== forcedBidang);
+        } else if (body.defaultBidangId && body.defaultBidangId !== 'all') {
+          db.dpaBelanja = db.dpaBelanja.filter((x) => x.bidangId !== body.defaultBidangId);
+        } else {
+          db.dpaBelanja = [];
+        }
       }
+
       let addedCount = 0;
       let updatedCount = 0;
       for (const raw of list) {
@@ -1048,16 +1074,14 @@ export async function handleApiRequest(req, res) {
         const subKegiatan = String(raw.subKegiatan || '').trim();
         const kodeSubKegiatan = String(raw.kodeSubKegiatan || '').trim();
         const pagu = Number(raw.pagu) || 0;
-        const bidangId = raw.bidangId || body.defaultBidangId || 'all';
+        // Akun bidang dipaksa masuk ke bidangId miliknya sendiri (tidak bisa generate untuk bidang lain)
+        const bidangId = forcedBidang || raw.bidangId || body.defaultBidangId || 'all';
 
         const existingIdx = db.dpaBelanja.findIndex(
           (x) =>
-            (kodeRekening &&
-              x.kodeRekening.replace(/\s+/g, '') === kodeRekening.replace(/\s+/g, '') &&
-              x.uraianRincian.toLowerCase() === uraianRincian.toLowerCase()) ||
-            (kodeRekening &&
-              !raw.uraianRincian &&
-              x.kodeRekening.replace(/\s+/g, '') === kodeRekening.replace(/\s+/g, ''))
+            (x.bidangId || 'all') === bidangId &&
+            kodeRekening &&
+            x.kodeRekening.replace(/\s+/g, '') === kodeRekening.replace(/\s+/g, '')
         );
         if (existingIdx > -1) {
           db.dpaBelanja[existingIdx] = {
@@ -1086,7 +1110,7 @@ export async function handleApiRequest(req, res) {
         }
       }
       saveDb(db);
-      sendJson(res, 201, { addedCount, updatedCount, dpaBelanja: db.dpaBelanja });
+      sendJson(res, 201, { addedCount, updatedCount, dpaBelanja: getVisibleDpaForUser() });
       return true;
     } catch (err) {
       sendJson(res, 400, { error: err.message });
@@ -1095,10 +1119,6 @@ export async function handleApiRequest(req, res) {
   }
 
   if (pathname === '/api/master/dpa' && method === 'POST') {
-    if (sessionUser.role !== 'super_admin') {
-      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat menambah data DPA SIPD.' });
-      return true;
-    }
     try {
       const body = await readBody(req);
       const kodeRekening = String(body.kodeRekening || '').trim();
@@ -1108,6 +1128,10 @@ export async function handleApiRequest(req, res) {
         return true;
       }
       if (!Array.isArray(db.dpaBelanja)) db.dpaBelanja = [...DEFAULT_DPA_BELANJA];
+      const targetBidang =
+        sessionUser.role === 'super_admin'
+          ? body.bidangId || 'all'
+          : sessionUser.bidangId;
       const item = {
         id: `dpa-${crypto.randomUUID().slice(0, 8)}`,
         kodeRekening,
@@ -1116,11 +1140,11 @@ export async function handleApiRequest(req, res) {
         subKegiatan: String(body.subKegiatan || '').trim(),
         kodeSubKegiatan: String(body.kodeSubKegiatan || '').trim(),
         pagu: Number(body.pagu) || 0,
-        bidangId: body.bidangId || 'all',
+        bidangId: targetBidang,
       };
       db.dpaBelanja.push(item);
       saveDb(db);
-      sendJson(res, 201, { item, dpaBelanja: db.dpaBelanja });
+      sendJson(res, 201, { item, dpaBelanja: getVisibleDpaForUser() });
       return true;
     } catch (err) {
       sendJson(res, 400, { error: err.message });
@@ -1129,10 +1153,6 @@ export async function handleApiRequest(req, res) {
   }
 
   if (pathname.startsWith('/api/master/dpa/') && method === 'PUT') {
-    if (sessionUser.role !== 'super_admin') {
-      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat mengubah data DPA SIPD.' });
-      return true;
-    }
     const id = pathname.replace('/api/master/dpa/', '');
     if (!Array.isArray(db.dpaBelanja)) db.dpaBelanja = [...DEFAULT_DPA_BELANJA];
     const idx = db.dpaBelanja.findIndex((x) => x.id === id);
@@ -1140,11 +1160,22 @@ export async function handleApiRequest(req, res) {
       sendJson(res, 404, { error: 'Data DPA tidak ditemukan.' });
       return true;
     }
+    const existing = db.dpaBelanja[idx];
+    if (sessionUser.role !== 'super_admin' && existing.bidangId !== sessionUser.bidangId) {
+      sendJson(res, 403, {
+        error: `Akses ditolak! Anda hanya dapat mengubah DPA SIPD milik ${sessionUser.bidangNama}.`,
+      });
+      return true;
+    }
     try {
       const body = await readBody(req);
-      db.dpaBelanja[idx] = { ...db.dpaBelanja[idx], ...body, id };
+      const nextBidang =
+        sessionUser.role === 'super_admin'
+          ? body.bidangId ?? existing.bidangId
+          : sessionUser.bidangId;
+      db.dpaBelanja[idx] = { ...existing, ...body, bidangId: nextBidang, id };
       saveDb(db);
-      sendJson(res, 200, { item: db.dpaBelanja[idx], dpaBelanja: db.dpaBelanja });
+      sendJson(res, 200, { item: db.dpaBelanja[idx], dpaBelanja: getVisibleDpaForUser() });
       return true;
     } catch (err) {
       sendJson(res, 400, { error: err.message });
@@ -1153,10 +1184,6 @@ export async function handleApiRequest(req, res) {
   }
 
   if (pathname.startsWith('/api/master/dpa/') && method === 'DELETE') {
-    if (sessionUser.role !== 'super_admin') {
-      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat menghapus data DPA SIPD.' });
-      return true;
-    }
     const id = pathname.replace('/api/master/dpa/', '');
     if (!Array.isArray(db.dpaBelanja)) db.dpaBelanja = [...DEFAULT_DPA_BELANJA];
     const idx = db.dpaBelanja.findIndex((x) => x.id === id);
@@ -1164,9 +1191,16 @@ export async function handleApiRequest(req, res) {
       sendJson(res, 404, { error: 'Data DPA tidak ditemukan.' });
       return true;
     }
+    const existing = db.dpaBelanja[idx];
+    if (sessionUser.role !== 'super_admin' && existing.bidangId !== sessionUser.bidangId) {
+      sendJson(res, 403, {
+        error: `Akses ditolak! Anda hanya dapat menghapus DPA SIPD milik ${sessionUser.bidangNama}.`,
+      });
+      return true;
+    }
     db.dpaBelanja.splice(idx, 1);
     saveDb(db);
-    sendJson(res, 200, { ok: true, dpaBelanja: db.dpaBelanja });
+    sendJson(res, 200, { ok: true, dpaBelanja: getVisibleDpaForUser() });
     return true;
   }
 

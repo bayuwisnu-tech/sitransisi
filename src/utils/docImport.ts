@@ -1,7 +1,11 @@
 import * as XLSX from 'xlsx';
 import mammoth from 'mammoth';
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { BidangId } from '../types';
 import { getTanggalLahirFromNip } from './format';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export interface ParsedPegawaiRow {
   nama: string;
@@ -241,7 +245,146 @@ export function parsePegawaiFromText(rawText: string, defaultBidang: BidangId): 
     return parseMatrixRows(tabularRows, defaultBidang);
   }
 
+  // Pattern 3: NIP-anchored lines (common in DUK / Daftar Pegawai PDFs without delimiters)
+  const PANGKAT_RE =
+    /((?:Pembina\s+Utama(?:\s+(?:Madya|Muda))?|Pembina\s+Tk\.?\s*I|Pembina|Penata\s+Tk\.?\s*I|Penata\s+Muda\s+Tk\.?\s*I|Penata\s+Muda|Penata|Pengatur\s+Tk\.?\s*I|Pengatur\s+Muda\s+Tk\.?\s*I|Pengatur\s+Muda|Pengatur|Juru\s+Tk\.?\s*I|Juru\s+Muda\s+Tk\.?\s*I|Juru\s+Muda|Juru|PPPK(?:\s+Paruh\s+Waktu)?)(?:\s*\(?\s*(?:I{1,3}V?\/[a-e]|Gol\.?\s*[IVX]+|\d+)\s*\)?)?|\([IV]{1,3}\/[a-e]\)|\b(?:IV|III|II|I)\/[a-e]\b)/i;
+
+  const nipAnchored: ParsedPegawaiRow[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const nip = extractNip(line);
+    if (!nip) continue;
+    // Skip signature NIP lines (e.g. "NIP. 1976..." right under "Kepala Dinas" or "Bendahara")
+    const prevLine = i > 0 ? lines[i - 1] : '';
+    if (/^(kepala\s+dinas|sekretaris\s+daerah|asisten|bupati|bendahara|mengetahui|disahkan)/i.test(prevLine)) {
+      continue;
+    }
+
+    const strippedNip = line
+      .replace(/(?:NIP\.?\s*:?\s*)?(\d{8}\s?\d{6}\s?\d\s?\d{3}|\d{18})/i, ' |NIP| ')
+      .trim();
+    const parts = strippedNip.split('|NIP|').map((s) => s.trim());
+    let beforeNip = (parts[0] || '').replace(/^\d+[.)]?\s*/, '').trim();
+    let afterNip = (parts[1] || '').trim();
+
+    // If NIP was on its own line below the name, pull name from previous line
+    if ((!beforeNip || /^nip\.?$/i.test(beforeNip)) && prevLine && !extractNip(prevLine)) {
+      const candidatePrev = prevLine.replace(/^\d+[.)]?\s*/, '').trim();
+      if (candidatePrev.length >= 3 && !/^(no\b|nama\b|daftar\b|pemerintah\b|dinas\b)/i.test(candidatePrev)) {
+        beforeNip = candidatePrev;
+      }
+    }
+
+    if (!beforeNip || beforeNip.length < 2) continue;
+
+    // Extract pangkat from afterNip (or next line if afterNip is empty)
+    let detailStr = afterNip;
+    if (!detailStr && i + 1 < lines.length && !extractNip(lines[i + 1])) {
+      detailStr = lines[i + 1];
+    }
+
+    let pangkat = '-';
+    let jabatan = detailStr;
+    const pMatch = detailStr.match(PANGKAT_RE);
+    if (pMatch) {
+      pangkat = pMatch[0].trim();
+      jabatan = cleanCell(detailStr.replace(pMatch[0], ' ').replace(/^[\s\-–•,;/]+|[\s\-–•,;/]+$/g, ''));
+    }
+    if (!jabatan) jabatan = 'Pelaksana';
+
+    nipAnchored.push({
+      nama: beforeNip.replace(/[\s,;\-]+$/, '').trim(),
+      nip,
+      pangkat,
+      jabatan,
+      tanggalLahir: getTanggalLahirFromNip(nip) || '-',
+      bidangId: inferBidangFromText(jabatan, defaultBidang),
+    });
+  }
+
+  if (nipAnchored.length > 0) return nipAnchored;
+
   return [];
+}
+
+async function parsePegawaiFromPdf(file: File, defaultBidang: BidangId): Promise<ParsedPegawaiRow[]> {
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({
+    data: new Uint8Array(buf),
+    useSystemFonts: true,
+  }).promise;
+
+  const visualLines: string[] = [];
+  const columnMatrix: string[][] = [];
+
+  for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+    const page = await pdf.getPage(pageNum);
+    const textContent = await page.getTextContent();
+
+    type Span = { str: string; x: number; y: number; width: number };
+    const spans: Span[] = [];
+    for (const item of textContent.items as any[]) {
+      const str = typeof item?.str === 'string' ? item.str : '';
+      if (!str.trim()) continue;
+      const x = Array.isArray(item.transform) ? Number(item.transform[4]) || 0 : 0;
+      const y = Array.isArray(item.transform) ? Number(item.transform[5]) || 0 : 0;
+      const width = Number(item.width) || str.length * 4.5;
+      spans.push({ str, x, y, width });
+    }
+
+    spans.sort((a, b) => (Math.abs(b.y - a.y) > 3.5 ? b.y - a.y : a.x - b.x));
+
+    const rows: { y: number; spans: Span[] }[] = [];
+    for (const sp of spans) {
+      const existing = rows.find((r) => Math.abs(r.y - sp.y) <= 3.5);
+      if (existing) existing.spans.push(sp);
+      else rows.push({ y: sp.y, spans: [sp] });
+    }
+
+    for (const row of rows) {
+      row.spans.sort((a, b) => a.x - b.x);
+      const lineStr = cleanCell(row.spans.map((s) => s.str).join(' '));
+      if (lineStr) visualLines.push(lineStr);
+
+      // Reconstruct visual table cells using horizontal gap > 14pt
+      const cells: string[] = [];
+      let curCell = '';
+      let prevRight = -1;
+      for (const sp of row.spans) {
+        if (prevRight >= 0 && sp.x - prevRight > 14) {
+          if (curCell.trim()) cells.push(curCell.trim());
+          curCell = sp.str;
+        } else {
+          curCell = curCell ? `${curCell} ${sp.str}` : sp.str;
+        }
+        prevRight = sp.x + sp.width;
+      }
+      if (curCell.trim()) cells.push(curCell.trim());
+      if (cells.length >= 2) columnMatrix.push(cells);
+    }
+  }
+
+  // 1. Try key-value Surat Tugas / structured text blocks first
+  const joinedText = visualLines.join('\n');
+  const fromKeyValue = parsePegawaiFromText(joinedText, defaultBidang);
+  if (fromKeyValue.length > 0 && visualLines.some((l) => /^N\s*a\s*m\s*a\s*[:\-]/i.test(l))) {
+    return deduplicateParsed(fromKeyValue);
+  }
+
+  // 2. Try column-reconstructed PDF table (e.g. DUK PDF / Daftar Pegawai PDF)
+  if (columnMatrix.length >= 2) {
+    const hasHeader = columnMatrix.slice(0, 15).some((row) =>
+      row.some((c) => /\bnama\b/i.test(c)) &&
+      row.some((c) => /\b(nip|pangkat|gol|jabatan)\b/i.test(c))
+    );
+    if (hasHeader) {
+      const fromTable = parseMatrixRows(columnMatrix, defaultBidang);
+      if (fromTable.length > 0) return deduplicateParsed(fromTable);
+    }
+  }
+
+  // 3. Fallback to NIP-anchored / tabular text parser
+  return deduplicateParsed(fromKeyValue);
 }
 
 export async function parsePegawaiFromFile(
@@ -249,6 +392,11 @@ export async function parsePegawaiFromFile(
   defaultBidang: BidangId
 ): Promise<ParsedPegawaiRow[]> {
   const name = file.name.toLowerCase();
+
+  // PDF (.pdf)
+  if (name.endsWith('.pdf') || file.type === 'application/pdf') {
+    return parsePegawaiFromPdf(file, defaultBidang);
+  }
 
   // Excel or CSV (.xlsx, .xls, .csv)
   if (name.endsWith('.xlsx') || name.endsWith('.xls') || name.endsWith('.csv')) {

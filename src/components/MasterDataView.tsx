@@ -17,9 +17,11 @@ import {
   X,
   Sparkles,
   ClipboardPaste,
+  FileText,
 } from 'lucide-react';
 import type {
   BidangId,
+  DpaBelanjaItem,
   InstansiConfig,
   MasterData,
   Pegawai,
@@ -27,13 +29,24 @@ import type {
   UserSession,
 } from '../types';
 import { api } from '../utils/api';
-import { getTanggalLahirFromNip, resolveTanggalLahir, sortPegawaiByHierarchy } from '../utils/format';
+import {
+  formatRupiah,
+  getTanggalLahirFromNip,
+  resolveTanggalLahir,
+  sortPegawaiByHierarchy,
+} from '../utils/format';
 import {
   downloadPegawaiTemplateXlsx,
   parsePegawaiFromFile,
   parsePegawaiFromText,
   type ParsedPegawaiRow,
 } from '../utils/docImport';
+import {
+  downloadDpaTemplateXlsx,
+  parseDpaFromFile,
+  parseDpaFromText,
+  type ParsedDpaRow,
+} from '../utils/dpaImport';
 
 interface MasterDataViewProps {
   user: UserSession;
@@ -46,7 +59,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
   const canEditMaster = isSuperAdmin;
   const canSwitchDasarBidang = isSuperAdmin || user.role === 'admin_sekretariat';
 
-  const [subTab, setSubTab] = useState<'pegawai' | 'pejabat' | 'dasar' | 'instansi'>(
+  const [subTab, setSubTab] = useState<'pegawai' | 'dpa' | 'pejabat' | 'dasar' | 'instansi'>(
     isSuperAdmin ? 'pegawai' : 'dasar'
   );
   const [toast, setToast] = useState('');
@@ -83,6 +96,23 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
   const [showPasteBox, setShowPasteBox] = useState(false);
   const [pasteText, setPasteText] = useState('');
 
+  // DPA SIPD Importer & Master State
+  const [dpaSearch, setDpaSearch] = useState('');
+  const [dpaBidangFilter, setDpaBidangFilter] = useState<string>('all');
+  const [dpaDefaultBidang, setDpaDefaultBidang] = useState<BidangId | 'all'>('all');
+  const [dpaPreview, setDpaPreview] = useState<ParsedDpaRow[]>([]);
+  const [dpaReplaceAll, setDpaReplaceAll] = useState(false);
+  const [parsingDpa, setParsingDpa] = useState(false);
+  const [showDpaPasteBox, setShowDpaPasteBox] = useState(false);
+  const [dpaPasteText, setDpaPasteText] = useState('');
+  const [dpaKode, setDpaKode] = useState('');
+  const [dpaJenis, setDpaJenis] = useState('');
+  const [dpaUraian, setDpaUraian] = useState('');
+  const [dpaSubKegiatan, setDpaSubKegiatan] = useState('');
+  const [dpaPagu, setDpaPagu] = useState<number>(0);
+  const [dpaBidangInput, setDpaBidangInput] = useState<BidangId | 'all'>('all');
+  const [editingDpa, setEditingDpa] = useState<DpaBelanjaItem | null>(null);
+
   // Pejabat & Instansi editable states
   const [pejabatForm, setPejabatForm] = useState<PejabatPenandatangan[]>(
     master.pejabatPenandatangan
@@ -115,6 +145,143 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
     });
     return sortPegawaiByHierarchy(filtered);
   }, [master.pegawai, pegawaiSearch, pegawaiBidangFilter]);
+
+  const dpaList = master.dpaBelanja || [];
+
+  const filteredDpa = useMemo(() => {
+    const q = dpaSearch.trim().toLowerCase();
+    return dpaList.filter((item) => {
+      if (dpaBidangFilter !== 'all') {
+        const b = item.bidangId || 'all';
+        if (b !== 'all' && b !== dpaBidangFilter) return false;
+      }
+      if (!q) return true;
+      return (
+        item.kodeRekening.toLowerCase().includes(q) ||
+        item.jenisBelanja.toLowerCase().includes(q) ||
+        item.uraianRincian.toLowerCase().includes(q) ||
+        (item.subKegiatan || '').toLowerCase().includes(q)
+      );
+    });
+  }, [dpaList, dpaSearch, dpaBidangFilter]);
+
+  const handleDpaFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setParsingDpa(true);
+    setErrorMsg('');
+    try {
+      const rows = await parseDpaFromFile(file, dpaDefaultBidang);
+      if (rows.length === 0) {
+        setErrorMsg(
+          'Tidak ditemukan kode rekening belanja (5.1.xx.xx.xx.xxxx / 5.2.xx.xx.xx.xxxx) di file tersebut. Pastikan file adalah PDF DPA SIPD berbasis teks (bukan scan gambar), atau gunakan Paste Teks / Template Excel.'
+        );
+      } else {
+        setDpaPreview(rows);
+        notify(
+          `Berhasil mengekstrak ${rows.length} rekening belanja dari "${file.name}". Periksa lalu klik Simpan ke Master DPA SIPD.`
+        );
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal membaca file PDF/Excel DPA SIPD.');
+    } finally {
+      setParsingDpa(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleParseDpaPastedText = () => {
+    if (!dpaPasteText.trim()) return;
+    const rows = parseDpaFromText(dpaPasteText, dpaDefaultBidang);
+    if (rows.length === 0) {
+      setErrorMsg(
+        'Belum terdeteksi kode rekening belanja (5.1.xx.xx.xx.xxxx) dari teks tersebut. Copy langsung dari PDF DPA SIPD atau tabel Excel.'
+      );
+    } else {
+      setDpaPreview(rows);
+      setShowDpaPasteBox(false);
+      setDpaPasteText('');
+      notify(`Berhasil mengekstrak ${rows.length} rekening belanja DPA SIPD dari teks!`);
+    }
+  };
+
+  const handleCommitDpaBulk = async () => {
+    if (dpaPreview.length === 0) return;
+    setSaving(true);
+    setErrorMsg('');
+    try {
+      const res = await api.bulkAddDpaBelanja(dpaPreview, {
+        defaultBidangId: dpaDefaultBidang,
+        replaceExisting: dpaReplaceAll,
+      });
+      setDpaPreview([]);
+      setDpaReplaceAll(false);
+      onRefresh();
+      notify(
+        `Sukses! ${res.addedCount} rekening DPA baru ditambahkan & ${res.updatedCount} diperbarui (Total ${res.dpaBelanja.length} rekening). Kini seluruh bidang cukup pilih Jenis Belanja di Nota Dinas!`
+      );
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal menyimpan data DPA SIPD.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddDpaManual = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dpaKode.trim() || !dpaJenis.trim()) return;
+    setSaving(true);
+    setErrorMsg('');
+    try {
+      await api.addDpaBelanja({
+        kodeRekening: dpaKode.trim(),
+        jenisBelanja: dpaJenis.trim(),
+        uraianRincian: dpaUraian.trim() || dpaJenis.trim(),
+        subKegiatan: dpaSubKegiatan.trim(),
+        pagu: Number(dpaPagu) || 0,
+        bidangId: dpaBidangInput,
+      });
+      setDpaKode('');
+      setDpaJenis('');
+      setDpaUraian('');
+      setDpaSubKegiatan('');
+      setDpaPagu(0);
+      onRefresh();
+      notify('Data belanja DPA SIPD berhasil ditambahkan.');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal menambahkan data DPA.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUpdateDpa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingDpa) return;
+    setSaving(true);
+    setErrorMsg('');
+    try {
+      await api.updateDpaBelanja(editingDpa.id, editingDpa);
+      setEditingDpa(null);
+      onRefresh();
+      notify('Data belanja DPA SIPD berhasil diperbarui.');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal memperbarui data DPA.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteDpa = async (id: string) => {
+    if (!confirm('Hapus rekening belanja ini dari Master DPA SIPD?')) return;
+    try {
+      await api.deleteDpaBelanja(id);
+      onRefresh();
+      notify('Rekening belanja DPA dihapus.');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal menghapus data DPA.');
+    }
+  };
 
   const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -335,6 +502,12 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
             label: `Data Pegawai & Generate Dokumen (${master.pegawai.length})`,
             icon: UserPlus,
             color: '#4FB6F8',
+          },
+          {
+            id: 'dpa',
+            label: `DPA SIPD — Rekening Belanja (${dpaList.length})`,
+            icon: FileText,
+            color: '#0F8B8D',
           },
           {
             id: 'pejabat',
@@ -916,6 +1089,576 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                         onClick={() => handleDeletePegawai(p.id)}
                         className="w-8 h-8 rounded-full bg-[#F4F8FD] text-slate-400 hover:bg-rose-50 hover:text-rose-500 flex items-center justify-center cursor-pointer"
                         title="Hapus Pegawai"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* TAB DPA SIPD — GENERATE DARI PDF DPA SIPD (ADMIN UTAMA)        */}
+      {/* ============================================================== */}
+      {subTab === 'dpa' && (
+        <div className="space-y-5">
+          {canEditMaster ? (
+            <div
+              style={{ borderTopColor: '#0F8B8D' }}
+              className="soft-card rounded-3xl p-6 space-y-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-[#EBFBF9] text-[#0F8B8D] flex items-center justify-center shrink-0">
+                    <FileText className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-extrabold text-base text-[#1E293B]">
+                        Generate Data Jenis Belanja Otomatis dari PDF DPA SIPD
+                      </h3>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#EBFBF9] text-[#0F8B8D] text-[10px] font-bold">
+                        PDF DPA SIPD / EXCEL / CSV
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Upload file <strong>PDF DPA / RKA dari SIPD</strong> (atau Excel/CSV) — sistem akan
+                      otomatis membaca <strong>Kode Rekening</strong>, <strong>Jenis Belanja</strong>,{' '}
+                      <strong>Uraian Rincian</strong>, Sub Kegiatan, dan Pagu. Saat bidang membuat Nota Dinas,
+                      tinggal pilih Jenis Belanja dan Kode Rekening + Uraian terisi otomatis!
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={downloadDpaTemplateXlsx}
+                    className="soft-pill px-3.5 py-2 rounded-full bg-[#F4F8FD] hover:bg-[#EAF6FF] text-[#1C7ED6] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Template Excel DPA
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowDpaPasteBox((v) => !v)}
+                    className="soft-pill px-3.5 py-2 rounded-full bg-[#FFF7E6] hover:bg-[#F6B744] text-[#C27803] hover:text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <ClipboardPaste className="w-3.5 h-3.5" /> Paste Teks DPA SIPD
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-12 gap-3 items-center">
+                <div className="sm:col-span-4">
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                    Peruntukan Bidang (Default)
+                  </label>
+                  <select
+                    value={dpaDefaultBidang}
+                    onChange={(e) => setDpaDefaultBidang(e.target.value as BidangId | 'all')}
+                    className={inputCls}
+                  >
+                    <option value="all">Semua Bidang (Otomatis deteksi dari Sub Kegiatan)</option>
+                    {master.bidangList.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.nama}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-8">
+                  <label className="flex items-center justify-center gap-3 p-4 rounded-2xl border-2 border-dashed border-[#0F8B8D]/50 hover:border-[#0F8B8D] bg-[#F2FCFB] cursor-pointer transition">
+                    <Upload className="w-5 h-5 text-[#0F8B8D]" />
+                    <div className="text-left">
+                      <div className="font-bold text-sm text-[#1E293B]">
+                        {parsingDpa
+                          ? 'Sedang Membaca & Mengekstrak PDF DPA SIPD...'
+                          : 'Pilih File PDF DPA SIPD (.pdf) atau Excel (.xlsx, .xls, .csv)'}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Otomatis mendeteksi Sub Kegiatan &amp; Rekening 5.1.xx.xx.xx.xxxx / 5.2.xx.xx.xx.xxxx
+                      </div>
+                    </div>
+                    <input
+                      type="file"
+                      accept=".pdf,.xlsx,.xls,.csv,.txt"
+                      disabled={parsingDpa}
+                      onChange={handleDpaFileImport}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {showDpaPasteBox && (
+                <div className="p-4 rounded-2xl bg-[#F4F8FD] space-y-2.5 border border-[#C0D5EC]">
+                  <label className="block text-xs font-bold text-slate-600">
+                    Tempel teks dari PDF DPA SIPD atau tabel Excel (Kode Rekening + Jenis Belanja + Uraian):
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={dpaPasteText}
+                    onChange={(e) => setDpaPasteText(e.target.value)}
+                    placeholder={`Contoh copy dari PDF DPA SIPD:\nSub Kegiatan : 2.15.01.2.06.09 Penyelenggaraan Rapat Koordinasi dan Konsultasi SKPD\n5.1.02.04.01.0001 Belanja Perjalanan Dinas Biasa Rp120.000.000,00\n[ # ] Perjalanan Dinas Dalam & Luar Daerah\n5.1.02.02.01.0071 Belanja Lembur Rp45.000.000,00`}
+                    className="w-full p-3.5 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-none focus:border-[#0F8B8D]"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowDpaPasteBox(false)}
+                      className="px-4 py-2 rounded-full text-xs font-bold text-slate-500 cursor-pointer"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleParseDpaPastedText}
+                      className="soft-pill px-5 py-2 rounded-full bg-[#0F8B8D] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" /> Generate dari Teks DPA
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {dpaPreview.length > 0 && (
+                <div className="p-4 rounded-2xl bg-[#F2FCFB] border border-[#0F8B8D]/40 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="font-extrabold text-sm text-[#1E293B]">
+                        Hasil Ekstraksi DPA SIPD ({dpaPreview.length} Jenis Belanja) — Bisa Diedit Sebelum Disimpan:
+                      </div>
+                      <label className="inline-flex items-center gap-2 mt-1 text-xs font-semibold text-slate-600 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={dpaReplaceAll}
+                          onChange={(e) => setDpaReplaceAll(e.target.checked)}
+                          className="rounded accent-[#0F8B8D]"
+                        />
+                        Ganti seluruh data DPA lama dengan hasil PDF ini (kosongkan centang untuk tambah/perbarui saja)
+                      </label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setDpaPreview([])}
+                        className="px-3.5 py-1.5 rounded-full bg-white text-slate-500 text-xs font-bold cursor-pointer border border-slate-200"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={handleCommitDpaBulk}
+                        className="soft-pill px-5 py-2 rounded-full bg-[#0F8B8D] hover:bg-[#0B7375] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        {saving
+                          ? 'Menyimpan...'
+                          : `Simpan ${dpaPreview.length} Rekening DPA ke Database`}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="text-left text-slate-500 border-b border-slate-200">
+                          <th className="py-2 pr-2 w-52">Kode Rekening</th>
+                          <th className="py-2 pr-2 w-56">Jenis Belanja</th>
+                          <th className="py-2 pr-2">Uraian Rincian</th>
+                          <th className="py-2 pr-2 w-32">Bidang</th>
+                          <th className="py-2 w-8" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200/70">
+                        {dpaPreview.map((row, idx) => (
+                          <tr key={idx}>
+                            <td className="py-1.5 pr-2">
+                              <input
+                                type="text"
+                                value={row.kodeRekening}
+                                onChange={(e) =>
+                                  setDpaPreview((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, kodeRekening: e.target.value } : r
+                                    )
+                                  )
+                                }
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-mono text-[11px] font-bold"
+                              />
+                            </td>
+                            <td className="py-1.5 pr-2">
+                              <input
+                                type="text"
+                                value={row.jenisBelanja}
+                                onChange={(e) =>
+                                  setDpaPreview((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, jenisBelanja: e.target.value } : r
+                                    )
+                                  )
+                                }
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold"
+                              />
+                            </td>
+                            <td className="py-1.5 pr-2">
+                              <input
+                                type="text"
+                                value={row.uraianRincian}
+                                onChange={(e) =>
+                                  setDpaPreview((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, uraianRincian: e.target.value } : r
+                                    )
+                                  )
+                                }
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
+                              />
+                            </td>
+                            <td className="py-1.5 pr-2">
+                              <select
+                                value={row.bidangId || 'all'}
+                                onChange={(e) =>
+                                  setDpaPreview((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx
+                                        ? { ...r, bidangId: e.target.value as BidangId | 'all' }
+                                        : r
+                                    )
+                                  )
+                                }
+                                className="w-full px-2 py-1.5 rounded-lg bg-white border border-slate-200 font-semibold"
+                              >
+                                <option value="all">Semua</option>
+                                {master.bidangList.map((b) => (
+                                  <option key={b.id} value={b.id}>
+                                    {b.singkatan}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                            <td className="py-1.5 text-center">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDpaPreview((prev) => prev.filter((_, i) => i !== idx))
+                                }
+                                className="text-rose-400 hover:text-rose-600 cursor-pointer"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="p-4 rounded-2xl bg-[#EAF6FF] text-xs font-bold text-[#1C7ED6] flex items-center gap-2">
+              <Lock className="w-4 h-4 shrink-0" />
+              Mode Lihat Saja — Generate PDF DPA SIPD dan pengelolaan daftar rekening belanja hanya dapat dilakukan oleh <strong>Admin Utama</strong> (@admin). Bidang dapat langsung memilih Jenis Belanja ini saat membuat Nota Dinas.
+            </div>
+          )}
+
+          {/* Manual Single Add DPA Form (Admin Utama ONLY) */}
+          {canEditMaster && (
+            <form
+              onSubmit={handleAddDpaManual}
+              style={{ borderTopColor: '#4FB6F8' }}
+              className="soft-card rounded-3xl p-6 space-y-4"
+            >
+              <div className="font-extrabold text-base text-[#1E293B]">
+                Tambah Rekening Belanja DPA Manual
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <input
+                  type="text"
+                  required
+                  value={dpaKode}
+                  onChange={(e) => setDpaKode(e.target.value)}
+                  placeholder="Kode Rekening (misal: 2.15.01.2.06.09.5.1.02.04.01.0001)"
+                  className={inputCls}
+                />
+                <input
+                  type="text"
+                  required
+                  value={dpaJenis}
+                  onChange={(e) => setDpaJenis(e.target.value)}
+                  placeholder="Jenis Belanja (misal: Belanja Perjalanan Dinas)"
+                  className={inputCls}
+                />
+                <input
+                  type="text"
+                  value={dpaUraian}
+                  onChange={(e) => setDpaUraian(e.target.value)}
+                  placeholder="Uraian Rincian Otomatis"
+                  className={inputCls}
+                />
+                <input
+                  type="text"
+                  value={dpaSubKegiatan}
+                  onChange={(e) => setDpaSubKegiatan(e.target.value)}
+                  placeholder="Sub Kegiatan (opsional)"
+                  className={inputCls}
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={dpaBidangInput}
+                    onChange={(e) => setDpaBidangInput(e.target.value as BidangId | 'all')}
+                    className="px-4 py-2 rounded-full bg-[#EFF5FC] border border-[#C0D5EC] text-xs font-bold text-[#1E293B]"
+                  >
+                    <option value="all">Semua Bidang</option>
+                    {master.bidangList.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.nama}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={dpaPagu || ''}
+                    onChange={(e) => setDpaPagu(Number(e.target.value) || 0)}
+                    placeholder="Pagu Anggaran Rp (opsional)"
+                    className="w-52 px-4 py-2 rounded-full bg-[#EFF5FC] border border-[#C0D5EC] text-xs font-bold text-[#1E293B]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="soft-pill px-5 py-2.5 rounded-full bg-[#0F8B8D] hover:bg-[#0B7375] text-white font-bold text-xs shadow-sm cursor-pointer"
+                >
+                  + Simpan Rekening DPA
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Inline Edit DPA Card */}
+          {editingDpa && canEditMaster && (
+            <form
+              onSubmit={handleUpdateDpa}
+              className="soft-card rounded-3xl p-5 border-2 border-[#0F8B8D] space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <div className="font-extrabold text-sm text-[#1E293B]">
+                  Edit Rekening DPA: {editingDpa.jenisBelanja}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingDpa(null)}
+                  className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  required
+                  value={editingDpa.kodeRekening}
+                  onChange={(e) =>
+                    setEditingDpa({ ...editingDpa, kodeRekening: e.target.value })
+                  }
+                  placeholder="Kode Rekening"
+                  className={inputCls}
+                />
+                <input
+                  type="text"
+                  required
+                  value={editingDpa.jenisBelanja}
+                  onChange={(e) =>
+                    setEditingDpa({ ...editingDpa, jenisBelanja: e.target.value })
+                  }
+                  placeholder="Jenis Belanja"
+                  className={inputCls}
+                />
+                <input
+                  type="text"
+                  value={editingDpa.uraianRincian}
+                  onChange={(e) =>
+                    setEditingDpa({ ...editingDpa, uraianRincian: e.target.value })
+                  }
+                  placeholder="Uraian Rincian"
+                  className={inputCls}
+                />
+                <input
+                  type="text"
+                  value={editingDpa.subKegiatan || ''}
+                  onChange={(e) =>
+                    setEditingDpa({ ...editingDpa, subKegiatan: e.target.value })
+                  }
+                  placeholder="Sub Kegiatan"
+                  className={inputCls}
+                />
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={editingDpa.pagu || 0}
+                  onChange={(e) =>
+                    setEditingDpa({ ...editingDpa, pagu: Number(e.target.value) || 0 })
+                  }
+                  placeholder="Pagu (Rp)"
+                  className={inputCls}
+                />
+                <select
+                  value={editingDpa.bidangId || 'all'}
+                  onChange={(e) =>
+                    setEditingDpa({
+                      ...editingDpa,
+                      bidangId: e.target.value as BidangId | 'all',
+                    })
+                  }
+                  className={inputCls}
+                >
+                  <option value="all">Semua Bidang</option>
+                  {master.bidangList.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.nama}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingDpa(null)}
+                  className="px-4 py-2 rounded-full text-xs font-bold text-slate-500 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="soft-pill px-5 py-2 rounded-full bg-[#0F8B8D] text-white font-bold text-xs cursor-pointer"
+                >
+                  Simpan Perubahan
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Search & Filter DPA List */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="relative flex-1 min-w-[240px] max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={dpaSearch}
+                onChange={(e) => setDpaSearch(e.target.value)}
+                placeholder="Cari kode rekening, jenis belanja, atau uraian DPA..."
+                className="w-full pl-11 pr-4 py-2.5 rounded-full bg-white shadow-sm border border-[#C0D5EC] text-xs sm:text-sm font-medium focus:outline-none focus:border-[#0F8B8D]"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setDpaBidangFilter('all')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                  dpaBidangFilter === 'all'
+                    ? 'bg-[#1E293B] text-white'
+                    : 'bg-white text-slate-600 border border-[#C0D5EC]'
+                }`}
+              >
+                Semua ({dpaList.length})
+              </button>
+              {master.bidangList.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => setDpaBidangFilter(b.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                    dpaBidangFilter === b.id
+                      ? 'bg-[#0F8B8D] text-white'
+                      : 'bg-white text-slate-600 border border-[#C0D5EC]'
+                  }`}
+                >
+                  {b.singkatan}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* DPA Catalog Cards */}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {filteredDpa.map((item) => {
+              const b =
+                item.bidangId && item.bidangId !== 'all'
+                  ? master.bidangList.find((x) => x.id === item.bidangId)
+                  : null;
+              const t = b ? getBidangCardTheme(b.id) : {
+                list: '#0F8B8D',
+                border: '#A4E5E3',
+                pillBg: '#EBFBF9',
+                pillText: '#0F8B8D',
+                tint: 'linear-gradient(160deg, #FFFFFF 0%, #F1FCFB 100%)',
+              };
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    background: t.tint,
+                    borderColor: t.border,
+                    borderTopColor: t.list,
+                    borderLeftColor: t.list,
+                  }}
+                  className="soft-card soft-card-hover rounded-3xl p-4 border-l-4 flex items-start justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="font-mono text-[11px] font-bold text-[#0F8B8D] break-all">
+                      {item.kodeRekening}
+                    </div>
+                    <div className="font-extrabold text-sm text-[#1E293B] mt-1">
+                      {item.jenisBelanja}
+                    </div>
+                    <div className="text-xs text-slate-500 mt-0.5 leading-snug">
+                      {item.uraianRincian}
+                    </div>
+                    {item.subKegiatan && (
+                      <div className="text-[11px] text-slate-400 mt-1 line-clamp-2">
+                        Sub Keg: {item.subKegiatan}
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                      <span
+                        className="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full"
+                        style={{ backgroundColor: t.pillBg, color: t.pillText }}
+                      >
+                        {b ? b.nama : 'Semua Bidang'}
+                      </span>
+                      {item.pagu && item.pagu > 0 ? (
+                        <span className="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                          Pagu: {formatRupiah(item.pagu)}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                  {canEditMaster && (
+                    <div className="flex flex-col gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setEditingDpa(item)}
+                        className="w-8 h-8 rounded-full bg-[#F4F8FD] text-slate-500 hover:bg-[#EBFBF9] hover:text-[#0F8B8D] flex items-center justify-center cursor-pointer"
+                        title="Edit Rekening DPA"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteDpa(item.id)}
+                        className="w-8 h-8 rounded-full bg-[#F4F8FD] text-slate-400 hover:bg-rose-50 hover:text-rose-500 flex items-center justify-center cursor-pointer"
+                        title="Hapus Rekening DPA"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

@@ -681,6 +681,65 @@ function createInitialDb() {
   };
 }
 
+const DEFAULT_DPA_BELANJA = [
+  {
+    id: 'dpa-def-1',
+    kodeRekening: '5.1.02.04.01.0001',
+    jenisBelanja: 'Belanja Perjalanan Dinas Biasa',
+    uraianRincian: 'Belanja Perjalanan Dinas Biasa (Luar Daerah / Provinsi)',
+    subKegiatan: 'Penyelenggaraan Administrasi & Operasional Perangkat Daerah',
+    bidangId: 'all',
+  },
+  {
+    id: 'dpa-def-2',
+    kodeRekening: '5.1.02.04.01.0003',
+    jenisBelanja: 'Belanja Perjalanan Dinas Dalam Kota',
+    uraianRincian: 'Belanja Perjalanan Dinas Dalam Daerah (Kecamatan Kab. Lampung Selatan)',
+    subKegiatan: 'Penyelenggaraan Administrasi & Operasional Perangkat Daerah',
+    bidangId: 'all',
+  },
+  {
+    id: 'dpa-def-3',
+    kodeRekening: '5.1.02.02.01.0071',
+    jenisBelanja: 'Belanja Lembur',
+    uraianRincian: 'Belanja Uang Lembur dan Uang Makan Lembur PNS/PPPK',
+    subKegiatan: 'Penyelenggaraan Administrasi & Operasional Perangkat Daerah',
+    bidangId: 'all',
+  },
+  {
+    id: 'dpa-def-4',
+    kodeRekening: '5.1.02.01.01.0024',
+    jenisBelanja: 'Belanja Alat/Bahan untuk Kegiatan Kantor - Alat Tulis Kantor',
+    uraianRincian: 'Belanja Alat Tulis Kantor (ATK) & Keperluan Administrasi',
+    subKegiatan: 'Penyediaan Peralatan dan Perlengkapan Kantor',
+    bidangId: 'all',
+  },
+  {
+    id: 'dpa-def-5',
+    kodeRekening: '5.1.02.01.01.0052',
+    jenisBelanja: 'Belanja Makanan dan Minuman Rapat',
+    uraianRincian: 'Belanja Makanan dan Minuman Rapat Koordinasi / Kegiatan',
+    subKegiatan: 'Penyelenggaraan Rapat Koordinasi dan Konsultasi SKPD',
+    bidangId: 'all',
+  },
+  {
+    id: 'dpa-def-6',
+    kodeRekening: '5.1.02.01.01.0004',
+    jenisBelanja: 'Belanja Bahan - Bahan Bakar dan Pelumas',
+    uraianRincian: 'Belanja Bahan Bakar Minyak (BBM) & Pelumas Kendaraan Dinas Operasional',
+    subKegiatan: 'Penyediaan Jasa Pemeliharaan dan Perizinan Kendaraan Dinas',
+    bidangId: 'all',
+  },
+  {
+    id: 'dpa-def-7',
+    kodeRekening: '5.1.02.01.01.0026',
+    jenisBelanja: 'Belanja Alat/Bahan untuk Kegiatan Kantor - Bahan Cetak',
+    uraianRincian: 'Belanja Penggandaan, Penjilidan & Bahan Cetak Dokumen',
+    subKegiatan: 'Penyediaan Bahan Logistik Kantor',
+    bidangId: 'all',
+  },
+];
+
 function loadDb() {
   ensureDirs();
   if (!fs.existsSync(DB_FILE)) {
@@ -724,6 +783,9 @@ function loadDb() {
     }
     if (!Array.isArray(parsed.notaDinasList)) {
       parsed.notaDinasList = createInitialDb().notaDinasList;
+    }
+    if (!Array.isArray(parsed.dpaBelanja) || parsed.dpaBelanja.length === 0) {
+      parsed.dpaBelanja = [...DEFAULT_DPA_BELANJA];
     }
     return parsed;
   } catch {
@@ -952,9 +1014,159 @@ export async function handleApiRequest(req, res) {
       instansi: db.instansi,
       pejabatPenandatangan: db.pejabatPenandatangan,
       pegawai: db.pegawai,
+      dpaBelanja: Array.isArray(db.dpaBelanja) && db.dpaBelanja.length > 0 ? db.dpaBelanja : DEFAULT_DPA_BELANJA,
       dasarSuratPerBidang: db.dasarSuratPerBidang,
       allPegawaiCount: db.pegawai.length,
     });
+    return true;
+  }
+
+  // ==================== DPA SIPD MASTER ENDPOINTS (ADMIN UTAMA ONLY) ====================
+  if (pathname === '/api/master/dpa/bulk' && method === 'POST') {
+    if (sessionUser.role !== 'super_admin') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat meng-generate/import data DPA SIPD.' });
+      return true;
+    }
+    try {
+      const body = await readBody(req);
+      const list = Array.isArray(body.items) ? body.items : [];
+      if (list.length === 0) {
+        sendJson(res, 400, { error: 'Data DPA SIPD kosong.' });
+        return true;
+      }
+      if (!Array.isArray(db.dpaBelanja)) db.dpaBelanja = [...DEFAULT_DPA_BELANJA];
+      if (body.replaceExisting) {
+        db.dpaBelanja = [];
+      }
+      let addedCount = 0;
+      let updatedCount = 0;
+      for (const raw of list) {
+        const kodeRekening = String(raw.kodeRekening || '').trim();
+        const jenisBelanja = String(raw.jenisBelanja || '').trim();
+        if (!kodeRekening && !jenisBelanja) continue;
+        const uraianRincian = String(raw.uraianRincian || jenisBelanja).trim();
+        const subKegiatan = String(raw.subKegiatan || '').trim();
+        const kodeSubKegiatan = String(raw.kodeSubKegiatan || '').trim();
+        const pagu = Number(raw.pagu) || 0;
+        const bidangId = raw.bidangId || body.defaultBidangId || 'all';
+
+        const existingIdx = db.dpaBelanja.findIndex(
+          (x) =>
+            (kodeRekening &&
+              x.kodeRekening.replace(/\s+/g, '') === kodeRekening.replace(/\s+/g, '') &&
+              x.uraianRincian.toLowerCase() === uraianRincian.toLowerCase()) ||
+            (kodeRekening &&
+              !raw.uraianRincian &&
+              x.kodeRekening.replace(/\s+/g, '') === kodeRekening.replace(/\s+/g, ''))
+        );
+        if (existingIdx > -1) {
+          db.dpaBelanja[existingIdx] = {
+            ...db.dpaBelanja[existingIdx],
+            kodeRekening: kodeRekening || db.dpaBelanja[existingIdx].kodeRekening,
+            jenisBelanja: jenisBelanja || db.dpaBelanja[existingIdx].jenisBelanja,
+            uraianRincian: uraianRincian || db.dpaBelanja[existingIdx].uraianRincian,
+            subKegiatan: subKegiatan || db.dpaBelanja[existingIdx].subKegiatan,
+            kodeSubKegiatan: kodeSubKegiatan || db.dpaBelanja[existingIdx].kodeSubKegiatan,
+            pagu: pagu || db.dpaBelanja[existingIdx].pagu,
+            bidangId,
+          };
+          updatedCount++;
+        } else {
+          db.dpaBelanja.push({
+            id: `dpa-${crypto.randomUUID().slice(0, 8)}`,
+            kodeRekening,
+            jenisBelanja: jenisBelanja || uraianRincian,
+            uraianRincian,
+            subKegiatan,
+            kodeSubKegiatan,
+            pagu,
+            bidangId,
+          });
+          addedCount++;
+        }
+      }
+      saveDb(db);
+      sendJson(res, 201, { addedCount, updatedCount, dpaBelanja: db.dpaBelanja });
+      return true;
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return true;
+    }
+  }
+
+  if (pathname === '/api/master/dpa' && method === 'POST') {
+    if (sessionUser.role !== 'super_admin') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat menambah data DPA SIPD.' });
+      return true;
+    }
+    try {
+      const body = await readBody(req);
+      const kodeRekening = String(body.kodeRekening || '').trim();
+      const jenisBelanja = String(body.jenisBelanja || '').trim();
+      if (!kodeRekening || !jenisBelanja) {
+        sendJson(res, 400, { error: 'Kode Rekening dan Jenis Belanja wajib diisi.' });
+        return true;
+      }
+      if (!Array.isArray(db.dpaBelanja)) db.dpaBelanja = [...DEFAULT_DPA_BELANJA];
+      const item = {
+        id: `dpa-${crypto.randomUUID().slice(0, 8)}`,
+        kodeRekening,
+        jenisBelanja,
+        uraianRincian: String(body.uraianRincian || jenisBelanja).trim(),
+        subKegiatan: String(body.subKegiatan || '').trim(),
+        kodeSubKegiatan: String(body.kodeSubKegiatan || '').trim(),
+        pagu: Number(body.pagu) || 0,
+        bidangId: body.bidangId || 'all',
+      };
+      db.dpaBelanja.push(item);
+      saveDb(db);
+      sendJson(res, 201, { item, dpaBelanja: db.dpaBelanja });
+      return true;
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return true;
+    }
+  }
+
+  if (pathname.startsWith('/api/master/dpa/') && method === 'PUT') {
+    if (sessionUser.role !== 'super_admin') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat mengubah data DPA SIPD.' });
+      return true;
+    }
+    const id = pathname.replace('/api/master/dpa/', '');
+    if (!Array.isArray(db.dpaBelanja)) db.dpaBelanja = [...DEFAULT_DPA_BELANJA];
+    const idx = db.dpaBelanja.findIndex((x) => x.id === id);
+    if (idx === -1) {
+      sendJson(res, 404, { error: 'Data DPA tidak ditemukan.' });
+      return true;
+    }
+    try {
+      const body = await readBody(req);
+      db.dpaBelanja[idx] = { ...db.dpaBelanja[idx], ...body, id };
+      saveDb(db);
+      sendJson(res, 200, { item: db.dpaBelanja[idx], dpaBelanja: db.dpaBelanja });
+      return true;
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
+      return true;
+    }
+  }
+
+  if (pathname.startsWith('/api/master/dpa/') && method === 'DELETE') {
+    if (sessionUser.role !== 'super_admin') {
+      sendJson(res, 403, { error: 'Hanya Admin Utama yang dapat menghapus data DPA SIPD.' });
+      return true;
+    }
+    const id = pathname.replace('/api/master/dpa/', '');
+    if (!Array.isArray(db.dpaBelanja)) db.dpaBelanja = [...DEFAULT_DPA_BELANJA];
+    const idx = db.dpaBelanja.findIndex((x) => x.id === id);
+    if (idx === -1) {
+      sendJson(res, 404, { error: 'Data DPA tidak ditemukan.' });
+      return true;
+    }
+    db.dpaBelanja.splice(idx, 1);
+    saveDb(db);
+    sendJson(res, 200, { ok: true, dpaBelanja: db.dpaBelanja });
     return true;
   }
 

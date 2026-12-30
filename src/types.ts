@@ -296,11 +296,23 @@ export interface NotaDinasRecord {
   updatedAt: string;
 }
 
+export interface DpaBelanjaItem {
+  id: string;
+  kodeRekening: string;
+  jenisBelanja: string;
+  uraianRincian: string;
+  subKegiatan?: string;
+  kodeSubKegiatan?: string;
+  pagu?: number;
+  bidangId?: BidangId | 'all';
+}
+
 export interface MasterData {
   bidangList: BidangInfo[];
   instansi: InstansiConfig;
   pejabatPenandatangan: PejabatPenandatangan[];
   pegawai: Pegawai[];
+  dpaBelanja: DpaBelanjaItem[];
   dasarSuratPerBidang: Record<BidangId, string[]>;
   allPegawaiCount: number;
 }

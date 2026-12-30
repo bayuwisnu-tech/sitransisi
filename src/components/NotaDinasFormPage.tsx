@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type {
   BidangId,
+  DpaBelanjaItem,
   LemburRecord,
   MasterData,
   MekanismePencairan,
@@ -126,27 +127,114 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
     initialNota?.pptkJabatan || pptkMaster?.jabatan || 'Pejabat Pelaksana Teknis Kegiatan (PPTK)'
   );
 
+  const dpaOptions = useMemo<DpaBelanjaItem[]>(() => {
+    const all = master.dpaBelanja || [];
+    return all.filter(
+      (d) => !d.bidangId || d.bidangId === 'all' || d.bidangId === bidangId
+    );
+  }, [master.dpaBelanja, bidangId]);
+
+  const buildInitialTwoRows = (options: DpaBelanjaItem[], defaultKode: string, mek: MekanismePencairan): NotaDinasItem[] => {
+    const sppdDpa = options.find(
+      (d) =>
+        d.jenisBelanja.toLowerCase().includes('perjalanan dinas') ||
+        d.kodeRekening.includes('5.1.02.04.01')
+    );
+    const lemburDpa = options.find(
+      (d) =>
+        d.jenisBelanja.toLowerCase().includes('lembur') ||
+        d.kodeRekening.includes('5.1.02.02.01.0071')
+    );
+    const first = sppdDpa || options[0];
+    const second =
+      (lemburDpa && lemburDpa.id !== first?.id ? lemburDpa : null) ||
+      options.find((d) => d.id !== first?.id);
+
+    const row1: NotaDinasItem = first
+      ? {
+          id: 'row-1',
+          kodeRekening: first.kodeRekening,
+          jenisBelanja: first.jenisBelanja,
+          uraian: first.uraianRincian,
+          mekanisme: mek,
+          jumlah: 0,
+        }
+      : {
+          id: 'row-1',
+          kodeRekening: defaultKode,
+          jenisBelanja: 'Belanja Perjalanan Dinas (SPPD)',
+          uraian: `Belanja Perjalanan Dinas (SPPD) Bulan ${BULAN_LIST[(Number(nowDate.slice(5, 7)) || 1) - 1]} ${nowDate.slice(0, 4)}`,
+          mekanisme: mek,
+          jumlah: 0,
+        };
+
+    const row2: NotaDinasItem = second
+      ? {
+          id: 'row-2',
+          kodeRekening: second.kodeRekening,
+          jenisBelanja: second.jenisBelanja,
+          uraian: second.uraianRincian,
+          mekanisme: mek,
+          jumlah: 0,
+        }
+      : {
+          id: 'row-2',
+          kodeRekening: '2.15.01.2.06.09.5.1.02.02.01.0071',
+          jenisBelanja: 'Belanja Lembur',
+          uraian: `Belanja Uang Lembur & Uang Makan Lembur Bulan ${BULAN_LIST[(Number(nowDate.slice(5, 7)) || 1) - 1]} ${nowDate.slice(0, 4)}`,
+          mekanisme: mek,
+          jumlah: 0,
+        };
+
+    return [row1, row2];
+  };
+
+  const [manualRows, setManualRows] = useState<Record<string, boolean>>({});
+
   const [rincianBelanja, setRincianBelanja] = useState<NotaDinasItem[]>(() => {
     if (initialNota?.rincianBelanja?.length) return initialNota.rincianBelanja;
-    return [
-      {
-        id: 'row-sppd',
-        kodeRekening: bidangObj.kodeRekening,
-        jenisBelanja: 'Belanja Perjalanan Dinas (SPPD)',
-        uraian: `Belanja Perjalanan Dinas (SPPD) Bulan ${BULAN_LIST[(Number(nowDate.slice(5, 7)) || 1) - 1]} ${nowDate.slice(0, 4)}`,
-        mekanisme: 'GU',
-        jumlah: 0,
-      },
-      {
-        id: 'row-lembur',
-        kodeRekening: '2.15.01.2.06.09.5.1.02.02.01.0071',
-        jenisBelanja: 'Belanja Lembur',
-        uraian: `Belanja Uang Lembur & Uang Makan Lembur Bulan ${BULAN_LIST[(Number(nowDate.slice(5, 7)) || 1) - 1]} ${nowDate.slice(0, 4)}`,
-        mekanisme: 'GU',
-        jumlah: 0,
-      },
-    ];
+    const initOpts = (master.dpaBelanja || []).filter(
+      (d) => !d.bidangId || d.bidangId === 'all' || d.bidangId === (initialNota?.bidangId || user.bidangId)
+    );
+    return buildInitialTwoRows(initOpts, bidangObj.kodeRekening, 'GU');
   });
+
+  const findMatchedDpaId = (row: NotaDinasItem): string => {
+    const exactByBoth = dpaOptions.find(
+      (d) =>
+        d.kodeRekening.trim().toLowerCase() === row.kodeRekening.trim().toLowerCase() &&
+        d.jenisBelanja.trim().toLowerCase() === row.jenisBelanja.trim().toLowerCase()
+    );
+    if (exactByBoth) return exactByBoth.id;
+    const byJenis = dpaOptions.find(
+      (d) => d.jenisBelanja.trim().toLowerCase() === row.jenisBelanja.trim().toLowerCase()
+    );
+    if (byJenis) return byJenis.id;
+    return '';
+  };
+
+  const handleSelectDpaForRow = (idx: number, rowId: string, selectedVal: string) => {
+    if (selectedVal === '__manual__') {
+      setManualRows((prev) => ({ ...prev, [rowId]: true }));
+      return;
+    }
+    setManualRows((prev) => ({ ...prev, [rowId]: false }));
+    if (!selectedVal) return;
+    const dpa = dpaOptions.find((d) => d.id === selectedVal);
+    if (!dpa) return;
+    setRincianBelanja((prev) =>
+      prev.map((x, i) =>
+        i === idx
+          ? {
+              ...x,
+              kodeRekening: dpa.kodeRekening,
+              jenisBelanja: dpa.jenisBelanja,
+              uraian: dpa.uraianRincian,
+            }
+          : x
+      )
+    );
+  };
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -180,13 +268,24 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
     );
     const totalLembur = lemburMatched.reduce((sum, l) => sum + hitungBiayaLembur(l).totalBersih, 0);
 
+    const sppdDpa = dpaOptions.find(
+      (d) =>
+        d.jenisBelanja.toLowerCase().includes('perjalanan dinas') ||
+        d.kodeRekening.includes('5.1.02.04.01')
+    );
+    const lemburDpa = dpaOptions.find(
+      (d) =>
+        d.jenisBelanja.toLowerCase().includes('lembur') ||
+        d.kodeRekening.includes('5.1.02.02.01.0071')
+    );
+
     const nextRows: NotaDinasItem[] = [];
     if (totalSppd > 0 || sppdMatched.length > 0) {
       nextRows.push({
         id: `sppd-${Date.now()}`,
-        kodeRekening: sppdMatched[0]?.kodeRekening || bidangObj.kodeRekening,
-        jenisBelanja: 'Belanja Perjalanan Dinas (SPPD)',
-        uraian: `Perjalanan Dinas (${sppdMatched.length} berkas SPPD) Bulan ${bulanNama} ${tahunAnggaran}`,
+        kodeRekening: sppdDpa?.kodeRekening || sppdMatched[0]?.kodeRekening || bidangObj.kodeRekening,
+        jenisBelanja: sppdDpa?.jenisBelanja || 'Belanja Perjalanan Dinas (SPPD)',
+        uraian: `${sppdDpa?.uraianRincian || 'Belanja Perjalanan Dinas (SPPD)'} (${sppdMatched.length} berkas SPPD) Bulan ${bulanNama} ${tahunAnggaran}`,
         mekanisme: mekanismeDefault,
         jumlah: totalSppd,
       });
@@ -194,9 +293,12 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
     if (totalLembur > 0 || lemburMatched.length > 0) {
       nextRows.push({
         id: `lembur-${Date.now() + 1}`,
-        kodeRekening: lemburMatched[0]?.kodeRekening || '2.15.01.2.06.09.5.1.02.02.01.0071',
-        jenisBelanja: 'Belanja Lembur',
-        uraian: `Uang Lembur & Uang Makan (${lemburMatched.length} berkas Lembur) Bulan ${bulanNama} ${tahunAnggaran}`,
+        kodeRekening:
+          lemburDpa?.kodeRekening ||
+          lemburMatched[0]?.kodeRekening ||
+          '2.15.01.2.06.09.5.1.02.02.01.0071',
+        jenisBelanja: lemburDpa?.jenisBelanja || 'Belanja Lembur',
+        uraian: `${lemburDpa?.uraianRincian || 'Belanja Uang Lembur & Uang Makan Lembur'} (${lemburMatched.length} berkas Lembur) Bulan ${bulanNama} ${tahunAnggaran}`,
         mekanisme: mekanismeDefault,
         jumlah: totalLembur,
       });
@@ -518,11 +620,16 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
         <div style={{ borderTopColor: '#4FB6F8' }} className="soft-card rounded-3xl p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-extrabold text-base text-[#1E293B]">
-                2. Rincian Usulan Pencairan per Jenis Belanja
-              </h3>
-              <p className="text-xs text-slate-400">
-                Tambahkan atau edit rincian belanja (SPPD, Lembur, ATK, Makan Minum, dsb.) beserta mekanisme UP/GU/TU/LS.
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-extrabold text-base text-[#1E293B]">
+                  2. Rincian Usulan Pencairan per Jenis Belanja
+                </h3>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#EBFBF9] text-[#0F8B8D] text-[10px] font-bold">
+                  {dpaOptions.length} Rekening DPA SIPD Tersedia
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Tampil awal 2 rincian dan bisa ditambah kapan saja. Cukup pilih <strong>Jenis Belanja</strong> dari data DPA SIPD — <strong>Kode Rekening</strong> &amp; <strong>Uraian Rincian</strong> otomatis terisi.
               </p>
             </div>
             <button
@@ -532,7 +639,7 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
                   ...prev,
                   {
                     id: `item-${Date.now()}`,
-                    kodeRekening: bidangObj.kodeRekening,
+                    kodeRekening: '',
                     jenisBelanja: '',
                     uraian: '',
                     mekanisme: mekanismeDefault,
@@ -549,108 +656,133 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-slate-400 border-b border-slate-200">
+                <tr className="text-left text-slate-500 border-b border-slate-200">
                   <th className="py-2 pr-2 w-8">No</th>
-                  <th className="py-2 px-2 w-48">Kode Rekening</th>
-                  <th className="py-2 px-2 w-52">Jenis Belanja</th>
-                  <th className="py-2 px-2">Uraian Rincian</th>
+                  <th className="py-2 px-2 w-64">Jenis Belanja (Pilih dari DPA SIPD)</th>
+                  <th className="py-2 px-2 w-52">Kode Rekening (Otomatis)</th>
+                  <th className="py-2 px-2 min-w-[220px]">Uraian Rincian (Otomatis)</th>
                   <th className="py-2 px-2 w-24">Mekanisme</th>
                   <th className="py-2 px-2 w-36 text-right">Jumlah (Rp)</th>
                   <th className="py-2 w-8" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rincianBelanja.map((row, idx) => (
-                  <tr key={row.id}>
-                    <td className="py-2 pr-2 font-bold text-slate-400">{idx + 1}.</td>
-                    <td className="py-2 px-2">
-                      <input
-                        type="text"
-                        value={row.kodeRekening}
-                        onChange={(e) =>
-                          setRincianBelanja((prev) =>
-                            prev.map((x, i) => (i === idx ? { ...x, kodeRekening: e.target.value } : x))
-                          )
-                        }
-                        className="w-full px-2.5 py-2 rounded-xl bg-[#F4F8FD] font-semibold"
-                      />
-                    </td>
-                    <td className="py-2 px-2">
-                      <input
-                        type="text"
-                        value={row.jenisBelanja}
-                        onChange={(e) =>
-                          setRincianBelanja((prev) =>
-                            prev.map((x, i) => (i === idx ? { ...x, jenisBelanja: e.target.value } : x))
-                          )
-                        }
-                        placeholder="Belanja SPPD / Lembur / ATK"
-                        className="w-full px-2.5 py-2 rounded-xl bg-[#F4F8FD] font-bold"
-                      />
-                    </td>
-                    <td className="py-2 px-2">
-                      <input
-                        type="text"
-                        value={row.uraian}
-                        onChange={(e) =>
-                          setRincianBelanja((prev) =>
-                            prev.map((x, i) => (i === idx ? { ...x, uraian: e.target.value } : x))
-                          )
-                        }
-                        placeholder="Keterangan singkat usulan..."
-                        className="w-full px-2.5 py-2 rounded-xl bg-[#F4F8FD]"
-                      />
-                    </td>
-                    <td className="py-2 px-2">
-                      <select
-                        value={row.mekanisme}
-                        onChange={(e) =>
-                          setRincianBelanja((prev) =>
-                            prev.map((x, i) =>
-                              i === idx
-                                ? { ...x, mekanisme: e.target.value as MekanismePencairan }
-                                : x
+              <tbody className="divide-y divide-slate-200/70">
+                {rincianBelanja.map((row, idx) => {
+                  const matchedId = findMatchedDpaId(row);
+                  const isManual =
+                    manualRows[row.id] || (Boolean(row.jenisBelanja.trim()) && !matchedId);
+                  return (
+                    <tr key={row.id} className="align-top">
+                      <td className="py-3 pr-2 font-bold text-slate-400">{idx + 1}.</td>
+                      <td className="py-2 px-2 space-y-1.5">
+                        <select
+                          value={isManual ? '__manual__' : matchedId}
+                          onChange={(e) => handleSelectDpaForRow(idx, row.id, e.target.value)}
+                          className="w-full px-2.5 py-2 rounded-xl bg-[#EFF5FC] border border-[#C0D5EC] focus:bg-white focus:border-[#0F8B8D] font-bold text-[#1E293B]"
+                        >
+                          <option value="">-- Pilih Jenis Belanja DPA SIPD --</option>
+                          {dpaOptions.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.jenisBelanja}
+                            </option>
+                          ))}
+                          <option value="__manual__">✏️ Input Manual / Belanja Lainnya...</option>
+                        </select>
+                        {isManual && (
+                          <input
+                            type="text"
+                            value={row.jenisBelanja}
+                            onChange={(e) =>
+                              setRincianBelanja((prev) =>
+                                prev.map((x, i) =>
+                                  i === idx ? { ...x, jenisBelanja: e.target.value } : x
+                                )
+                              )
+                            }
+                            placeholder="Ketik nama jenis belanja..."
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-white border border-[#4FB6F8] font-bold text-[#1E293B]"
+                          />
+                        )}
+                      </td>
+                      <td className="py-2 px-2">
+                        <input
+                          type="text"
+                          value={row.kodeRekening}
+                          onChange={(e) =>
+                            setRincianBelanja((prev) =>
+                              prev.map((x, i) =>
+                                i === idx ? { ...x, kodeRekening: e.target.value } : x
+                              )
                             )
-                          )
-                        }
-                        className="w-full px-2 py-2 rounded-xl bg-[#F4F8FD] font-extrabold text-[#1C7ED6]"
-                      >
-                        {MEKANISME_LIST.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.label}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="py-2 px-2">
-                      <input
-                        type="number"
-                        min={0}
-                        step="any"
-                        value={row.jumlah}
-                        onChange={(e) =>
-                          setRincianBelanja((prev) =>
-                            prev.map((x, i) =>
-                              i === idx ? { ...x, jumlah: Number(e.target.value) } : x
+                          }
+                          placeholder="Otomatis dari DPA SIPD"
+                          className="w-full px-2.5 py-2 rounded-xl bg-[#EFF5FC] border border-[#C0D5EC] focus:bg-white font-mono text-[11px] font-semibold text-[#1E293B]"
+                        />
+                      </td>
+                      <td className="py-2 px-2">
+                        <input
+                          type="text"
+                          value={row.uraian}
+                          onChange={(e) =>
+                            setRincianBelanja((prev) =>
+                              prev.map((x, i) => (i === idx ? { ...x, uraian: e.target.value } : x))
                             )
-                          )
-                        }
-                        className="w-full px-2.5 py-2 rounded-xl bg-[#F4F8FD] text-right font-extrabold text-[#1E293B]"
-                      />
-                    </td>
-                    <td className="py-2 text-center">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setRincianBelanja((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                          }
+                          placeholder="Otomatis dari DPA SIPD (bisa disesuaikan)..."
+                          className="w-full px-2.5 py-2 rounded-xl bg-[#EFF5FC] border border-[#C0D5EC] focus:bg-white text-[#1E293B]"
+                        />
+                      </td>
+                      <td className="py-2 px-2">
+                        <select
+                          value={row.mekanisme}
+                          onChange={(e) =>
+                            setRincianBelanja((prev) =>
+                              prev.map((x, i) =>
+                                i === idx
+                                  ? { ...x, mekanisme: e.target.value as MekanismePencairan }
+                                  : x
+                              )
+                            )
+                          }
+                          className="w-full px-2 py-2 rounded-xl bg-[#EFF5FC] border border-[#C0D5EC] font-extrabold text-[#1C7ED6]"
+                        >
+                          {MEKANISME_LIST.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="py-2 px-2">
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={row.jumlah}
+                          onChange={(e) =>
+                            setRincianBelanja((prev) =>
+                              prev.map((x, i) =>
+                                i === idx ? { ...x, jumlah: Number(e.target.value) } : x
+                              )
+                            )
+                          }
+                          className="w-full px-2.5 py-2 rounded-xl bg-[#EFF5FC] border border-[#C0D5EC] focus:bg-white text-right font-extrabold text-[#1E293B]"
+                        />
+                      </td>
+                      <td className="py-2.5 text-center">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRincianBelanja((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

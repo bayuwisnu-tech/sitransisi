@@ -1,6 +1,7 @@
 import type {
   BidangInfo,
   BusyScheduleEntry,
+  DpaBelanjaItem,
   InstansiConfig,
   LemburBusyEntry,
   LemburHariItem,
@@ -23,6 +24,7 @@ const LOCAL_NOTADINAS_KEY = 'sijalan_notadinas_cache_v1';
 const DELETED_NOTADINAS_KEY = 'sijalan_notadinas_deleted_v1';
 const LOCAL_DASAR_KEY = 'sitransisi_dasar_surat_v1';
 const LOCAL_PEGAWAI_KEY = 'sitransisi_pegawai_cache_v1';
+const LOCAL_DPA_KEY = 'sijalan_dpa_belanja_cache_v1';
 const LOCAL_PEJABAT_KEY = 'sitransisi_pejabat_cache_v1';
 const LOCAL_INSTANSI_KEY = 'sitransisi_instansi_cache_v1';
 
@@ -434,6 +436,7 @@ export const api = {
     }
 
     const cachedPegawai = readJsonStorage<Pegawai[] | null>(LOCAL_PEGAWAI_KEY, null);
+    const cachedDpa = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null);
     const cachedPejabat = readJsonStorage<PejabatPenandatangan[] | null>(LOCAL_PEJABAT_KEY, null);
     const cachedInstansi = readJsonStorage<InstansiConfig | null>(LOCAL_INSTANSI_KEY, null);
 
@@ -442,10 +445,12 @@ export const api = {
     if (cachedPegawai && cachedPegawai.length > 0) {
       pegawai = cachedPegawai;
     }
+    const dpaBelanja = cachedDpa && cachedDpa.length > 0 ? cachedDpa : res.dpaBelanja || [];
 
     return {
       ...res,
       pegawai,
+      dpaBelanja,
       allPegawaiCount: pegawai.length,
       pejabatPenandatangan: cachedPejabat || res.pejabatPenandatangan,
       instansi: cachedInstansi ? { ...res.instansi, ...cachedInstansi } : res.instansi,
@@ -563,6 +568,79 @@ export const api = {
     );
     writeJsonStorage(LOCAL_PEJABAT_KEY, res.pejabatPenandatangan);
     return res;
+  },
+
+  bulkAddDpaBelanja: async (
+    items: Omit<DpaBelanjaItem, 'id'>[],
+    options?: { defaultBidangId?: string; replaceExisting?: boolean }
+  ) => {
+    const res = await request<{
+      addedCount: number;
+      updatedCount: number;
+      dpaBelanja: DpaBelanjaItem[];
+    }>('/api/master/dpa/bulk', {
+      method: 'POST',
+      body: JSON.stringify({
+        items,
+        defaultBidangId: options?.defaultBidangId || 'all',
+        replaceExisting: Boolean(options?.replaceExisting),
+      }),
+    });
+    writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
+    return res;
+  },
+
+  addDpaBelanja: async (payload: Omit<DpaBelanjaItem, 'id'>) => {
+    const res = await request<{ item: DpaBelanjaItem; dpaBelanja: DpaBelanjaItem[] }>(
+      '/api/master/dpa',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+    writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
+    return res;
+  },
+
+  updateDpaBelanja: async (id: string, payload: Partial<DpaBelanjaItem>) => {
+    try {
+      const res = await request<{ item: DpaBelanjaItem; dpaBelanja: DpaBelanjaItem[] }>(
+        `/api/master/dpa/${id}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        }
+      );
+      writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
+      return res;
+    } catch (err) {
+      if (err instanceof ApiError && err.status !== 404) throw err;
+      const current = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null);
+      if (current) {
+        const next = current.map((x) => (x.id === id ? { ...x, ...payload, id } : x));
+        writeJsonStorage(LOCAL_DPA_KEY, next);
+        return { item: next.find((x) => x.id === id)!, dpaBelanja: next };
+      }
+      throw err;
+    }
+  },
+
+  deleteDpaBelanja: async (id: string) => {
+    try {
+      const res = await request<{ ok: boolean; dpaBelanja: DpaBelanjaItem[] }>(
+        `/api/master/dpa/${id}`,
+        { method: 'DELETE' }
+      );
+      writeJsonStorage(LOCAL_DPA_KEY, res.dpaBelanja);
+      return res;
+    } catch {
+      const current = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null);
+      if (current) {
+        const next = current.filter((x) => x.id !== id);
+        writeJsonStorage(LOCAL_DPA_KEY, next);
+      }
+      return { ok: true };
+    }
   },
 
   getSpjList: async (bidangId?: string) => {

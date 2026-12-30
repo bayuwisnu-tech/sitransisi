@@ -17,7 +17,7 @@ export const OfficialLogoStrip: React.FC<OfficialLogoStripProps> = ({
 }) => {
   const hPemkab = compact ? 'h-8 sm:h-9' : 'h-10 sm:h-12';
   const hCity = compact ? 'h-8 sm:h-9' : 'h-10 sm:h-12';
-  const hDishub = compact ? 'h-9 sm:h-11' : 'h-12 sm:h-14';
+  const hDishub = compact ? 'h-7 sm:h-8' : 'h-9 sm:h-10';
 
   return (
     <div

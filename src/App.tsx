@@ -1258,6 +1258,30 @@ export default function App() {
           />
         ) : (
           <div className="space-y-6">
+            {/* Hero Banner Card khusus tab SPPD (seragam dengan tab Lembur & Nota Dinas) */}
+            {view === 'arsip' && (
+              <div className="rounded-3xl bg-gradient-to-br from-[#4FB6F8] to-[#2B9BE8] text-white p-6 shadow-md flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <span className="inline-block px-3 py-1 rounded-full bg-white/20 text-[11px] font-bold mb-2">
+                    7 Berkas Resmi: ST • SPD • Tanda Terima • Rincian • Lampiran • Laporan • Foto
+                  </span>
+                  <h2 className="text-xl sm:text-2xl font-extrabold">
+                    SPJ Perjalanan Dinas (SPPD)
+                  </h2>
+                  <p className="text-xs sm:text-sm text-white/95 mt-1">
+                    Dikelompokkan berdasarkan bulan (klik bulan untuk Show/Hide).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openCreatePage()}
+                  className="soft-pill px-5 py-3 rounded-full bg-white text-[#1E293B] font-extrabold text-xs sm:text-sm shadow-sm flex items-center gap-2 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4 text-[#2B9BE8]" /> Buat SPJ SPPD
+                </button>
+              </div>
+            )}
+
             {/* Swapped Layout: 3 Colorful Feature Action Cards (Left) + Big Rekap/Laporan Card (Right) */}
             {view === 'beranda' && (
               <div className="grid lg:grid-cols-12 gap-5">

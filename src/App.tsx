@@ -1054,25 +1054,25 @@ export default function App() {
                                     </div>
                                   </div>
                                 </div>
-                                <div className="pt-3 border-t border-slate-200/70 flex items-center gap-2">
+                                <div className="pt-3 border-t border-slate-200/70 flex items-center gap-2.5">
                                   <button
                                     type="button"
                                     onClick={() => openDocLembur(l)}
-                                    className="soft-pill flex-1 py-2.5 px-4 rounded-full bg-[#7482D6] hover:bg-[#5E6CC5] text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                                    className="soft-pill flex-1 py-3.5 px-5 rounded-full bg-[#7482D6] hover:bg-[#5E6CC5] text-white font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer"
                                   >
-                                    <Printer className="w-3.5 h-3.5" /> Buka &amp; Cetak 4 Berkas
+                                    <Printer className="w-4 h-4" /> Buka &amp; Cetak 4 Berkas
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => openEditLembur(l)}
-                                    className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-600 hover:text-[#1C7ED6] flex items-center justify-center cursor-pointer"
+                                    className="w-11 h-11 rounded-full bg-white border border-slate-200 text-slate-600 hover:text-[#1C7ED6] flex items-center justify-center cursor-pointer"
                                   >
                                     <Edit3 className="w-4 h-4" />
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteLembur(l)}
-                                    className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-rose-500 flex items-center justify-center cursor-pointer"
+                                    className="w-11 h-11 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-rose-500 flex items-center justify-center cursor-pointer"
                                   >
                                     <Trash2 className="w-4 h-4" />
                                   </button>
@@ -1216,25 +1216,25 @@ export default function App() {
                                     </div>
                                   </div>
                                 </div>
-                                <div className="pt-3 border-t border-slate-200/70 flex items-center gap-2">
+                                <div className="pt-3 border-t border-slate-200/70 flex items-center gap-2.5">
                                   <button
                                     type="button"
                                     onClick={() => openDocNota(n)}
-                                    className="soft-pill flex-1 py-2.5 px-4 rounded-full bg-[#53D3D1] hover:bg-[#36C2BF] text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                                    className="soft-pill flex-1 py-3.5 px-5 rounded-full bg-[#53D3D1] hover:bg-[#36C2BF] text-white font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer"
                                   >
-                                    <Printer className="w-3.5 h-3.5" /> Buka &amp; Cetak Nota Dinas
+                                    <Printer className="w-4 h-4" /> Buka &amp; Cetak Nota Dinas
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => openEditNota(n)}
-                                    className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-600 hover:text-[#1C7ED6] flex items-center justify-center cursor-pointer"
+                                    className="w-11 h-11 rounded-full bg-white border border-slate-200 text-slate-600 hover:text-[#1C7ED6] flex items-center justify-center cursor-pointer"
                                   >
                                     <Edit3 className="w-4 h-4" />
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteNota(n)}
-                                    className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-rose-500 flex items-center justify-center cursor-pointer"
+                                    className="w-11 h-11 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-rose-500 flex items-center justify-center cursor-pointer"
                                   >
                                     <Trash2 className="w-4 h-4" />
                                   </button>
@@ -1810,21 +1810,21 @@ export default function App() {
 
                                 {/* Card Footer Actions */}
                                 <div
-                                  className="pt-3 border-t flex items-center justify-between gap-2"
+                                  className="pt-3 border-t flex items-center justify-between gap-2.5"
                                   style={{ borderColor: `${cardStyle.border}AA` }}
                                 >
                                   <button
                                     type="button"
                                     onClick={() => openDocumentPage(spj)}
-                                    className="soft-pill flex-1 py-2.5 px-4 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs shadow-[0_6px_16px_rgba(79,182,248,0.28)] flex items-center justify-center gap-1.5 cursor-pointer"
+                                    className="soft-pill flex-1 py-3.5 px-5 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-extrabold text-sm shadow-[0_6px_16px_rgba(79,182,248,0.28)] flex items-center justify-center gap-2 cursor-pointer"
                                   >
-                                    <Printer className="w-3.5 h-3.5" />
+                                    <Printer className="w-4 h-4" />
                                     Buka &amp; Cetak 7 Berkas
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => openEditPage(spj)}
-                                    className="w-9 h-9 rounded-full bg-white border border-slate-200/80 hover:bg-[#EAF6FF] text-slate-600 hover:text-[#1C7ED6] flex items-center justify-center transition cursor-pointer"
+                                    className="w-11 h-11 rounded-full bg-white border border-slate-200/80 hover:bg-[#EAF6FF] text-slate-600 hover:text-[#1C7ED6] flex items-center justify-center transition cursor-pointer"
                                     title="Edit SPJ"
                                   >
                                     <Edit3 className="w-4 h-4" />
@@ -1832,7 +1832,7 @@ export default function App() {
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteSpj(spj)}
-                                    className="w-9 h-9 rounded-full bg-white border border-slate-200/80 hover:bg-rose-50 text-slate-500 hover:text-rose-500 flex items-center justify-center transition cursor-pointer"
+                                    className="w-11 h-11 rounded-full bg-white border border-slate-200/80 hover:bg-rose-50 text-slate-500 hover:text-rose-500 flex items-center justify-center transition cursor-pointer"
                                     title="Hapus SPJ"
                                   >
                                     <Trash2 className="w-4 h-4" />
@@ -1992,18 +1992,18 @@ export default function App() {
                                         </div>
                                       </div>
                                     </div>
-                                    <div className="pt-3 border-t border-slate-200/70 flex items-center gap-2">
+                                    <div className="pt-3 border-t border-slate-200/70 flex items-center gap-2.5">
                                       <button
                                         type="button"
                                         onClick={() => openDocLembur(l)}
-                                        className="soft-pill flex-1 py-2.5 px-4 rounded-full bg-[#7482D6] hover:bg-[#5E6CC5] text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                                        className="soft-pill flex-1 py-3.5 px-5 rounded-full bg-[#7482D6] hover:bg-[#5E6CC5] text-white font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer"
                                       >
-                                        <Printer className="w-3.5 h-3.5" /> Buka &amp; Cetak 4 Berkas
+                                        <Printer className="w-4 h-4" /> Buka &amp; Cetak 4 Berkas
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => openEditLembur(l)}
-                                        className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-600 hover:text-[#5260B8] flex items-center justify-center cursor-pointer"
+                                        className="w-11 h-11 rounded-full bg-white border border-slate-200 text-slate-600 hover:text-[#5260B8] flex items-center justify-center cursor-pointer"
                                         title="Edit Lembur"
                                       >
                                         <Edit3 className="w-4 h-4" />
@@ -2011,7 +2011,7 @@ export default function App() {
                                       <button
                                         type="button"
                                         onClick={() => handleDeleteLembur(l)}
-                                        className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-rose-500 flex items-center justify-center cursor-pointer"
+                                        className="w-11 h-11 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-rose-500 flex items-center justify-center cursor-pointer"
                                         title="Hapus Lembur"
                                       >
                                         <Trash2 className="w-4 h-4" />

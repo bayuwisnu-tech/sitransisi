@@ -58,6 +58,7 @@ import {
   UserAvatar,
 } from './components/Mascot';
 import { AnimatedLogo } from './components/AnimatedLogo';
+import { OfficialLogoStrip } from './components/OfficialLogoStrip';
 import { DashboardCalendarClock } from './components/DashboardCalendarClock';
 import { SpjFormModal } from './components/SpjFormModal';
 import { SpjDocuments } from './components/SpjDocuments';
@@ -1850,6 +1851,16 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Official 3-Logo Institutional Footer Bar (1. Pemkab Lamsel, 2. City Branding, 3. Dishub) */}
+      <footer className="no-print w-full px-4 sm:px-8 lg:px-10 pb-6 pt-2">
+        <div className="soft-card rounded-3xl px-5 py-4 flex flex-col items-center justify-center gap-2.5">
+          <OfficialLogoStrip />
+          <div className="text-[11px] font-semibold text-slate-500 text-center">
+            SI-JALAN — Sistem Informasi Pertanggungjawaban &amp; Pelaporan • Dinas Perhubungan Kabupaten Lampung Selatan
+          </div>
+        </div>
+      </footer>
 
       {/* Mobile Floating Bottom Navigation Bar */}
       <nav className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-100 px-2 py-2.5 flex items-center justify-around shadow-[0_-6px_24px_rgba(30,64,115,0.06)]">

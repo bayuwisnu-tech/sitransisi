@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "html-to-image": "^2.3.88",
+    "jspdf": "^4.2.1",
     "lucide-react": "^0.511.0",
     "mammoth": "^1.13.1",
     "pdfjs-dist": "^6.5.438",

@@ -1,5 +1,5 @@
-import React from 'react';
-import { ArrowLeft, Edit3, Printer } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { ArrowLeft, Edit3, FileDown, Printer } from 'lucide-react';
 import type { MasterData, NotaDinasRecord } from '../types';
 import {
   formatAngka,
@@ -7,6 +7,7 @@ import {
   hitungTotalNotaDinas,
   terbilangRupiah,
 } from '../utils/format';
+import { printDocumentDirect, saveContainerAsPdf } from '../utils/pdfExport';
 import { KopSurat } from './SpjDocuments';
 
 interface NotaDinasDocumentProps {
@@ -42,10 +43,14 @@ export const NotaDinasDocument: React.FC<NotaDinasDocumentProps> = ({
   const total = hitungTotalNotaDinas(nota);
   const bulanNama = BULAN_NAMA[(nota.bulanPencairan || 1) - 1] || '';
   const tahun = nota.tahunAnggaran || Number(String(nota.tanggalNota || '').slice(0, 4)) || new Date().getFullYear();
+  const printAreaRef = useRef<HTMLDivElement>(null);
+  const [savingPdf, setSavingPdf] = useState(false);
 
   const nomorTampil = `${nota.kodeKlasifikasi || '900'}/${
     nota.nomorUrut && nota.nomorUrut.trim() ? nota.nomorUrut.trim() : '          '
   }/${nota.kodeOpd || 'IV.14'}/${tahun}`;
+
+  const docFileName = `Nota_Dinas_${bidangObj?.singkatan || nota.bidangId}_${bulanNama}_${tahun}`;
 
   const subKegiatanItems =
     nota.subKegiatanList && nota.subKegiatanList.filter((s) => s.trim()).length > 0
@@ -57,15 +62,16 @@ export const NotaDinasDocument: React.FC<NotaDinasDocumentProps> = ({
   const isMultiSubKeg = subKegiatanItems.length > 1;
 
   const handlePrint = () => {
-    const styleId = 'sijalan-dynamic-print-page';
-    let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
-    if (!styleEl) {
-      styleEl = document.createElement('style');
-      styleEl.id = styleId;
-      document.head.appendChild(styleEl);
+    printDocumentDirect({ title: docFileName, orientation: 'portrait' });
+  };
+
+  const handleSavePdf = async () => {
+    setSavingPdf(true);
+    try {
+      await saveContainerAsPdf(printAreaRef.current, docFileName);
+    } finally {
+      setSavingPdf(false);
     }
-    styleEl.textContent = `@media print { @page { size: A4 portrait; margin: 0; } }`;
-    window.print();
   };
 
   return (
@@ -100,17 +106,26 @@ export const NotaDinasDocument: React.FC<NotaDinasDocumentProps> = ({
           </button>
           <button
             type="button"
+            disabled={savingPdf}
+            onClick={handleSavePdf}
+            className="soft-pill px-4 py-2 rounded-full bg-[#0B2A4A] hover:bg-[#143E6B] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+          >
+            <FileDown className="w-4 h-4" />
+            {savingPdf ? 'Menyiapkan PDF...' : 'Simpan PDF'}
+          </button>
+          <button
+            type="button"
             onClick={handlePrint}
             className="soft-pill px-5 py-2 rounded-full bg-[#53D3D1] hover:bg-[#36C2BF] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer"
           >
-            <Printer className="w-4 h-4" /> Cetak Nota Dinas (A4)
+            <Printer className="w-4 h-4" /> Cetak (Printer)
           </button>
         </div>
       </div>
 
       {/* Exact A4 Portrait Print Sheet */}
       <div className="a4-viewport print-reset-layout">
-        <div className="print-container">
+        <div ref={printAreaRef} className="print-container">
           <div
             className="a4-page paper-st-tnr"
             style={{ padding: '7mm 18mm 14mm 18mm', fontSize: '10.5pt', lineHeight: 1.44 }}

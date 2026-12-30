@@ -3,6 +3,7 @@ import { Lock, User, ShieldCheck, ArrowRight, Eye, EyeOff, CheckCircle2, Calenda
 import { api } from '../utils/api';
 import type { UserSession } from '../types';
 import { AnimatedLogo } from './AnimatedLogo';
+import { OfficialLogoStrip } from './OfficialLogoStrip';
 
 export const BASE_START_YEAR = 2026;
 export const SELECTED_YEAR_STORAGE_KEY = 'sijalan_active_year_v1';
@@ -129,20 +130,27 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   return (
     <div className="min-h-screen w-full bg-[#DCE7F4] grid lg:grid-cols-12">
       {/* Left Clean Onboarding Panel (Inspired by reference's airy white + blush illustration) */}
-      <div className="lg:col-span-6 bg-white p-8 sm:p-12 lg:p-16 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-100">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-white border border-slate-100 p-1 flex items-center justify-center shadow-[0_6px_18px_rgba(15,23,42,0.08)] shrink-0">
-            <img
-              src="/logo-sitransisi-mark.png"
-              alt="Logo SI-JALAN"
-              className="w-full h-full object-contain"
-            />
-          </div>
-          <div>
-            <div className="font-extrabold text-lg text-[#1E293B] leading-tight">SI-JALAN</div>
-            <div className="text-xs font-medium text-slate-400">
-              Dinas Perhubungan Kab. Lampung Selatan
+      <div className="lg:col-span-6 bg-white p-8 sm:p-12 lg:p-14 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-100">
+        <div className="space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-white border border-slate-100 p-1 flex items-center justify-center shadow-[0_6px_18px_rgba(15,23,42,0.08)] shrink-0">
+              <img
+                src="/logo-sitransisi-mark.png"
+                alt="Logo SI-JALAN"
+                className="w-full h-full object-contain"
+              />
             </div>
+            <div>
+              <div className="font-extrabold text-lg text-[#1E293B] leading-tight">SI-JALAN</div>
+              <div className="text-xs font-medium text-slate-400">
+                Dinas Perhubungan Kab. Lampung Selatan
+              </div>
+            </div>
+          </div>
+
+          {/* 3 Logo Resmi: Pemkab Lampung Selatan • City Branding • Dishub Lampung Selatan */}
+          <div className="rounded-2xl bg-[#F8FBFF] border border-[#D4E4F4] px-4 py-3">
+            <OfficialLogoStrip compact />
           </div>
         </div>
 

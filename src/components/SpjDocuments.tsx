@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Printer,
   ArrowLeft,
@@ -19,7 +19,9 @@ import {
   Plus,
   Save,
   Trash2,
+  FileDown,
 } from 'lucide-react';
+import { printDocumentDirect, saveContainerAsPdf } from '../utils/pdfExport';
 import type {
   DocType,
   FotoKegiatan,
@@ -283,12 +285,34 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
           'Surat Perintah Tugas ini berlaku sejak tanggal ditetapkan.',
         ];
 
+  const printAreaRef = useRef<HTMLDivElement>(null);
+  const [savingPdf, setSavingPdf] = useState(false);
+
+  const spjFileBase = `SPJ_SPPD_${bidang.singkatan}_${spj.tanggalBerangkat || spj.tanggalSurat}`;
+
   const handlePrint = (docToPrint?: DocType) => {
+    const target = docToPrint || activeDoc;
+    const title = target === 'all' ? `${spjFileBase}_7_Berkas` : `${spjFileBase}_${target}`;
     if (docToPrint && docToPrint !== activeDoc) {
       setActiveDoc(docToPrint);
-      setTimeout(() => window.print(), 150);
+      setTimeout(() => printDocumentDirect({ title, orientation: 'portrait' }), 180);
     } else {
-      window.print();
+      printDocumentDirect({ title, orientation: 'portrait' });
+    }
+  };
+
+  const handleSavePdf = async (docToExport?: DocType) => {
+    const target = docToExport || activeDoc;
+    const title = target === 'all' ? `${spjFileBase}_7_Berkas` : `${spjFileBase}_${target}`;
+    setSavingPdf(true);
+    try {
+      if (docToExport && docToExport !== activeDoc) {
+        setActiveDoc(docToExport);
+        await new Promise((r) => setTimeout(r, 220));
+      }
+      await saveContainerAsPdf(printAreaRef.current, title);
+    } finally {
+      setSavingPdf(false);
     }
   };
 
@@ -470,10 +494,19 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
           </button>
           <button
             type="button"
+            disabled={savingPdf}
+            onClick={() => handleSavePdf()}
+            className="soft-pill px-4 py-2.5 rounded-full bg-[#0B2A4A] hover:bg-[#143E6B] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+          >
+            <FileDown className="w-3.5 h-3.5" />
+            {savingPdf ? 'Menyiapkan PDF...' : 'Simpan PDF'}
+          </button>
+          <button
+            type="button"
             onClick={() => handlePrint()}
             className="soft-pill px-4 py-2.5 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-xs shadow-[0_6px_16px_rgba(79,182,248,0.28)] flex items-center gap-1.5 cursor-pointer"
           >
-            <Printer className="w-3.5 h-3.5" /> Cetak Dokumen Ini (A4)
+            <Printer className="w-3.5 h-3.5" /> Cetak (Printer)
           </button>
           <button
             type="button"
@@ -679,7 +712,7 @@ export const SpjDocuments: React.FC<SpjDocumentsProps> = ({
         </div>
 
         {/* Right Preview: True 1:1 A4 Paper Sheets */}
-        <div className="xl:col-span-9 a4-viewport print-reset-layout">
+        <div ref={printAreaRef} className="xl:col-span-9 a4-viewport print-reset-layout">
           {/* ============================================================== */}
           {/* 1. SURAT TUGAS (ST) — Exact A4 Portrait (210mm × 297mm)        */}
           {/* ============================================================== */}

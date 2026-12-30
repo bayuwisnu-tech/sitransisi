@@ -1,15 +1,17 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ArrowLeft,
   Camera,
   ClipboardCheck,
   Edit3,
+  FileDown,
   FileText,
   Layers,
   Printer,
   Receipt,
   Upload,
 } from 'lucide-react';
+import { printDocumentDirect, saveContainerAsPdf } from '../utils/pdfExport';
 import type {
   FotoKegiatan,
   LemburDocType,
@@ -124,25 +126,46 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
   const pjNama = lembur.penanggungJawabNama || pptk?.nama || '-';
   const pjNip = lembur.penanggungJawabNip || pptk?.nip || '-';
 
+  const printAreaRef = useRef<HTMLDivElement>(null);
+  const [savingPdf, setSavingPdf] = useState(false);
+
+  const lemburFileBase = `Laporan_Lembur_${bidangObj?.singkatan || lembur.bidangId}_${bulanNama}_${tahunNum}`;
+
   const handlePrint = (mode?: LemburDocType) => {
     const target = mode || activeDoc;
     const isLandscape = target === 'tanda_terima';
-    const styleId = 'sijalan-dynamic-print-page';
-    let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
-    if (!styleEl) {
-      styleEl = document.createElement('style');
-      styleEl.id = styleId;
-      document.head.appendChild(styleEl);
-    }
-    styleEl.textContent = `@media print { @page { size: ${
-      isLandscape ? 'A4 landscape' : 'A4 portrait'
-    }; margin: 0; } }`;
+    const title = target === 'all' ? `${lemburFileBase}_4_Berkas` : `${lemburFileBase}_${target}`;
 
     if (mode && mode !== activeDoc) {
       setActiveDoc(mode);
-      setTimeout(() => window.print(), 220);
+      setTimeout(
+        () =>
+          printDocumentDirect({
+            title,
+            orientation: isLandscape ? 'landscape' : 'portrait',
+          }),
+        220
+      );
     } else {
-      window.print();
+      printDocumentDirect({
+        title,
+        orientation: isLandscape ? 'landscape' : 'portrait',
+      });
+    }
+  };
+
+  const handleSavePdf = async (mode?: LemburDocType) => {
+    const target = mode || activeDoc;
+    const title = target === 'all' ? `${lemburFileBase}_4_Berkas` : `${lemburFileBase}_${target}`;
+    setSavingPdf(true);
+    try {
+      if (mode && mode !== activeDoc) {
+        setActiveDoc(mode);
+        await new Promise((r) => setTimeout(r, 240));
+      }
+      await saveContainerAsPdf(printAreaRef.current, title);
+    } finally {
+      setSavingPdf(false);
     }
   };
 
@@ -215,16 +238,25 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
           </button>
           <button
             type="button"
+            disabled={savingPdf}
+            onClick={() => handleSavePdf()}
+            className="soft-pill px-4 py-2 rounded-full bg-[#0B2A4A] hover:bg-[#143E6B] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+          >
+            <FileDown className="w-4 h-4" />
+            {savingPdf ? 'Menyiapkan PDF...' : 'Simpan PDF'}
+          </button>
+          <button
+            type="button"
             onClick={() => handlePrint()}
             className="soft-pill px-5 py-2 rounded-full bg-[#7482D6] hover:bg-[#5E6CC5] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer"
           >
             <Printer className="w-4 h-4" />
-            {activeDoc === 'all' ? 'Cetak Semua (4 Berkas)' : 'Cetak Berkas Ini (A4)'}
+            {activeDoc === 'all' ? 'Cetak Semua (Printer)' : 'Cetak (Printer)'}
           </button>
           <button
             type="button"
             onClick={() => handlePrint('all')}
-            className="soft-pill px-4 py-2 rounded-full bg-[#0B2A4A] hover:bg-[#143E6B] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+            className="soft-pill px-4 py-2 rounded-full bg-[#53D3D1] hover:bg-[#36C2BF] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
           >
             <Layers className="w-3.5 h-3.5" /> Cetak 4 Berkas
           </button>
@@ -303,7 +335,7 @@ export const LemburDocuments: React.FC<LemburDocumentsProps> = ({
 
       {/* ==================== PRINTABLE A4 SHEETS ==================== */}
       <div className="a4-viewport print-reset-layout">
-        <div className="print-container">
+        <div ref={printAreaRef} className="print-container">
           {/* ============================================================== */}
           {/* 1. SURAT TUGAS (ST) — IDENTIK DENGAN FORMAT ST SPPD            */}
           {/* ============================================================== */}

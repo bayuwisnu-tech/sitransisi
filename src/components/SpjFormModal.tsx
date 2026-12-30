@@ -69,7 +69,7 @@ interface SpjFormPageProps {
 type FormStep = 'utama' | 'biaya' | 'laporan' | 'foto';
 const STEP_ORDER: FormStep[] = ['utama', 'biaya', 'laporan', 'foto'];
 
-async function compressImageToDataUrl(file: File, maxWidth = 1280): Promise<string> {
+async function compressImageToDataUrl(file: File, maxWidth = 1024): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Gagal membaca file gambar'));
@@ -86,7 +86,7 @@ async function compressImageToDataUrl(file: File, maxWidth = 1280): Promise<stri
         const ctx = canvas.getContext('2d');
         if (!ctx) return resolve(String(reader.result));
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
       };
       img.src = String(reader.result);
     };

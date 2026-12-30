@@ -1,11 +1,43 @@
-import React, { useState } from 'react';
-import { Lock, User, ShieldCheck, ArrowRight, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Lock, User, ShieldCheck, ArrowRight, Eye, EyeOff, CheckCircle2, Calendar } from 'lucide-react';
 import { api } from '../utils/api';
 import type { UserSession } from '../types';
 import { AnimatedLogo } from './AnimatedLogo';
 
+export const BASE_START_YEAR = 2026;
+export const SELECTED_YEAR_STORAGE_KEY = 'sijalan_active_year_v1';
+export const KNOWN_YEARS_STORAGE_KEY = 'sijalan_known_years_v1';
+
+export function buildAutoYearList(extraYears: number[] = []): number[] {
+  const currentYear = new Date().getFullYear();
+  const yearSet = new Set<number>();
+  // Mulai dari tahun peluncuran (2026) sampai tahun berjalan sekarang — otomatis bertambah tiap ganti tahun!
+  const minStart = Math.min(BASE_START_YEAR, currentYear);
+  for (let y = minStart; y <= currentYear; y++) {
+    yearSet.add(y);
+  }
+  try {
+    const raw = localStorage.getItem(KNOWN_YEARS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        for (const y of parsed) {
+          const n = Number(y);
+          if (n >= 2024 && n <= 2050) yearSet.add(n);
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  for (const y of extraYears) {
+    if (y >= 2024 && y <= 2050) yearSet.add(y);
+  }
+  return Array.from(yearSet).sort((a, b) => b - a);
+}
+
 interface LoginScreenProps {
-  onLoginSuccess: (user: UserSession) => void;
+  onLoginSuccess: (user: UserSession, selectedYear: number) => void;
 }
 
 const ADMIN_UTAMA_ACCOUNT = {
@@ -52,6 +84,17 @@ const BIDANG_ACCOUNTS = [
 ];
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
+  const currentYear = new Date().getFullYear();
+  const availableYears = useMemo(() => buildAutoYearList(), []);
+  const [selectedYear, setSelectedYear] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem(SELECTED_YEAR_STORAGE_KEY));
+      if (saved && availableYears.includes(saved)) return saved;
+    } catch {
+      // ignore
+    }
+    return currentYear;
+  });
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -64,7 +107,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     setLoading(true);
     try {
       const user = await api.login(username.trim(), password);
-      onLoginSuccess(user);
+      try {
+        localStorage.setItem(SELECTED_YEAR_STORAGE_KEY, String(selectedYear));
+      } catch {
+        // ignore
+      }
+      onLoginSuccess(user, selectedYear);
     } catch (err: any) {
       setError(err.message || 'Gagal masuk. Periksa username & password.');
     } finally {
@@ -225,6 +273,49 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           </div>
 
           <form onSubmit={handleSubmit} className="soft-card rounded-3xl p-6 space-y-4">
+            {/* Filter Tahun Anggaran (Otomatis bertambah tiap ganti tahun) */}
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-[#0F8B8D]" /> Tahun Anggaran
+                </label>
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#EBFBF9] text-[#0F8B8D]">
+                  {selectedYear === currentYear ? 'Tahun Berjalan' : `Arsip TA ${selectedYear}`}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {availableYears.map((yr) => {
+                  const isSel = selectedYear === yr;
+                  return (
+                    <button
+                      key={yr}
+                      type="button"
+                      onClick={() => setSelectedYear(yr)}
+                      className={`soft-pill px-4 py-2 rounded-2xl text-xs font-extrabold border cursor-pointer flex items-center gap-1.5 ${
+                        isSel
+                          ? 'bg-[#0F8B8D] text-white border-[#0F8B8D] shadow-[0_6px_16px_rgba(15,139,141,0.28)]'
+                          : 'bg-[#EFF5FC] text-[#1E293B] border-[#B4CCE6] hover:border-[#0F8B8D]'
+                      }`}
+                    >
+                      <span>TA {yr}</span>
+                      {yr === currentYear && (
+                        <span
+                          className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${
+                            isSel ? 'bg-white/25 text-white' : 'bg-[#EAF6FF] text-[#1C7ED6]'
+                          }`}
+                        >
+                          Sekarang
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] font-medium text-slate-500 mt-1.5">
+                Tahun otomatis bertambah saat pergantian tahun. Data tahun sebelumnya tetap aman &amp; bisa dicek kembali kapan saja.
+              </p>
+            </div>
+
             <div>
               <label className="block text-xs font-bold text-slate-600 mb-1.5">Username</label>
               <div className="relative">

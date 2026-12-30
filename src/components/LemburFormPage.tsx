@@ -71,7 +71,7 @@ const BULAN_NAMA = [
 ];
 const HARI_MINI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
-async function compressImage(file: File, maxWidth = 1280): Promise<string> {
+async function compressImage(file: File, maxWidth = 1024): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Gagal membaca gambar'));
@@ -86,7 +86,7 @@ async function compressImage(file: File, maxWidth = 1280): Promise<string> {
         const ctx = canvas.getContext('2d');
         if (!ctx) return resolve(String(reader.result));
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
       };
       img.src = String(reader.result);
     };

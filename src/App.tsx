@@ -44,7 +44,12 @@ import {
   hitungTotalBiaya,
   hitungTotalNotaDinas,
 } from './utils/format';
-import { LoginScreen } from './components/LoginScreen';
+import {
+  buildAutoYearList,
+  KNOWN_YEARS_STORAGE_KEY,
+  LoginScreen,
+  SELECTED_YEAR_STORAGE_KEY,
+} from './components/LoginScreen';
 import {
   CuteNotaDinasIcon,
   CuteTotalSpjIcon,
@@ -129,6 +134,25 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [realtimeNow, setRealtimeNow] = useState<Date>(() => new Date());
+  const [activeYear, setActiveYear] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem(SELECTED_YEAR_STORAGE_KEY));
+      if (saved >= 2024 && saved <= 2050) return saved;
+    } catch {
+      // ignore
+    }
+    return new Date().getFullYear();
+  });
+
+  const handleChangeActiveYear = (yr: number) => {
+    setActiveYear(yr);
+    setMonthFilter('all');
+    try {
+      localStorage.setItem(SELECTED_YEAR_STORAGE_KEY, String(yr));
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     const id = window.setInterval(() => setRealtimeNow(new Date()), 30000);
@@ -274,22 +298,65 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // SPJs strictly scoped to the currently logged-in account (for Dashboard Calendar marking)
+  const getRecordYear = (dateStr?: string): number => {
+    const y = Number(String(dateStr || '').slice(0, 4));
+    return y >= 2024 && y <= 2050 ? y : new Date().getFullYear();
+  };
+
+  // Daftar Tahun Anggaran otomatis bertambah saat pergantian tahun & selalu menyertakan tahun yang memiliki arsip data
+  const availableYears = useMemo(() => {
+    const dataYears: number[] = [];
+    for (const s of spjList) dataYears.push(getRecordYear(s.tanggalBerangkat || s.tanggalSurat));
+    for (const l of lemburList) dataYears.push(getRecordYear(l.tanggalMulai || l.tanggalSurat));
+    for (const n of notaDinasList) {
+      dataYears.push(Number(n.tahunAnggaran) || getRecordYear(n.tanggalNota));
+    }
+    return buildAutoYearList(dataYears);
+  }, [spjList, lemburList, notaDinasList, realtimeNow]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(KNOWN_YEARS_STORAGE_KEY, JSON.stringify(availableYears));
+    } catch {
+      // ignore
+    }
+  }, [availableYears]);
+
+  // Filter data sesuai Tahun Anggaran aktif (data tahun sebelumnya tetap aman & bisa dilihat kapan saja!)
+  const yearScopedSpj = useMemo(
+    () => spjList.filter((s) => getRecordYear(s.tanggalBerangkat || s.tanggalSurat) === activeYear),
+    [spjList, activeYear]
+  );
+
+  const yearScopedLembur = useMemo(
+    () => lemburList.filter((l) => getRecordYear(l.tanggalMulai || l.tanggalSurat) === activeYear),
+    [lemburList, activeYear]
+  );
+
+  const yearScopedNota = useMemo(
+    () =>
+      notaDinasList.filter(
+        (n) => (Number(n.tahunAnggaran) || getRecordYear(n.tanggalNota)) === activeYear
+      ),
+    [notaDinasList, activeYear]
+  );
+
+  // SPJs strictly scoped to the currently logged-in account & activeYear (for Dashboard Calendar marking)
   const accountOwnSpjList = useMemo(() => {
     if (!user) return [];
     if (user.role === 'super_admin') {
-      return spjList.filter((s) => s.createdBy === user.nama);
+      return yearScopedSpj.filter((s) => s.createdBy === user.nama);
     }
-    return spjList.filter((s) => s.bidangId === user.bidangId);
-  }, [spjList, user]);
+    return yearScopedSpj.filter((s) => s.bidangId === user.bidangId);
+  }, [yearScopedSpj, user]);
 
-  // SPJs scoped by bidang filter (for Admin / Sekretariat switching bidang tabs)
+  // SPJs scoped by bidang filter + activeYear (for Admin / Sekretariat switching bidang tabs)
   const bidangScopedSpj = useMemo(() => {
     if (!user) return [];
     const elevated = user.role === 'super_admin' || user.role === 'admin_sekretariat';
-    if (!elevated || filterBidang === 'all') return spjList;
-    return spjList.filter((s) => s.bidangId === filterBidang);
-  }, [spjList, user, filterBidang]);
+    if (!elevated || filterBidang === 'all') return yearScopedSpj;
+    return yearScopedSpj.filter((s) => s.bidangId === filterBidang);
+  }, [yearScopedSpj, user, filterBidang]);
 
   // Available months from currently scoped SPJs (sorted newest month first)
   const availableMonths = useMemo(() => {
@@ -367,7 +434,7 @@ export default function App() {
   const groupedLemburByMonth = useMemo(() => {
     const elevated = user?.role === 'super_admin' || user?.role === 'admin_sekretariat';
     const q = searchQuery.trim().toLowerCase();
-    const scoped = lemburList.filter((l) => {
+    const scoped = yearScopedLembur.filter((l) => {
       if (elevated && filterBidang !== 'all' && l.bidangId !== filterBidang) return false;
       if (!q) return true;
       const names = l.pegawai.map((p) => p.nama.toLowerCase()).join(' ');
@@ -392,12 +459,12 @@ export default function App() {
         items,
         totalBiaya: items.reduce((s, x) => s + hitungBiayaLembur(x).totalBersih, 0),
       }));
-  }, [lemburList, user, filterBidang, searchQuery]);
+  }, [yearScopedLembur, user, filterBidang, searchQuery]);
 
   const groupedNotaByMonth = useMemo(() => {
     const elevated = user?.role === 'super_admin' || user?.role === 'admin_sekretariat';
     const q = searchQuery.trim().toLowerCase();
-    const scoped = notaDinasList.filter((n) => {
+    const scoped = yearScopedNota.filter((n) => {
       if (elevated && filterBidang !== 'all' && n.bidangId !== filterBidang) return false;
       if (!q) return true;
       return (
@@ -421,37 +488,42 @@ export default function App() {
         items,
         totalUsulan: items.reduce((s, x) => s + hitungTotalNotaDinas(x), 0),
       }));
-  }, [notaDinasList, user, filterBidang, searchQuery]);
+  }, [yearScopedNota, user, filterBidang, searchQuery]);
 
-  // Lembur scoped by bidang filter (matches bidangScopedSpj)
+  // Lembur scoped by bidang filter + activeYear (matches bidangScopedSpj)
   const bidangScopedLembur = useMemo(() => {
     if (!user) return [];
     const elevated = user.role === 'super_admin' || user.role === 'admin_sekretariat';
-    if (!elevated || filterBidang === 'all') return lemburList;
-    return lemburList.filter((l) => l.bidangId === filterBidang);
-  }, [lemburList, user, filterBidang]);
+    if (!elevated || filterBidang === 'all') return yearScopedLembur;
+    return yearScopedLembur.filter((l) => l.bidangId === filterBidang);
+  }, [yearScopedLembur, user, filterBidang]);
 
   const stats = useMemo(() => {
     const BULAN_SHORT = [
       'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
       'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
     ];
-    const y = realtimeNow.getFullYear();
+    const nowYear = realtimeNow.getFullYear();
     const m = realtimeNow.getMonth() + 1;
     const d = realtimeNow.getDate();
-    const yearStart = `${y}-01-01`;
-    const todayStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    const bulanLabel = `${BULAN_SHORT[m - 1]} ${y}`;
-    const todayLabel = `${d} ${BULAN_SHORT[m - 1]} ${y}`;
+    const isCurrentYear = activeYear === nowYear;
+    const yearStart = `${activeYear}-01-01`;
+    const cutoffStr = isCurrentYear
+      ? `${nowYear}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+      : `${activeYear}-12-31`;
+    const bulanLabel = isCurrentYear ? `${BULAN_SHORT[m - 1]} ${activeYear}` : `Des ${activeYear}`;
+    const todayLabel = isCurrentYear
+      ? `${d} ${BULAN_SHORT[m - 1]} ${nowYear}`
+      : `Arsip Penuh TA ${activeYear}`;
 
     const sppdYtd = bidangScopedSpj.filter((s) => {
       const tgl = String(s.tanggalBerangkat || s.tanggalSurat || '').slice(0, 10);
-      return tgl >= yearStart && tgl <= todayStr;
+      return tgl >= yearStart && tgl <= cutoffStr;
     });
 
     const lemburYtd = bidangScopedLembur.filter((l) => {
       const tgl = String(l.tanggalMulai || l.tanggalSurat || '').slice(0, 10);
-      return tgl >= yearStart && tgl <= todayStr;
+      return tgl >= yearStart && tgl <= cutoffStr;
     });
 
     const sppdYtdCount = sppdYtd.length;
@@ -481,8 +553,9 @@ export default function App() {
       totalGabunganYtd,
       bulanLabel,
       todayLabel,
+      isCurrentYear,
     };
-  }, [bidangScopedSpj, bidangScopedLembur, realtimeNow]);
+  }, [bidangScopedSpj, bidangScopedLembur, realtimeNow, activeYear]);
 
   if (checkingAuth) {
     return (
@@ -498,7 +571,8 @@ export default function App() {
   if (!user) {
     return (
       <LoginScreen
-        onLoginSuccess={(u) => {
+        onLoginSuccess={(u, selectedYr) => {
+          handleChangeActiveYear(selectedYr);
           setUser(u);
           setView(u.role === 'super_admin' ? 'master' : 'beranda');
         }}
@@ -656,9 +730,9 @@ export default function App() {
           <nav className="hidden md:flex items-center gap-1 bg-[#F4F8FD] p-1.5 rounded-full">
             {[
               { id: 'beranda', label: 'Beranda', icon: Home },
-              { id: 'arsip', label: `SPPD (${spjList.length})`, icon: FolderOpen },
-              { id: 'lembur', label: `Lembur (${lemburList.length})`, icon: Timer },
-              { id: 'nota_dinas', label: `Nota Dinas (${notaDinasList.length})`, icon: FileSpreadsheet },
+              { id: 'arsip', label: `SPPD (${yearScopedSpj.length})`, icon: FolderOpen },
+              { id: 'lembur', label: `Lembur (${yearScopedLembur.length})`, icon: Timer },
+              { id: 'nota_dinas', label: `Nota Dinas (${yearScopedNota.length})`, icon: FileSpreadsheet },
               { id: 'master', label: 'Data Master', icon: Database },
             ].map((item) => {
               const Icon = item.icon;
@@ -689,8 +763,23 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right Action + Avatar + Logout */}
-          <div className="flex items-center gap-2.5">
+          {/* Right Action + Tahun Anggaran Switcher + Avatar + Logout */}
+          <div className="flex items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#EBFBF9] border border-[#8EE6E4] text-[#0F8B8D]">
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
+              <select
+                aria-label="Pilih Tahun Anggaran"
+                value={activeYear}
+                onChange={(e) => handleChangeActiveYear(Number(e.target.value))}
+                className="bg-transparent text-xs font-extrabold text-[#0F8B8D] focus:outline-none cursor-pointer pr-1"
+              >
+                {availableYears.map((yr) => (
+                  <option key={yr} value={yr} className="text-[#1E293B]">
+                    TA {yr}
+                  </option>
+                ))}
+              </select>
+            </div>
             <button
               type="button"
               onClick={() => openCreatePage()}
@@ -714,6 +803,23 @@ export default function App() {
 
       {/* Main Content Area (Full Width, Airy Spacing) */}
       <main className="flex-1 w-full px-4 sm:px-8 lg:px-10 py-6 print-reset-layout print:p-0">
+        {activeYear !== realtimeNow.getFullYear() && (
+          <div className="no-print mb-5 p-3.5 rounded-2xl bg-[#FFF7E6] border-[1.5px] border-[#F3D08A] text-[#9A5804] text-xs font-bold flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 shrink-0" />
+              <span>
+                Anda sedang melihat <strong>Arsip Tahun Anggaran {activeYear}</strong>. Data tahun sebelumnya tetap aman dan dapat dicek kapan saja.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleChangeActiveYear(realtimeNow.getFullYear())}
+              className="px-3.5 py-1.5 rounded-full bg-[#F6B744] text-white font-extrabold text-[11px] hover:bg-[#E89B1C] cursor-pointer"
+            >
+              Kembali ke TA {realtimeNow.getFullYear()} (Sekarang)
+            </button>
+          </div>
+        )}
         {!master || loadingData ? (
           <div className="py-20 text-center text-sm font-semibold text-slate-400">
             Memuat data administrasi SPJ...

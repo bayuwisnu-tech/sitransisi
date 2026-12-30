@@ -314,7 +314,7 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
   onSaved,
 }) => {
   const isEdit = Boolean(initialNota);
-  const isAdmin = user.role === 'super_admin' || user.role === 'admin_sekretariat';
+  const canSwitchBidang = user.role === 'super_admin';
 
   const nowDate = todayISO();
   const [bidangId, setBidangId] = useState<BidangId>(initialNota?.bidangId || user.bidangId);
@@ -661,7 +661,7 @@ export const NotaDinasFormPage: React.FC<NotaDinasFormPageProps> = ({
             </div>
           )}
 
-          {isAdmin && !isEdit && (
+          {canSwitchBidang && !isEdit && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {master.bidangList.map((b) => (
                 <button

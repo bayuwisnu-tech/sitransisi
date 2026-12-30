@@ -106,7 +106,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
   onSaved,
 }) => {
   const isEdit = Boolean(initialLembur);
-  const isAdmin = user.role === 'super_admin' || user.role === 'admin_sekretariat';
+  const canSwitchBidang = user.role === 'super_admin';
 
   const [step, setStep] = useState<'utama' | 'tarif' | 'foto'>('utama');
   const [saving, setSaving] = useState(false);
@@ -530,7 +530,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
       <form onSubmit={handleSubmit} className="space-y-6">
         {step === 'utama' && (
           <div className="space-y-5">
-            {isAdmin && !isEdit && (
+            {canSwitchBidang && !isEdit && (
               <div className="soft-card rounded-3xl p-5">
                 <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">
                   Pilih Bidang Pelaksana Lembur

@@ -57,7 +57,7 @@ interface MasterDataViewProps {
 export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, onRefresh }) => {
   const isSuperAdmin = user.role === 'super_admin';
   const canEditMaster = isSuperAdmin;
-  const canSwitchDasarBidang = isSuperAdmin || user.role === 'admin_sekretariat';
+  const canSwitchDasarBidang = isSuperAdmin;
 
   const [subTab, setSubTab] = useState<'pegawai' | 'dpa' | 'pejabat' | 'dasar' | 'instansi'>(
     isSuperAdmin ? 'pegawai' : 'dpa'

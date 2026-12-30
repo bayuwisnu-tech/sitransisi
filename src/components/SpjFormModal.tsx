@@ -105,7 +105,6 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
 }) => {
   const isEdit = Boolean(initialSpj);
   const isSuperAdmin = user.role === 'super_admin';
-  const isAdmin = isSuperAdmin || user.role === 'admin_sekretariat';
 
   const [activeTab, setActiveTab] = useState<FormStep>('utama');
   const [saving, setSaving] = useState(false);
@@ -848,10 +847,10 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
         {/* STEP 1: UTAMA */}
         {activeTab === 'utama' && (
           <div className="space-y-6">
-            {isAdmin && !isEdit && (
+            {isSuperAdmin && !isEdit && (
               <div className="soft-card rounded-3xl p-5">
                 <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">
-                  Pilih Bidang Pembuat SPJ (Akses Sekretariat)
+                  Pilih Bidang Pembuat SPJ (Khusus Admin Utama)
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {master.bidangList.map((b) => (

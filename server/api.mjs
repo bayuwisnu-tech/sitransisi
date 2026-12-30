@@ -1213,8 +1213,7 @@ export async function handleApiRequest(req, res) {
   if (pathname === '/api/master/dasar-surat' && method === 'PUT') {
     try {
       const body = await readBody(req);
-      const canChooseBidang =
-        sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
+      const canChooseBidang = sessionUser.role === 'super_admin';
       const targetBidang =
         canChooseBidang && body.bidangId ? body.bidangId : sessionUser.bidangId;
       const items = Array.isArray(body.items)
@@ -1564,9 +1563,8 @@ function findScheduleConflicts(spjList, pegawaiList, tanggalBerangkat, tanggalKe
   if (pathname === '/api/spj' && method === 'POST') {
     try {
       const body = await readBody(req);
-      const isAdmin =
-        sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
-      const targetBidang = isAdmin && body.bidangId ? body.bidangId : sessionUser.bidangId;
+      const canChooseBidang = sessionUser.role === 'super_admin';
+      const targetBidang = canChooseBidang && body.bidangId ? body.bidangId : sessionUser.bidangId;
       const bidangObj = BIDANG_LIST.find((b) => b.id === targetBidang) || BIDANG_LIST[0];
       const isBupati = body.penandatanganId === 'bupati';
       const tanggalSurat = body.tanggalSurat || new Date().toISOString().slice(0, 10);
@@ -1954,9 +1952,8 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
   if (pathname === '/api/lembur' && method === 'POST') {
     try {
       const body = await readBody(req);
-      const isAdmin =
-        sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
-      const targetBidang = isAdmin && body.bidangId ? body.bidangId : sessionUser.bidangId;
+      const canChooseBidang = sessionUser.role === 'super_admin';
+      const targetBidang = canChooseBidang && body.bidangId ? body.bidangId : sessionUser.bidangId;
       const bidangObj = BIDANG_LIST.find((b) => b.id === targetBidang) || BIDANG_LIST[0];
       const tanggalSurat = body.tanggalSurat || new Date().toISOString().slice(0, 10);
       const tahun = tanggalSurat.slice(0, 4) || new Date().getFullYear();
@@ -2134,9 +2131,8 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
   if (pathname === '/api/nota-dinas' && method === 'POST') {
     try {
       const body = await readBody(req);
-      const isAdmin =
-        sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
-      const targetBidang = isAdmin && body.bidangId ? body.bidangId : sessionUser.bidangId;
+      const canChooseBidang = sessionUser.role === 'super_admin';
+      const targetBidang = canChooseBidang && body.bidangId ? body.bidangId : sessionUser.bidangId;
       const bidangObj = BIDANG_LIST.find((b) => b.id === targetBidang) || BIDANG_LIST[0];
       const pptkDefault = db.instansi?.pptk?.[targetBidang] || {
         nama: 'Pejabat Pelaksana Teknis Kegiatan',

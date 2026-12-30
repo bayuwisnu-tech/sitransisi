@@ -584,7 +584,7 @@ export const LemburFormPage: React.FC<LemburFormPageProps> = ({
                     Tarif otomatis: Gol IV <strong>Rp 25.000/jam</strong> • Gol III{' '}
                     <strong>Rp 20.000/jam</strong> • Gol II &amp; PPPK <strong>Rp 17.000/jam</strong>.{' '}
                     <span className="text-[#1C7ED6] font-semibold">
-                      (Hari dinas maks. 1×/hari; Weekend/Libur boleh &gt;1× dengan total maks. 8 jam/hari lintas semua akun)
+                      (Hari dinas maks. 1×/hari; Weekend/Libur maks. 8 jam/hari; Pegawai SPPD Luar Daerah / di luar 17 Kecamatan otomatis diblokir lintas semua akun)
                     </span>
                   </p>
                 </div>

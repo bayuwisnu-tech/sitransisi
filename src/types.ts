@@ -197,6 +197,8 @@ export interface LemburBusyEntry {
   jumlahJam: number;
   isLibur: boolean;
   peruntukan: string;
+  blockedBySppdLuarDaerah?: boolean;
+  sppdTujuan?: string;
 }
 
 export type LemburDocType = 'spt' | 'absen' | 'tanda_terima' | 'foto' | 'all';

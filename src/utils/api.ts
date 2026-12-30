@@ -14,6 +14,7 @@ import type {
   SpjRecord,
   UserSession,
 } from '../types';
+import { isSppdLuarDaerah } from './tarif';
 
 const TOKEN_KEY = 'sitransisi_auth_token';
 const USER_KEY = 'sitransisi_auth_user';
@@ -334,6 +335,38 @@ function getLocalLemburBusyEntries(dates: string[], excludeId?: string): LemburB
       }
     }
   }
+
+  // Sertakan SPPD Luar Daerah / di luar 17 Kecamatan Kab. Lampung Selatan dari cache lokal lintas bidang
+  const spjMap = readJsonStorage<Record<string, SpjRecord>>(LOCAL_SPJ_KEY, {});
+  const deletedSpj = new Set(readJsonStorage<string[]>(DELETED_SPJ_KEY, []));
+  for (const s of Object.values(spjMap)) {
+    if (deletedSpj.has(s.id)) continue;
+    if (!isSppdLuarDaerah(s.tempatTujuan)) continue;
+    const start = String(s.tanggalBerangkat || s.tanggalSurat || '').slice(0, 10);
+    const end = String(s.tanggalKembali || start).slice(0, 10);
+    if (!start) continue;
+    const minD = start <= end ? start : end;
+    const maxD = start <= end ? end : start;
+    const bidangNama = BIDANG_LABEL_MAP[s.bidangId] || s.bidangId;
+    for (const tgl of dateSet) {
+      if (tgl < minD || tgl > maxD) continue;
+      for (const p of s.pegawai || []) {
+        out.push({
+          pegawaiNama: p.nama,
+          pegawaiNip: p.nip || '-',
+          lemburId: `sppd-${s.id}`,
+          bidangId: s.bidangId,
+          bidangNama,
+          tanggal: tgl,
+          jumlahJam: 8,
+          isLibur: false,
+          peruntukan: s.peruntukan,
+          blockedBySppdLuarDaerah: true,
+          sppdTujuan: s.tempatTujuan,
+        });
+      }
+    }
+  }
   return out;
 }
 
@@ -366,6 +399,18 @@ export function evaluateLemburPegawaiSchedule(
     );
     if (matching.length === 0) continue;
 
+    const tglShort = tgl.split('-').reverse().join('/');
+    // Prioritas 1: Cek apakah pegawai sedang SPPD Keluar Daerah / di luar 17 Kecamatan Kab. Lampung Selatan
+    const sppdLuar = matching.filter((b) => b.blockedBySppdLuarDaerah);
+    if (sppdLuar.length > 0) {
+      const tujuanStr = [...new Set(sppdLuar.map((b) => b.sppdTujuan || 'Luar Daerah'))].join(', ');
+      const sppdBidangs = [...new Set(sppdLuar.map((b) => b.bidangNama))].join(', ');
+      blockReasons.push(
+        `Sedang SPPD Luar Daerah (${tujuanStr}) tgl ${tglShort} di ${sppdBidangs} — tidak bisa masuk SPJ Lembur`
+      );
+      continue;
+    }
+
     const usedHours = matching.reduce((s, b) => s + (Number(b.jumlahJam) || 0), 0);
     const anyWorkday = matching.some((b) => !b.isLibur);
     const bidangs = [...new Set(matching.map((b) => b.bidangNama))].join(', ');
@@ -373,7 +418,6 @@ export function evaluateLemburPegawaiSchedule(
       jamPerTanggal && jamPerTanggal[tgl] !== undefined
         ? Math.max(0, Number(jamPerTanggal[tgl]) || 0)
         : Math.max(0, Number(h.jumlahJam) || 0);
-    const tglShort = tgl.split('-').reverse().join('/');
     const isLiburEffective = (Boolean(h.isLibur) || isWeekendISOClient(tgl)) && !anyWorkday;
 
     if (!isLiburEffective) {

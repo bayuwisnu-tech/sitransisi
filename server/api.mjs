@@ -2189,13 +2189,68 @@ function resolveLemburJadwalServer(item) {
   return out;
 }
 
+const KECAMATAN_LAMSEL_17_ALIASES = [
+  'kalianda',
+  'penengahan',
+  'rajabasa',
+  'sidomulyo',
+  'candipuro',
+  'candi puro',
+  'way panji',
+  'waypanji',
+  'katibung',
+  'palas',
+  'sragi',
+  'ketapang',
+  'bakauheni',
+  'bakaheuni',
+  'way sulan',
+  'waysulan',
+  'merbau mataram',
+  'merbaumataram',
+  'tanjung sari',
+  'tanjungsari',
+  'tanjung bintang',
+  'tanjungbintang',
+  'jati agung',
+  'jatiagung',
+  'natar',
+];
+
+function isSppdLuarDaerahServer(tempatTujuan) {
+  const text = String(tempatTujuan || '').trim().toLowerCase();
+  if (!text) return false;
+  if (
+    /\b(bandar\s*lampung|b\.?\s*lampung|bdl|tanjung\s*karang|teluk\s*betung|luar\s+daerah|luar\s+kota|luar\s+provinsi|provinsi\s+lampung|menginap)\b/i.test(
+      text
+    )
+  ) {
+    return true;
+  }
+  const inside17 = KECAMATAN_LAMSEL_17_ALIASES.some((alias) => {
+    const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`\\b${escaped}\\b`, 'i').test(text);
+  });
+  return !inside17;
+}
+
+function spjCoversDateServer(spj, dateISO) {
+  const start = String(spj.tanggalBerangkat || spj.tanggalSurat || '').slice(0, 10);
+  const end = String(spj.tanggalKembali || start).slice(0, 10);
+  if (!start) return false;
+  const s = start <= end ? start : end;
+  const e = start <= end ? end : start;
+  return dateISO >= s && dateISO <= e;
+}
+
 /**
  * Aturan pembatasan lembur lintas semua akun:
+ * - SPPD Keluar Daerah (di luar 17 Kecamatan Kab. Lampung Selatan): TIDAK BOLEH masuk SPJ Lembur pada tanggal tersebut.
  * - Hari Dinas: 1 nama pegawai hanya boleh digunakan MAKSIMAL 1x per hari dinas.
  * - Hari Libur / Weekend (Sabtu, Minggu, Tanggal Merah): boleh > 1x per hari,
  *   tetapi total akumulasi jam lembur pegawai tersebut tetap maksimal 8 jam/hari.
  */
-function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, excludeId) {
+function findLemburConflictsServer(lemburList, spjList, pegawaiList, candidateItem, excludeId) {
   const conflicts = [];
   const candJadwal = resolveLemburJadwalServer(candidateItem);
   if (!Array.isArray(pegawaiList) || pegawaiList.length === 0 || candJadwal.length === 0) {
@@ -2205,6 +2260,22 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
   for (const h of candJadwal) {
     const tgl = h.tanggal;
     for (const cand of pegawaiList) {
+      // 1. Cek konflik dengan SPPD Luar Daerah / di luar 17 Kecamatan Kab. Lampung Selatan (lintas semua bidang!)
+      let blockedBySppd = false;
+      for (const spj of spjList || []) {
+        if (!isSppdLuarDaerahServer(spj.tempatTujuan)) continue;
+        if (!spjCoversDateServer(spj, tgl)) continue;
+        const spjPegs = Array.isArray(spj.pegawai) ? spj.pegawai : [];
+        if (spjPegs.some((sp) => isSamePegawai(cand, sp))) {
+          conflicts.push(
+            `${cand.nama} pada ${tgl} sedang SPPD Luar Daerah (${spj.tempatTujuan}) di ${getBidangNamaById(spj.bidangId)} — tidak dapat masuk SPJ Lembur`
+          );
+          blockedBySppd = true;
+          break;
+        }
+      }
+      if (blockedBySppd) continue;
+
       const candJam =
         cand.jamPerTanggal && cand.jamPerTanggal[tgl] !== undefined
           ? Math.max(0, Number(cand.jamPerTanggal[tgl]) || 0)
@@ -2293,6 +2364,30 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
           }
         }
       }
+
+      // Tambahkan juga pegawai yang sedang SPPD Luar Daerah / di luar 17 Kecamatan Kab. Lampung Selatan
+      for (const s of db.spjList || []) {
+        if (!isSppdLuarDaerahServer(s.tempatTujuan)) continue;
+        const bidangNama = getBidangNamaById(s.bidangId);
+        for (const tgl of dateSet) {
+          if (!spjCoversDateServer(s, tgl)) continue;
+          for (const p of s.pegawai || []) {
+            busy.push({
+              pegawaiNama: p.nama,
+              pegawaiNip: p.nip || '-',
+              lemburId: `sppd-${s.id}`,
+              bidangId: s.bidangId,
+              bidangNama,
+              tanggal: tgl,
+              jumlahJam: 8,
+              isLibur: false,
+              peruntukan: s.peruntukan,
+              blockedBySppdLuarDaerah: true,
+              sppdTujuan: s.tempatTujuan,
+            });
+          }
+        }
+      }
     }
     sendJson(res, 200, { busy });
     return true;
@@ -2333,6 +2428,7 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
 
       const lemburConflicts = findLemburConflictsServer(
         db.lemburList || [],
+        db.spjList || [],
         body.pegawai,
         body,
         ''
@@ -2428,6 +2524,7 @@ function findLemburConflictsServer(lemburList, pegawaiList, candidateItem, exclu
       const mergedCandidate = { ...existing, ...body };
       const lemburConflicts = findLemburConflictsServer(
         db.lemburList || [],
+        db.spjList || [],
         nextPegawai,
         mergedCandidate,
         existing.id

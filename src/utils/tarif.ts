@@ -294,3 +294,37 @@ export function deteksiTarifTujuan(
     keterangan: '',
   };
 }
+
+/**
+ * Menentukan apakah tujuan SPPD termasuk KELUAR DAERAH / DI LUAR KOTA / DI LUAR 17 KECAMATAN Kab. Lampung Selatan.
+ * Jika true, pegawai yang berangkat SPPD pada tanggal tersebut TIDAK BOLEH masuk SPJ Lembur.
+ */
+export function isSppdLuarDaerah(tempatTujuan?: string): boolean {
+  const text = String(tempatTujuan || '').trim().toLowerCase();
+  if (!text) return false;
+
+  // 1. Bandar Lampung (termasuk "Terminal Rajabasa, Bandar Lampung"), Provinsi, Luar Daerah/Kota -> LUAR DAERAH
+  const itemBdl = DAFTAR_TARIF_TUJUAN.find((t) => t.id === 'bandar-lampung');
+  if (
+    itemBdl?.aliases.some((alias) =>
+      new RegExp(`\\b${alias.replace(/\./g, '\\.')}\\b`, 'i').test(text)
+    ) ||
+    /\b(luar\s+daerah|luar\s+kota|luar\s+provinsi|provinsi\s+lampung|menginap)\b/i.test(text)
+  ) {
+    return true;
+  }
+
+  // 2. Cek apakah tujuan termasuk salah satu dari 17 Kecamatan Kab. Lampung Selatan
+  const kecamatanItems = DAFTAR_TARIF_TUJUAN.filter(
+    (t) => t.id !== 'bandar-lampung' && t.id !== 'menginap-luar-daerah'
+  );
+  const inside17Kecamatan = kecamatanItems.some((item) =>
+    item.aliases.some((alias) => {
+      const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`\\b${escaped}\\b`, 'i').test(text);
+    })
+  );
+
+  // Jika di luar data 17 kecamatan Kab. Lampung Selatan -> LUAR DAERAH (blokir Lembur)
+  return !inside17Kecamatan;
+}

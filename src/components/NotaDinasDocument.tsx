@@ -285,43 +285,8 @@ export const NotaDinasDocument: React.FC<NotaDinasDocumentProps> = ({
               ucapkan terima kasih.
             </p>
 
-            {/* Bottom Section: 2-Column Paraf Verifikasi Box (Pojok Kiri Bawah) + PPTK Signature (Kanan) */}
-            <div className="flex items-end justify-between gap-6 mt-6">
-              {/* Pojok Kiri Bawah: 2 Kotak Kolom Paraf Verifikasi */}
-              <div className="w-[74mm]">
-                <table className="w-full border-collapse border border-black text-[8.5pt] leading-tight">
-                  <thead>
-                    <tr className="bg-slate-100/80">
-                      <th
-                        colSpan={2}
-                        className="border border-black px-2 py-1 text-center font-bold uppercase tracking-wide"
-                      >
-                        Paraf Verifikasi
-                      </th>
-                    </tr>
-                    <tr>
-                      <th className="border border-black px-1.5 py-1 text-center font-semibold w-1/2">
-                        PPK-SKPD
-                      </th>
-                      <th className="border border-black px-1.5 py-1 text-center font-semibold w-1/2">
-                        Bendahara Pengeluaran
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td className="border border-black h-[44px] align-bottom text-center pb-1 text-[7.5pt] text-slate-500">
-                        &nbsp;
-                      </td>
-                      <td className="border border-black h-[44px] align-bottom text-center pb-1 text-[7.5pt] text-slate-500">
-                        &nbsp;
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Kanan Bawah: Tanda Tangan PPTK */}
+            {/* Signature Block — PPTK */}
+            <div className="flex justify-end mt-6">
               <div className="w-[78mm] text-left leading-snug">
                 <div>{nota.pptkJabatan || 'Pejabat Pelaksana Teknis Kegiatan (PPTK)'}</div>
                 <div className="h-[60px]" />

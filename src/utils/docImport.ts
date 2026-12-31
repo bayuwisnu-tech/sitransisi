@@ -16,6 +16,68 @@ export interface ParsedPegawaiRow {
   bidangId: BidangId;
 }
 
+export const PANGKAT_GOLONGAN_GROUPS: { group: string; items: string[] }[] = [
+  {
+    group: 'PPPK',
+    items: [
+      'PPPK',
+      'PPPK Golongan IX',
+      'PPPK Golongan VII',
+      'PPPK Golongan V',
+      'PPPK Paruh Waktu',
+    ],
+  },
+  {
+    group: 'Golongan IV (Pembina)',
+    items: [
+      'Pembina Utama (IV/e)',
+      'Pembina Utama Madya (IV/d)',
+      'Pembina Utama Muda (IV/c)',
+      'Pembina Tk. I (IV/b)',
+      'Pembina (IV/a)',
+    ],
+  },
+  {
+    group: 'Golongan III (Penata)',
+    items: [
+      'Penata Tk. I (III/d)',
+      'Penata (III/c)',
+      'Penata Muda Tk. I (III/b)',
+      'Penata Muda (III/a)',
+    ],
+  },
+  {
+    group: 'Golongan II (Pengatur)',
+    items: [
+      'Pengatur Tk. I (II/d)',
+      'Pengatur (II/c)',
+      'Pengatur Muda Tk. I (II/b)',
+      'Pengatur Muda (II/a)',
+    ],
+  },
+  {
+    group: 'Golongan I (Juru)',
+    items: [
+      'Juru Tk. I (I/d)',
+      'Juru (I/c)',
+      'Juru Muda Tk. I (I/b)',
+      'Juru Muda (I/a)',
+    ],
+  },
+];
+
+export const PANGKAT_GOLONGAN_OPTIONS: string[] = PANGKAT_GOLONGAN_GROUPS.flatMap(
+  (g) => g.items
+);
+
+export function normalizePangkatOrPppk(raw?: string | null): string {
+  const s = String(raw ?? '').replace(/\s+/g, ' ').trim();
+  if (!s || /^[-–—]+$/.test(s) || /^n\/?a$/i.test(s) || s === '0') {
+    return 'PPPK';
+  }
+  return s.replace(/\bTk\.I\b/g, 'Tk. I');
+}
+
 function cleanCell(val: unknown): string {
   return String(val ?? '')
     .replace(/\r/g, '\n')
@@ -144,11 +206,16 @@ function parseMatrixRows(rows: unknown[][], defaultBidang: BidangId): ParsedPega
 
     const pangkatCell = colMap.pangkat >= 0 ? cleanCell(row[colMap.pangkat]) : '';
     const golCell = colMap.gol >= 0 ? cleanCell(row[colMap.gol]) : '';
-    let pangkat = [pangkatCell, golCell && !pangkatCell.includes(golCell) ? `(${golCell.replace(/[()]/g, '')})` : '']
+    const rawPangkat = [
+      pangkatCell && !/^[-–—]+$/.test(pangkatCell) ? pangkatCell : '',
+      golCell && !/^[-–—]+$/.test(golCell) && !pangkatCell.includes(golCell)
+        ? `(${golCell.replace(/[()]/g, '')})`
+        : '',
+    ]
       .filter(Boolean)
       .join(' ')
       .trim();
-    if (!pangkat) pangkat = '-';
+    const pangkat = normalizePangkatOrPppk(rawPangkat);
 
     const jabatan = (colMap.jabatan >= 0 ? cleanCell(row[colMap.jabatan]) : '') || 'Pelaksana';
     const rawTglLahir = colMap.tglLahir >= 0 ? cleanCell(row[colMap.tglLahir]) : '';
@@ -186,7 +253,7 @@ export function parsePegawaiFromText(rawText: string, defaultBidang: BidangId): 
       results.push({
         nama: current.nama,
         nip: current.nip || '-',
-        pangkat: current.pangkat || '-',
+        pangkat: normalizePangkatOrPppk(current.pangkat),
         jabatan: current.jabatan || 'Pelaksana',
         tanggalLahir: getTanggalLahirFromNip(current.nip) || current.tanggalLahir || '-',
         bidangId: inferBidangFromText(current.jabatan || '', defaultBidang),
@@ -283,11 +350,11 @@ export function parsePegawaiFromText(rawText: string, defaultBidang: BidangId): 
       detailStr = lines[i + 1];
     }
 
-    let pangkat = '-';
+    let pangkat = 'PPPK';
     let jabatan = detailStr;
     const pMatch = detailStr.match(PANGKAT_RE);
     if (pMatch) {
-      pangkat = pMatch[0].trim();
+      pangkat = normalizePangkatOrPppk(pMatch[0]);
       jabatan = cleanCell(detailStr.replace(pMatch[0], ' ').replace(/^[\s\-–•,;/]+|[\s\-–•,;/]+$/g, ''));
     }
     if (!jabatan) jabatan = 'Pelaksana';

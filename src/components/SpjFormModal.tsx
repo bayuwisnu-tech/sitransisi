@@ -50,6 +50,10 @@ import {
 } from '../utils/format';
 import { api, isSameEmployee } from '../utils/api';
 import {
+  PANGKAT_GOLONGAN_GROUPS,
+  normalizePangkatOrPppk,
+} from '../utils/docImport';
+import {
   DAFTAR_TARIF_TUJUAN,
   TARIF_UANG_HARIAN_MENGINAP_LUAR_DAERAH,
   deteksiTarifTujuan,
@@ -188,7 +192,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
   // Quick-add custom employee
   const [quickNama, setQuickNama] = useState('');
   const [quickNip, setQuickNip] = useState('');
-  const [quickPangkat, setQuickPangkat] = useState('');
+  const [quickPangkat, setQuickPangkat] = useState('PPPK');
   const [quickJabatan, setQuickJabatan] = useState('');
   const [quickTglLahir, setQuickTglLahir] = useState('');
   const [saveToMaster, setSaveToMaster] = useState(true);
@@ -1188,13 +1192,21 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                         placeholder="NIP (otomatis baca tgl lahir)"
                         className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold"
                       />
-                      <input
-                        type="text"
-                        value={quickPangkat}
+                      <select
+                        value={normalizePangkatOrPppk(quickPangkat)}
                         onChange={(e) => setQuickPangkat(e.target.value)}
-                        placeholder="Pangkat / Golongan"
-                        className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold"
-                      />
+                        className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#4FB6F8] focus:outline-none text-sm font-semibold cursor-pointer"
+                      >
+                        {PANGKAT_GOLONGAN_GROUPS.map((grp) => (
+                          <optgroup key={grp.group} label={grp.group}>
+                            {grp.items.map((opt) => (
+                              <option key={opt} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
                       <input
                         type="text"
                         value={quickJabatan}

@@ -894,6 +894,14 @@ async function callGoogleAppsScript(cfg, action, extraPayload = {}) {
   }
 }
 
+function normalizePangkatServer(raw) {
+  const s = String(raw ?? '').replace(/\s+/g, ' ').trim();
+  if (!s || /^[-–—]+$/.test(s) || /^n\/?a$/i.test(s) || s === '0') {
+    return 'PPPK';
+  }
+  return s.replace(/\bTk\.I\b/g, 'Tk. I');
+}
+
 async function ensureHydratedFromGoogle(req, db, force = false) {
   const cfg = getCloudConfig(req, db);
   if (!cfg.scriptUrl) return false;
@@ -905,7 +913,12 @@ async function ensureHydratedFromGoogle(req, db, force = false) {
     if (Array.isArray(g.spjList) && g.spjList.length > 0) db.spjList = g.spjList;
     if (Array.isArray(g.lemburList) && g.lemburList.length > 0) db.lemburList = g.lemburList;
     if (Array.isArray(g.notaDinasList) && g.notaDinasList.length > 0) db.notaDinasList = g.notaDinasList;
-    if (Array.isArray(g.pegawai) && g.pegawai.length > 0) db.pegawai = g.pegawai;
+    if (Array.isArray(g.pegawai) && g.pegawai.length > 0) {
+      db.pegawai = g.pegawai.map((p) => ({
+        ...p,
+        pangkat: normalizePangkatServer(p.pangkat),
+      }));
+    }
     if (Array.isArray(g.dpaBelanja) && g.dpaBelanja.length > 0) db.dpaBelanja = g.dpaBelanja;
     if (Array.isArray(g.users) && g.users.length > 0) {
       db.users = g.users.map((u) => {
@@ -1554,7 +1567,10 @@ export async function handleApiRequest(req, res) {
       bidangList: BIDANG_LIST,
       instansi: db.instansi,
       pejabatPenandatangan: db.pejabatPenandatangan,
-      pegawai: db.pegawai,
+      pegawai: (db.pegawai || []).map((p) => ({
+        ...p,
+        pangkat: normalizePangkatServer(p.pangkat),
+      })),
       dpaBelanja: visibleDpa,
       dasarSuratPerBidang: db.dasarSuratPerBidang,
       allPegawaiCount: db.pegawai.length,
@@ -1783,7 +1799,7 @@ export async function handleApiRequest(req, res) {
         const nama = String(raw.nama || '').trim();
         if (!nama) continue;
         const nip = String(raw.nip || '-').trim() || '-';
-        const pangkat = String(raw.pangkat || '-').trim() || '-';
+        const pangkat = normalizePangkatServer(raw.pangkat);
         const jabatan = String(raw.jabatan || 'Pelaksana').trim() || 'Pelaksana';
         const tanggalLahir =
           getTanggalLahirFromNipServer(nip) || String(raw.tanggalLahir || '-').trim() || '-';
@@ -1799,7 +1815,7 @@ export async function handleApiRequest(req, res) {
             ...db.pegawai[existingIdx],
             nama,
             nip: nip !== '-' ? nip : db.pegawai[existingIdx].nip,
-            pangkat: pangkat !== '-' ? pangkat : db.pegawai[existingIdx].pangkat,
+            pangkat: normalizePangkatServer(pangkat || db.pegawai[existingIdx].pangkat),
             jabatan: jabatan !== 'Pelaksana' ? jabatan : db.pegawai[existingIdx].jabatan,
             tanggalLahir:
               tanggalLahir !== '-' ? tanggalLahir : db.pegawai[existingIdx].tanggalLahir || '-',
@@ -1851,7 +1867,7 @@ export async function handleApiRequest(req, res) {
         id: `peg-${crypto.randomUUID().slice(0, 8)}`,
         nama,
         nip: nipVal,
-        pangkat: String(body.pangkat || '-').trim() || '-',
+        pangkat: normalizePangkatServer(body.pangkat),
         jabatan: String(body.jabatan || 'Pelaksana').trim() || 'Pelaksana',
         tanggalLahir:
           getTanggalLahirFromNipServer(nipVal) || String(body.tanggalLahir || '-').trim() || '-',
@@ -1885,7 +1901,7 @@ export async function handleApiRequest(req, res) {
         ...db.pegawai[idx],
         nama: String(body.nama ?? db.pegawai[idx].nama).trim(),
         nip: nextNip,
-        pangkat: String(body.pangkat ?? db.pegawai[idx].pangkat).trim() || '-',
+        pangkat: normalizePangkatServer(body.pangkat ?? db.pegawai[idx].pangkat),
         jabatan: String(body.jabatan ?? db.pegawai[idx].jabatan).trim() || 'Pelaksana',
         tanggalLahir:
           getTanggalLahirFromNipServer(nextNip) ||

@@ -49,7 +49,10 @@ import {
   sortPegawaiByHierarchy,
 } from '../utils/format';
 import {
+  PANGKAT_GOLONGAN_GROUPS,
+  PANGKAT_GOLONGAN_OPTIONS,
   downloadPegawaiTemplateXlsx,
+  normalizePangkatOrPppk,
   parsePegawaiFromFile,
   parsePegawaiFromText,
   type ParsedPegawaiRow,
@@ -95,7 +98,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
   // Add / Edit Single Pegawai state
   const [nama, setNama] = useState('');
   const [nip, setNip] = useState('');
-  const [pangkat, setPangkat] = useState('');
+  const [pangkat, setPangkat] = useState('PPPK');
   const [jabatan, setJabatan] = useState('');
   const [tanggalLahir, setTanggalLahir] = useState('');
   const [editingPegawai, setEditingPegawai] = useState<Pegawai | null>(null);
@@ -540,18 +543,45 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
       await api.addPegawai({
         nama,
         nip,
-        pangkat,
+        pangkat: normalizePangkatOrPppk(pangkat),
         jabatan,
         tanggalLahir,
         bidangId: 'sekretariat',
       });
       setNama('');
       setNip('');
-      setPangkat('');
+      setPangkat('PPPK');
       setJabatan('');
       setTanggalLahir('');
       onRefresh();
       notify('Pegawai berhasil ditambahkan ke database.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleBulkFixStripToPppk = async () => {
+    const stripRows = master.pegawai.filter((p) => {
+      const s = String(p.pangkat || '').trim();
+      return !s || /^[-–—]+$/.test(s);
+    });
+    if (stripRows.length === 0) return;
+    setSaving(true);
+    setErrorMsg('');
+    try {
+      const payload = stripRows.map((p) => ({
+        nama: p.nama,
+        nip: p.nip,
+        pangkat: 'PPPK',
+        jabatan: p.jabatan,
+        tanggalLahir: p.tanggalLahir || '-',
+        bidangId: p.bidangId || 'sekretariat',
+      }));
+      await api.bulkAddPegawai(payload, 'sekretariat');
+      onRefresh();
+      notify(`Sukses! ${stripRows.length} pegawai berpangkat "-" telah diubah menjadi PPPK dan disimpan.`);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal memperbarui data pegawai.');
     } finally {
       setSaving(false);
     }
@@ -638,6 +668,39 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
     };
     return (bId && map[bId]) || map.sekretariat;
   };
+
+  const renderPangkatSelect = (
+    value: string,
+    onChange: (val: string) => void,
+    className: string
+  ) => {
+    const normalized = normalizePangkatOrPppk(value);
+    const hasCustomValue =
+      normalized && !PANGKAT_GOLONGAN_OPTIONS.includes(normalized);
+    return (
+      <select
+        value={normalized}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${className} cursor-pointer`}
+      >
+        {hasCustomValue && <option value={normalized}>{normalized}</option>}
+        {PANGKAT_GOLONGAN_GROUPS.map((grp) => (
+          <optgroup key={grp.group} label={grp.group}>
+            {grp.items.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    );
+  };
+
+  const stripPegawaiCount = master.pegawai.filter((p) => {
+    const s = String(p.pangkat || '').trim();
+    return !s || /^[-–—]+$/.test(s);
+  }).length;
 
   const inputCls =
     'w-full px-4 py-2.5 rounded-2xl bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-sm font-semibold text-[#1E293B] disabled:opacity-65 transition';
@@ -923,16 +986,14 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                               />
                             </td>
                             <td className="py-1.5 pr-2">
-                              <input
-                                type="text"
-                                value={row.pangkat}
-                                onChange={(e) =>
+                              {renderPangkatSelect(
+                                row.pangkat,
+                                (val) =>
                                   setParsedPreview((prev) =>
-                                    prev.map((r, i) => (i === idx ? { ...r, pangkat: e.target.value } : r))
-                                  )
-                                }
-                                className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
-                              />
+                                    prev.map((r, i) => (i === idx ? { ...r, pangkat: val } : r))
+                                  ),
+                                'w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-semibold text-[#1E293B]'
+                              )}
                             </td>
                             <td className="py-1.5 pr-2">
                               <input
@@ -1003,13 +1064,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                 placeholder="NIP (otomatis baca tgl lahir)"
                 className={inputCls}
               />
-              <input
-                type="text"
-                value={pangkat}
-                onChange={(e) => setPangkat(e.target.value)}
-                placeholder="Pangkat / Golongan"
-                className={inputCls}
-              />
+              {renderPangkatSelect(pangkat, setPangkat, inputCls)}
               <input
                 type="text"
                 value={jabatan}
@@ -1052,9 +1107,21 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                 className="w-full pl-11 pr-4 py-2.5 rounded-full bg-white shadow-sm border border-[#C0D5EC] text-xs sm:text-sm font-semibold focus:outline-none focus:border-[#4FB6F8]"
               />
             </div>
-            <span className="px-4 py-1.5 rounded-full bg-[#1E293B] text-white text-xs font-bold">
-              General Data • Total {filteredPegawai.length} Pegawai
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {isSuperAdmin && stripPegawaiCount > 0 && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleBulkFixStripToPppk}
+                  className="soft-pill px-4 py-1.5 rounded-full bg-[#53D3D1] hover:bg-[#36C2BF] text-white text-xs font-extrabold cursor-pointer shadow-xs"
+                >
+                  Ubah {stripPegawaiCount} Data &ldquo;-&rdquo; Jadi PPPK
+                </button>
+              )}
+              <span className="px-4 py-1.5 rounded-full bg-[#1E293B] text-white text-xs font-bold">
+                General Data • Total {filteredPegawai.length} Pegawai
+              </span>
+            </div>
           </div>
 
           {/* Inline Edit Card */}
@@ -1099,15 +1166,11 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ user, master, on
                   placeholder="NIP"
                   className={inputCls}
                 />
-                <input
-                  type="text"
-                  value={editingPegawai.pangkat}
-                  onChange={(e) =>
-                    setEditingPegawai({ ...editingPegawai, pangkat: e.target.value })
-                  }
-                  placeholder="Pangkat / Golongan"
-                  className={inputCls}
-                />
+                {renderPangkatSelect(
+                  editingPegawai.pangkat,
+                  (val) => setEditingPegawai({ ...editingPegawai, pangkat: val }),
+                  inputCls
+                )}
                 <input
                   type="text"
                   value={editingPegawai.jabatan}

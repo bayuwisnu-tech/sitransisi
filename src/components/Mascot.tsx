@@ -319,14 +319,289 @@ export const CuteNotaDinasIcon: React.FC<{ className?: string }> = ({
   </svg>
 );
 
-export const UserAvatar: React.FC<{ kode: string; color?: string }> = ({
-  kode,
-  color = '#4FB6F8',
-}) => (
-  <div
-    className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-sm text-white shadow-sm ring-4 ring-white shrink-0"
-    style={{ backgroundColor: color }}
-  >
-    {kode.slice(0, 3)}
-  </div>
-);
+const BIDANG_META: Record<
+  string,
+  { title: string; bgFrom: string; bgTo: string; ring: string }
+> = {
+  ADM: {
+    title: 'Admin Utama SI-JALAN',
+    bgFrom: '#1E3A8A',
+    bgTo: '#0B2A4A',
+    ring: '#93C5FD',
+  },
+  SEK: {
+    title: 'Sekretariat',
+    bgFrom: '#4FB6F8',
+    bgTo: '#1C7ED6',
+    ring: '#BAE6FD',
+  },
+  LL: {
+    title: 'Bidang Lalu Lintas',
+    bgFrom: '#FBBF24',
+    bgTo: '#D97706',
+    ring: '#FDE68A',
+  },
+  ANG: {
+    title: 'Bidang Angkutan',
+    bgFrom: '#818CF8',
+    bgTo: '#4F46E5',
+    ring: '#C7D2FE',
+  },
+  TSPK: {
+    title: 'Bidang Teknik Sarana, Prasarana dan Keselamatan (TSPK)',
+    bgFrom: '#2DD4BF',
+    bgTo: '#0F766E',
+    ring: '#99F6E4',
+  },
+};
+
+function resolveBidangKey(kode: string): 'ADM' | 'SEK' | 'LL' | 'ANG' | 'TSPK' {
+  const k = String(kode || '').trim().toUpperCase();
+  if (k === 'ADM' || k === 'ADMIN' || k === 'SUPER_ADMIN') return 'ADM';
+  if (k === 'LL' || k === 'LALULINTAS' || k === 'LALU LINTAS') return 'LL';
+  if (k === 'ANG' || k === 'ANGKUTAN') return 'ANG';
+  if (k === 'TSPK') return 'TSPK';
+  return 'SEK';
+}
+
+export const UserAvatar: React.FC<{
+  kode: string;
+  color?: string;
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+}> = ({ kode, size = 'md' }) => {
+  const key = resolveBidangKey(kode);
+  const meta = BIDANG_META[key];
+  const uid = React.useId().replace(/:/g, '');
+  const sizeCls =
+    size === 'xs'
+      ? 'w-5 h-5'
+      : size === 'sm'
+        ? 'w-9 h-9'
+        : size === 'lg'
+          ? 'w-12 h-12'
+          : 'w-11 h-11';
+  const ringCls = size === 'xs' ? 'ring-1 ring-white/80' : 'ring-2 ring-white shadow-md';
+
+  return (
+    <div
+      title={meta.title}
+      aria-label={meta.title}
+      className={`${sizeCls} rounded-full flex items-center justify-center shrink-0 overflow-hidden ${ringCls}`}
+    >
+      <svg viewBox="0 0 64 64" className="w-full h-full">
+        <defs>
+          <linearGradient id={`bg-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={meta.bgFrom} />
+            <stop offset="100%" stopColor={meta.bgTo} />
+          </linearGradient>
+        </defs>
+
+        {/* Circular gradient emblem base */}
+        <circle cx="32" cy="32" r="32" fill={`url(#bg-${uid})`} />
+        {/* Subtle inner shine ring */}
+        <circle
+          cx="32"
+          cy="32"
+          r="28.5"
+          fill="none"
+          stroke={meta.ring}
+          strokeOpacity="0.45"
+          strokeWidth="1.5"
+        />
+        <ellipse cx="24" cy="14" rx="14" ry="6" fill="#FFFFFF" opacity="0.16" />
+
+        {/* 1. ADMIN UTAMA — Perisai Mahkota Kendali Master */}
+        {key === 'ADM' && (
+          <g>
+            {/* Outer shield */}
+            <path
+              d="M32 11 L48 17.5 V31.5 C48 42.5 41.2 50.2 32 54 C22.8 50.2 16 42.5 16 31.5 V17.5 Z"
+              fill="#FFFFFF"
+              fillOpacity="0.15"
+              stroke="#FFFFFF"
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+            />
+            {/* Crown on top */}
+            <path
+              d="M22.5 31 L24.5 21.5 L29.5 26 L32 19.5 L34.5 26 L39.5 21.5 L41.5 31 Z"
+              fill="#FBBF24"
+              stroke="#FFFFFF"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+            <rect x="22.5" y="32.5" width="19" height="3.5" rx="1.7" fill="#FDE68A" />
+            {/* Star check bottom */}
+            <path
+              d="M27.5 42 L30.8 45.2 L37 38.8"
+              fill="none"
+              stroke="#53D3D1"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </g>
+        )}
+
+        {/* 2. SEKRETARIAT — Dokumen Resmi, Pena & Stempel Koordinasi */}
+        {key === 'SEK' && (
+          <g>
+            {/* Back sheet */}
+            <rect
+              x="21"
+              y="13"
+              width="25"
+              height="33"
+              rx="4.5"
+              fill="#BAE6FD"
+              opacity="0.55"
+              transform="rotate(6 33 30)"
+            />
+            {/* Front official document */}
+            <rect
+              x="17"
+              y="14"
+              width="26"
+              height="34"
+              rx="4.5"
+              fill="#FFFFFF"
+            />
+            {/* Header & text lines */}
+            <rect x="21.5" y="20" width="17" height="3.2" rx="1.6" fill="#1C7ED6" />
+            <rect x="21.5" y="26.5" width="17" height="2.4" rx="1.2" fill="#94A3B8" />
+            <rect x="21.5" y="31.5" width="13" height="2.4" rx="1.2" fill="#94A3B8" />
+            <rect x="21.5" y="36.5" width="10" height="2.4" rx="1.2" fill="#CBD5E1" />
+            {/* Official golden seal / check badge */}
+            <circle cx="43" cy="43" r="9.5" fill="#FBBF24" stroke="#1C7ED6" strokeWidth="2" />
+            <path
+              d="M39.2 43 L41.8 45.6 L46.8 40.4"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </g>
+        )}
+
+        {/* 3. BIDANG LALU LINTAS — Lampu Lalu Lintas 3 Warna & Jalan Raya */}
+        {key === 'LL' && (
+          <g>
+            {/* Road perspective bottom */}
+            <path d="M12 52 L22 39 H42 L52 52 Z" fill="#1E293B" opacity="0.35" />
+            <line
+              x1="32"
+              y1="42"
+              x2="32"
+              y2="50"
+              stroke="#FFFFFF"
+              strokeWidth="2.2"
+              strokeDasharray="3 2.5"
+              strokeLinecap="round"
+            />
+            {/* Traffic light housing */}
+            <rect
+              x="22"
+              y="10"
+              width="20"
+              height="36"
+              rx="6"
+              fill="#0F172A"
+              stroke="#FFFFFF"
+              strokeWidth="2.2"
+            />
+            {/* Side visors */}
+            <path d="M21 16 L16.5 18 V20.5 L21 19 Z" fill="#FFFFFF" opacity="0.9" />
+            <path d="M21 25.5 L16.5 27.5 V30 L21 28.5 Z" fill="#FFFFFF" opacity="0.9" />
+            <path d="M43 16 L47.5 18 V20.5 L43 19 Z" fill="#FFFFFF" opacity="0.9" />
+            <path d="M43 25.5 L47.5 27.5 V30 L43 28.5 Z" fill="#FFFFFF" opacity="0.9" />
+            {/* Red, Yellow, Green lights */}
+            <circle cx="32" cy="18.5" r="4" fill="#EF4444" />
+            <circle cx="32" cy="28" r="4" fill="#FACC15" />
+            <circle cx="32" cy="37.5" r="4" fill="#22C55E" />
+            {/* Pole */}
+            <rect x="29.5" y="46" width="5" height="7" rx="1.5" fill="#FFFFFF" />
+          </g>
+        )}
+
+        {/* 4. BIDANG ANGKUTAN — Bus Angkutan Umum Modern Tampak Depan */}
+        {key === 'ANG' && (
+          <g>
+            {/* Side mirrors */}
+            <rect x="11.5" y="21" width="3.5" height="7.5" rx="1.5" fill="#FFFFFF" />
+            <rect x="49" y="21" width="3.5" height="7.5" rx="1.5" fill="#FFFFFF" />
+            {/* Bus main body */}
+            <rect
+              x="16"
+              y="13"
+              width="32"
+              height="33"
+              rx="6.5"
+              fill="#FFFFFF"
+            />
+            {/* Route destination board */}
+            <rect x="23" y="16" width="18" height="3.2" rx="1.6" fill="#4F46E5" />
+            {/* Panoramic windshield */}
+            <rect x="19.5" y="21.5" width="25" height="12.5" rx="3" fill="#4F46E5" />
+            {/* Windshield reflection */}
+            <path
+              d="M22 31 L27 23.5 H30 L25 31 Z"
+              fill="#FFFFFF"
+              opacity="0.35"
+            />
+            {/* Headlights */}
+            <circle cx="22.5" cy="39.5" r="2.7" fill="#FBBF24" />
+            <circle cx="41.5" cy="39.5" r="2.7" fill="#FBBF24" />
+            {/* Front grille */}
+            <rect x="28" y="38.2" width="8" height="2.6" rx="1.3" fill="#818CF8" />
+            {/* Wheels */}
+            <rect x="19" y="45.5" width="6.5" height="6" rx="2" fill="#0F172A" />
+            <rect x="38.5" y="45.5" width="6.5" height="6" rx="2" fill="#0F172A" />
+            {/* Road line */}
+            <line
+              x1="13"
+              y1="52.5"
+              x2="51"
+              y2="52.5"
+              stroke="#C7D2FE"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </g>
+        )}
+
+        {/* 5. BIDANG TSPK — Perisai Keselamatan + Roda Gigi Teknik Sarana & Prasarana */}
+        {key === 'TSPK' && (
+          <g>
+            {/* Safety Shield */}
+            <path
+              d="M32 10.5 L48.5 17 V31 C48.5 42.5 41.5 50.2 32 54 C22.5 50.2 15.5 42.5 15.5 31 V17 Z"
+              fill="#FFFFFF"
+            />
+            {/* Inner safety teal shield */}
+            <path
+              d="M32 14.5 L44.5 19.6 V31 C44.5 39.8 39.2 46 32 49.4 C24.8 46 19.5 39.8 19.5 31 V19.6 Z"
+              fill="#0F766E"
+            />
+            {/* Precision Engineering Gear inside shield */}
+            <g transform="translate(32, 31.5)">
+              <circle cx="0" cy="0" r="8" fill="none" stroke="#FBBF24" strokeWidth="3.2" strokeDasharray="3.4 2.8" />
+              <circle cx="0" cy="0" r="5.5" fill="#FBBF24" />
+              <circle cx="0" cy="0" r="2.6" fill="#0F766E" />
+            </g>
+            {/* Safety check spark badge bottom-right */}
+            <circle cx="46" cy="44" r="7.5" fill="#22C55E" stroke="#FFFFFF" strokeWidth="2" />
+            <path
+              d="M42.8 44 L45 46.2 L49.4 41.8"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </g>
+        )}
+      </svg>
+    </div>
+  );
+};

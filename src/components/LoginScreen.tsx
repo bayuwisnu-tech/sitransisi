@@ -4,6 +4,7 @@ import { api } from '../utils/api';
 import type { UserSession } from '../types';
 import { AnimatedLogo } from './AnimatedLogo';
 import { OfficialLogoStrip } from './OfficialLogoStrip';
+import { UserAvatar } from './Mascot';
 
 export const BASE_START_YEAR = 2026;
 export const SELECTED_YEAR_STORAGE_KEY = 'sijalan_active_year_v1';
@@ -78,7 +79,7 @@ const BIDANG_ACCOUNTS = [
     username: 'tspk',
     label: 'Bidang TSPK',
     kode: 'TSPK',
-    desc: 'SPJ & Pegawai Bidang TSPK',
+    desc: 'Teknik Sarana, Prasarana & Keselamatan',
     dot: '#53D3D1',
     softBg: '#EBFBF9',
   },
@@ -212,16 +213,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0"
-                  style={{
-                    backgroundColor:
-                      username === ADMIN_UTAMA_ACCOUNT.username ? '#4FB6F8' : '#EAF6FF',
-                    color: username === ADMIN_UTAMA_ACCOUNT.username ? '#FFFFFF' : '#1C7ED6',
-                  }}
-                >
-                  {ADMIN_UTAMA_ACCOUNT.kode}
-                </span>
+                <UserAvatar kode={ADMIN_UTAMA_ACCOUNT.kode} size="sm" />
                 <div className="min-w-0">
                   <div className="font-extrabold text-xs sm:text-sm leading-tight">
                     {ADMIN_UTAMA_ACCOUNT.label}{' '}
@@ -255,15 +247,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         : 'bg-white text-[#1E293B] border-slate-100 hover:border-[#4FB6F8]/50 shadow-[0_4px_14px_rgba(30,64,115,0.04)]'
                     }`}
                   >
-                    <span
-                      className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0"
-                      style={{
-                        backgroundColor: active ? 'rgba(255,255,255,0.22)' : acc.softBg,
-                        color: active ? '#FFFFFF' : acc.dot,
-                      }}
-                    >
-                      {acc.kode}
-                    </span>
+                    <UserAvatar kode={acc.kode} size="sm" />
                     <div className="min-w-0">
                       <div className="font-bold text-xs leading-tight truncate">{acc.label}</div>
                       <div

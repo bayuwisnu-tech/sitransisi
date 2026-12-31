@@ -618,18 +618,19 @@ export default function App() {
   };
 
   const getBidangPill = (bidangId: BidangId) => {
-    const styles: Record<BidangId, { bg: string; text: string; label: string }> = {
-      lalulintas: { bg: '#FFF7E6', text: '#C27803', label: 'Bidang Lalu Lintas' },
-      angkutan: { bg: '#F0F2FD', text: '#5562B8', label: 'Bidang Angkutan' },
-      tspk: { bg: '#EBFBF9', text: '#0F8B8D', label: 'Bidang TSPK' },
-      sekretariat: { bg: '#EAF6FF', text: '#1C7ED6', label: 'Sekretariat' },
+    const styles: Record<BidangId, { bg: string; text: string; label: string; kode: string }> = {
+      lalulintas: { bg: '#FFF7E6', text: '#C27803', label: 'Bidang Lalu Lintas', kode: 'LL' },
+      angkutan: { bg: '#F0F2FD', text: '#5562B8', label: 'Bidang Angkutan', kode: 'ANG' },
+      tspk: { bg: '#EBFBF9', text: '#0F8B8D', label: 'Bidang TSPK', kode: 'TSPK' },
+      sekretariat: { bg: '#EAF6FF', text: '#1C7ED6', label: 'Sekretariat', kode: 'SEK' },
     };
     const st = styles[bidangId] || styles.sekretariat;
     return (
       <span
-        className="text-[11px] font-bold px-3 py-1 rounded-full"
+        className="inline-flex items-center gap-1.5 text-[11px] font-bold pl-1.5 pr-3 py-1 rounded-full"
         style={{ backgroundColor: st.bg, color: st.text }}
       >
+        <UserAvatar kode={st.kode} size="xs" />
         {st.label}
       </span>
     );

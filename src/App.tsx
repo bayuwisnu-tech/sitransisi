@@ -1302,8 +1302,8 @@ export default function App() {
                         <Plus className="w-4 h-4" />
                       </span>
                     </div>
-                    <div className="my-2 flex justify-center">
-                      <CuteTotalSpjIcon className="w-24 h-24 drop-shadow-md" />
+                    <div className="my-1 flex justify-center">
+                      <CuteTotalSpjIcon className="w-36 h-36 sm:w-40 sm:h-40 drop-shadow-lg" />
                     </div>
                     <div>
                       <div className="font-extrabold text-base leading-tight">Buat SPPD</div>
@@ -1327,8 +1327,8 @@ export default function App() {
                         <Timer className="w-4 h-4" />
                       </span>
                     </div>
-                    <div className="my-2 flex justify-center">
-                      <CuteVerifiedIcon className="w-24 h-24 drop-shadow-md" />
+                    <div className="my-1 flex justify-center">
+                      <CuteVerifiedIcon className="w-36 h-36 sm:w-40 sm:h-40 drop-shadow-lg" />
                     </div>
                     <div>
                       <div className="font-extrabold text-base leading-tight">Laporan Lembur</div>
@@ -1352,8 +1352,8 @@ export default function App() {
                         <FileSpreadsheet className="w-4 h-4" />
                       </span>
                     </div>
-                    <div className="my-2 flex justify-center">
-                      <CuteNotaDinasIcon className="w-24 h-24 drop-shadow-md" />
+                    <div className="my-1 flex justify-center">
+                      <CuteNotaDinasIcon className="w-36 h-36 sm:w-40 sm:h-40 drop-shadow-lg" />
                     </div>
                     <div>
                       <div className="font-extrabold text-base leading-tight">Nota Dinas</div>

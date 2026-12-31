@@ -223,27 +223,27 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="soft-card rounded-3xl p-4 sm:p-5 space-y-3">
+            <form onSubmit={handleSubmit} className="soft-card rounded-3xl p-6 space-y-4">
               {/* Filter Tahun Anggaran (Sistem Dropdown List — Otomatis bertambah tiap ganti tahun) */}
               <div>
-                <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
                   <label
                     htmlFor="login-tahun-anggaran"
                     className="text-xs font-bold text-slate-600 flex items-center gap-1.5"
                   >
                     <Calendar className="w-3.5 h-3.5 text-[#0F8B8D]" /> Tahun Anggaran
                   </label>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EBFBF9] text-[#0F8B8D]">
+                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#EBFBF9] text-[#0F8B8D]">
                     {selectedYear === currentYear ? 'Tahun Berjalan' : `Arsip TA ${selectedYear}`}
                   </span>
                 </div>
                 <div className="relative">
-                  <Calendar className="w-4 h-4 text-[#0F8B8D] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Calendar className="w-4 h-4 text-[#0F8B8D] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <select
                     id="login-tahun-anggaran"
                     value={selectedYear}
                     onChange={(e) => setSelectedYear(Number(e.target.value))}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-[#EFF5FC] border-[1.5px] border-[#B4CCE6] focus:bg-white focus:border-[#0F8B8D] focus:ring-4 focus:ring-[#0F8B8D]/15 focus:outline-none text-xs sm:text-sm font-extrabold text-[#0F172A] cursor-pointer transition"
+                    className="w-full pl-11 pr-4 py-3 rounded-2xl bg-[#EFF5FC] border-[1.5px] border-[#B4CCE6] focus:bg-white focus:border-[#0F8B8D] focus:ring-4 focus:ring-[#0F8B8D]/15 focus:outline-none text-sm font-extrabold text-[#0F172A] cursor-pointer transition"
                   >
                     {availableYears.map((yr) => (
                       <option key={yr} value={yr} className="font-bold text-[#0F172A]">
@@ -254,48 +254,46 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 </div>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Username</label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      required
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder="sekretariat / ..."
-                      className="w-full pl-10 pr-3 py-2.5 rounded-2xl bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-xs sm:text-sm font-semibold text-[#1E293B] transition"
-                    />
-                  </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1.5">Username</label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    required
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="sekretariat / lalulintas / angkutan / tspk"
+                    className="w-full pl-11 pr-4 py-3 rounded-2xl bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-sm font-semibold text-[#1E293B] transition"
+                  />
                 </div>
+              </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Password</label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type={showPass ? 'text' : 'password'}
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Password"
-                      className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-xs sm:text-sm font-semibold text-[#1E293B] transition"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPass((v) => !v)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
-                      aria-label="Tampilkan password"
-                    >
-                      {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1.5">Password</label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                  <input
+                    type={showPass ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Masukkan password"
+                    className="w-full pl-11 pr-11 py-3 rounded-2xl bg-[#F4F8FD] border border-transparent focus:bg-white focus:border-[#4FB6F8] focus:ring-4 focus:ring-[#4FB6F8]/15 focus:outline-none text-sm font-semibold text-[#1E293B] transition"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass((v) => !v)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                    aria-label="Tampilkan password"
+                  >
+                    {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 
               {error && (
-                <div className="p-2.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold">
+                <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold">
                   {error}
                 </div>
               )}
@@ -303,7 +301,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               <button
                 type="submit"
                 disabled={loading}
-                className="soft-pill w-full py-3 px-6 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-sm shadow-[0_8px_20px_rgba(79,182,248,0.32)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="soft-pill w-full py-3.5 px-6 rounded-full bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-bold text-sm shadow-[0_10px_24px_rgba(79,182,248,0.35)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 {loading ? 'Memeriksa Akun...' : 'Masuk ke SI-JALAN'}
                 <ArrowRight className="w-4 h-4" />

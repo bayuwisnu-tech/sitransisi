@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Lock, User, ShieldCheck, ArrowRight, Eye, EyeOff, CheckCircle2, Calendar } from 'lucide-react';
 import { api } from '../utils/api';
 import type { UserSession } from '../types';
-import { AnimatedLogo } from './AnimatedLogo';
+import { AnimatedLogo, SiJalanRoadBanner } from './AnimatedLogo';
 import { OfficialLogoStrip } from './OfficialLogoStrip';
 import { UserAvatar } from './Mascot';
 
@@ -129,9 +129,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen w-full bg-white grid lg:grid-cols-12">
+    <div className="min-h-screen w-full bg-white flex flex-col justify-between">
+      <div className="flex-1 w-full grid lg:grid-cols-12">
       {/* Left Clean Onboarding Panel */}
-      <div className="lg:col-span-6 bg-white p-8 sm:p-12 lg:p-14 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-100">
+      <div className="lg:col-span-6 bg-white p-8 sm:p-10 lg:p-12 pb-4 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-100">
         <div className="space-y-4">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-white border border-slate-100 p-1 flex items-center justify-center shadow-[0_6px_18px_rgba(15,23,42,0.08)] shrink-0">
@@ -184,16 +185,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       {/* Right Clean Sign-In Form */}
       <div className="lg:col-span-6 bg-white p-6 sm:p-12 lg:p-16 flex flex-col justify-center">
         <div className="w-full max-w-md mx-auto">
-          <div className="mb-7">
+          <div className="mb-5">
             <span className="inline-block px-3.5 py-1 rounded-full bg-[#EAF6FF] text-[#228BE6] text-xs font-bold mb-3">
               Masuk Akun Bidang
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1E293B]">
               Selamat Datang 👋
             </h2>
-            <p className="text-sm text-slate-500 mt-1.5">
-              Pilih akses bidang Anda atau masukkan username &amp; password untuk mulai membuat SPJ.
-            </p>
           </div>
 
           {/* Soft Pastel Bidang Quick Pills */}
@@ -353,6 +351,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           </form>
         </div>
       </div>
+      </div>
+
+      {/* Full-Width Edge-to-Edge SI-JALAN Highway Animation (menyatu dengan background putih, tanpa frame kartu) */}
+      <SiJalanRoadBanner />
     </div>
   );
 };

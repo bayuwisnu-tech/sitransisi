@@ -190,13 +190,13 @@
   animation: cute-float-badge 3.4s ease-in-out infinite;
 }
 
-/* SI-JALAN Scenic Looping Highway & Vehicles Animation */
+/* SI-JALAN Scenic Full-Width Looping Highway & Vehicles Animation */
 @keyframes sijalan-road-scroll {
   0% {
     transform: translateX(0);
   }
   100% {
-    transform: translateX(-64px);
+    transform: translateX(-72px);
   }
 }
 
@@ -205,16 +205,16 @@
     transform: translateX(0);
   }
   100% {
-    transform: translateX(-180px);
+    transform: translateX(-480px);
   }
 }
 
 @keyframes sijalan-drive-across {
   0% {
-    transform: translateX(-140px);
+    transform: translateX(-160px);
   }
   100% {
-    transform: translateX(460px);
+    transform: translateX(1560px);
   }
 }
 
@@ -243,19 +243,23 @@
 }
 
 .animate-sijalan-clouds {
-  animation: sijalan-cloud-drift 18s linear infinite;
+  animation: sijalan-cloud-drift 28s linear infinite;
 }
 
 .animate-sijalan-vehicle-1 {
-  animation: sijalan-drive-across 8.5s linear infinite;
+  animation: sijalan-drive-across 18s linear infinite;
 }
 
 .animate-sijalan-vehicle-2 {
-  animation: sijalan-drive-across 8.5s linear -2.85s infinite;
+  animation: sijalan-drive-across 18s linear -4.5s infinite;
 }
 
 .animate-sijalan-vehicle-3 {
-  animation: sijalan-drive-across 8.5s linear -5.7s infinite;
+  animation: sijalan-drive-across 18s linear -9s infinite;
+}
+
+.animate-sijalan-vehicle-4 {
+  animation: sijalan-drive-across 18s linear -13.5s infinite;
 }
 
 .animate-sijalan-bounce {

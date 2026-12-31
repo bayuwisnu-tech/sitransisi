@@ -1667,7 +1667,6 @@ export default function App() {
             {/* SPJ Cards Grouped by Month */}
             {filteredSpj.length === 0 ? (
               <div className="soft-card rounded-3xl p-10 text-center space-y-3 border border-[#D4E6F8]">
-                <AnimatedLogo size="md" />
                 <div className="font-extrabold text-lg text-[#1E293B]">
                   Belum ada data SPJ SPPD
                 </div>

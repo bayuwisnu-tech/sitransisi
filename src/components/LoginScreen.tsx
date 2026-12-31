@@ -125,27 +125,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       <div className="flex-1 min-h-0 w-full grid lg:grid-cols-12">
         {/* Left Clean Onboarding Panel */}
         <div className="lg:col-span-6 bg-white px-6 sm:px-10 lg:px-12 py-4 lg:py-5 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-100">
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-white border border-slate-100 p-1 flex items-center justify-center shadow-[0_4px_14px_rgba(15,23,42,0.08)] shrink-0">
-                <img
-                  src="/logo-sitransisi-mark.png"
-                  alt="Logo SI-JALAN"
-                  className="w-full h-full object-contain"
-                />
-              </div>
-              <div>
-                <div className="font-extrabold text-base text-[#1E293B] leading-tight">SI-JALAN</div>
-                <div className="text-[11px] font-medium text-slate-400">
-                  Dinas Perhubungan Kab. Lampung Selatan
-                </div>
-              </div>
-            </div>
-
-            {/* 3 Logo Resmi: Pemkab Lampung Selatan • City Branding • Dishub Lampung Selatan */}
-            <div className="rounded-2xl bg-white border border-[#D4E4F4] px-3 py-2">
-              <OfficialLogoStrip compact />
-            </div>
+          {/* 3 Logo Resmi: Pemkab Lampung Selatan • City Branding • Dishub Lampung Selatan */}
+          <div className="rounded-2xl bg-white border border-[#D4E4F4] px-3 py-2.5">
+            <OfficialLogoStrip compact />
           </div>
 
           <div className="my-2 flex flex-col items-center text-center max-w-md mx-auto">

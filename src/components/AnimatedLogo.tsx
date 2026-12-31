@@ -118,7 +118,7 @@ export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className 
       <svg
         viewBox="0 0 1440 132"
         preserveAspectRatio="xMidYMax slice"
-        className="w-full h-28 sm:h-32 md:h-36 block"
+        className="w-full h-24 sm:h-28 block"
       >
         <defs>
           {/* Seamless top-to-bottom fade from pure white (#FFFFFF) so zero visible card edge */}

@@ -121,10 +121,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden w-full bg-white flex flex-col justify-between">
-      <div className="flex-1 min-h-0 w-full grid lg:grid-cols-12">
+    <div className="min-h-screen w-full bg-white flex flex-col justify-between">
+      <div className="flex-1 w-full grid lg:grid-cols-12">
         {/* Left Clean Onboarding Panel */}
-        <div className="lg:col-span-6 bg-white px-6 sm:px-10 lg:px-12 py-4 lg:py-5 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-100">
+        <div className="lg:col-span-6 bg-white px-6 sm:px-10 lg:px-12 py-3 lg:py-4 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-100">
           {/* 3 Logo Resmi: Pemkab Lampung Selatan • City Branding • Dishub Lampung Selatan */}
           <div className="rounded-2xl bg-white border border-[#D4E4F4] px-3 py-2.5">
             <OfficialLogoStrip compact />

@@ -107,84 +107,95 @@ export const AnimatedLogo: React.FC<AnimatedLogoProps> = ({
 
 /**
  * Animasi Jalan Raya & Kendaraan Dishub Full-Width (Ujung Kiri ke Ujung Kanan Layar)
- * Tanpa frame kartu, menyatu mulus dengan latar belakang putih halaman.
+ * Tanpa frame kartu, menyatu mulus dengan latar belakang putih halaman, dan tidak pernah terpotong.
  */
 export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className = '' }) => {
   return (
     <div
-      className={`w-full overflow-hidden select-none pointer-events-none bg-white leading-none ${className}`}
+      className={`relative w-full h-[116px] sm:h-[126px] overflow-hidden select-none pointer-events-none bg-white leading-none ${className}`}
       aria-label="Animasi Kendaraan Jalan Terus SI-JALAN"
     >
+      {/* Seamless full-width white-to-mist backdrop (100% edge-to-edge on any screen width) */}
+      <div
+        className="absolute inset-x-0 top-0 bottom-[38px]"
+        style={{
+          background:
+            'linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 30%, #F1F8FF 78%, #E4F4EE 100%)',
+        }}
+      />
+
+      {/* Full-width curb & dark asphalt highway spanning 100% left-to-right on every screen */}
+      <div className="absolute inset-x-0 bottom-[36px] h-[4px] bg-[#CBD5E1]" />
+      <div
+        className="absolute inset-x-0 bottom-0 h-[36px] border-b-[4px] border-[#0F172A] overflow-hidden"
+        style={{
+          background: 'linear-gradient(180deg, #334155 0%, #1E293B 100%)',
+        }}
+      >
+        {/* Seamless scrolling white dashed highway lane markings */}
+        <div
+          className="animate-sijalan-road absolute top-[15px] left-0 h-[4px] w-[calc(100%+144px)]"
+          style={{
+            backgroundImage:
+              'repeating-linear-gradient(90deg, rgba(248,250,252,0.92) 0px, rgba(248,250,252,0.92) 36px, transparent 36px, transparent 72px)',
+          }}
+        />
+      </div>
+
+      {/* Uncropped SVG Scene (Sun, Clouds, Hills, Trees, Traffic Lights & 4 Looping Vehicles) */}
       <svg
         viewBox="0 0 1440 132"
-        preserveAspectRatio="xMidYMax slice"
-        className="w-full h-24 sm:h-28 block"
+        preserveAspectRatio="xMidYMax meet"
+        className="relative z-10 w-full h-full block"
+        style={{ overflow: 'visible' }}
       >
-        <defs>
-          {/* Seamless top-to-bottom fade from pure white (#FFFFFF) so zero visible card edge */}
-          <linearGradient id="sijalan-white-sky" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
-            <stop offset="32%" stopColor="#FFFFFF" stopOpacity="1" />
-            <stop offset="78%" stopColor="#EEF7FF" stopOpacity="1" />
-            <stop offset="100%" stopColor="#E1F3EE" stopOpacity="1" />
-          </linearGradient>
-          <linearGradient id="sijalan-asphalt-wide" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#334155" />
-            <stop offset="100%" stopColor="#1E293B" />
-          </linearGradient>
-        </defs>
-
-        {/* Seamless White-to-Mist Backdrop */}
-        <rect x="0" y="0" width="1440" height="94" fill="url(#sijalan-white-sky)" />
-
-        {/* Subtle Warm Sun */}
-        <circle cx="1295" cy="30" r="17" fill="#FEF3C7" opacity="0.85" />
-        <circle cx="1295" cy="30" r="11" fill="#FCD34D" opacity="0.9" />
+        {/* Warm Sun — positioned safely inside viewBox so NEVER clipped */}
+        <circle cx="1295" cy="28" r="16" fill="#FEF3C7" opacity="0.88" />
+        <circle cx="1295" cy="28" r="10.5" fill="#FCD34D" opacity="0.92" />
 
         {/* Soft Drifting Pastel Clouds (Seamless 480px repeat) */}
-        <g className="animate-sijalan-clouds" opacity="0.9">
+        <g className="animate-sijalan-clouds" opacity="0.92">
           {[0, 480, 960, 1440].map((offset) => (
             <g key={offset} transform={`translate(${offset}, 0)`} fill="#E6F2FC">
               <ellipse cx="95" cy="34" rx="26" ry="8" />
-              <circle cx="86" cy="29" r="9.5" />
-              <circle cx="104" cy="30" r="8" />
+              <circle cx="86" cy="29" r="9" />
+              <circle cx="104" cy="30" r="7.5" />
 
-              <ellipse cx="295" cy="26" rx="30" ry="9" />
-              <circle cx="284" cy="21" r="10.5" />
-              <circle cx="305" cy="22" r="8.5" />
+              <ellipse cx="295" cy="28" rx="30" ry="8.5" />
+              <circle cx="284" cy="23" r="9.5" />
+              <circle cx="305" cy="24" r="8" />
 
               <ellipse cx="425" cy="38" rx="22" ry="7" />
-              <circle cx="418" cy="34" r="8" />
-              <circle cx="432" cy="35" r="6.5" />
+              <circle cx="418" cy="34" r="7.5" />
+              <circle cx="432" cy="35" r="6" />
             </g>
           ))}
         </g>
 
-        {/* Soft Distant Lampung Selatan Hills spanning full 1440px width */}
+        {/* Soft Distant Lampung Selatan Hills spanning wide (extra bleed left/right for ultrawide monitors) */}
         <path
-          d="M0 86 Q110 44 240 74 Q370 36 520 76 Q680 42 840 74 Q1010 38 1180 76 Q1310 48 1440 74 L1440 94 L0 94 Z"
+          d="M-360 92 Q-120 48 60 80 Q210 42 380 78 Q540 38 720 78 Q900 44 1080 76 Q1260 40 1440 76 Q1620 48 1800 80 L1800 94 L-360 94 Z"
           fill="#BDE9D6"
           opacity="0.62"
         />
         <path
-          d="M0 90 Q140 62 290 82 Q460 56 640 84 Q820 58 1000 84 Q1210 60 1440 82 L1440 94 L0 94 Z"
+          d="M-360 94 Q-100 64 120 84 Q320 58 520 86 Q740 58 960 86 Q1180 60 1440 84 Q1640 62 1800 84 L1800 94 L-360 94 Z"
           fill="#8CE3C1"
           opacity="0.48"
         />
 
-        {/* Roadside Trees, Signposts & Traffic Lights across full width */}
+        {/* Roadside Trees & Traffic Lights */}
         <g>
           {[68, 285, 575, 865, 1175, 1375].map((tx, idx) => (
-            <g key={tx} transform={`translate(${tx}, ${idx % 2 === 0 ? 68 : 71})`}>
+            <g key={tx} transform={`translate(${tx}, ${idx % 2 === 0 ? 70 : 73})`}>
               <rect x="-2" y="4" width="4" height="17" rx="1.5" fill="#92400E" opacity="0.85" />
               <circle cx="0" cy="-1" r={idx % 2 === 0 ? 9.5 : 8} fill="#10B981" />
               <circle cx="-4" cy="2" r="6" fill="#059669" />
             </g>
           ))}
 
-          {/* Traffic Lights at 2 scenic positions */}
           {[430, 1035].map((lx) => (
-            <g key={lx} transform={`translate(${lx}, 38)`}>
+            <g key={lx} transform={`translate(${lx}, 40)`}>
               <rect x="4.8" y="21" width="3.4" height="32" fill="#475569" />
               <rect
                 x="0"
@@ -203,29 +214,8 @@ export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className 
           ))}
         </g>
 
-        {/* Curb & Full-Width Asphalt Highway */}
-        <rect x="0" y="88" width="1440" height="4" fill="#CBD5E1" />
-        <rect x="0" y="92" width="1440" height="40" fill="url(#sijalan-asphalt-wide)" />
-        <rect x="0" y="128" width="1440" height="4" fill="#0F172A" />
-
-        {/* Seamless Scrolling White Dashed Road Markings (72px interval) */}
-        <g className="animate-sijalan-road">
-          {Array.from({ length: 24 }).map((_, i) => (
-            <rect
-              key={i}
-              x={i * 72}
-              y="110"
-              width="36"
-              height="4.2"
-              rx="2.1"
-              fill="#F8FAFC"
-              opacity="0.92"
-            />
-          ))}
-        </g>
-
         {/* VEHICLE 1: Bus Angkutan Umum Dishub (Indigo / Putih / Kuning) */}
-        <g transform="translate(0, 67)">
+        <g transform="translate(0, 68)">
           <g className="animate-sijalan-vehicle-1">
             <g className="animate-sijalan-bounce">
               <ellipse cx="48" cy="45" rx="44" ry="4" fill="#0F172A" opacity="0.35" />
@@ -248,7 +238,7 @@ export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className 
         </g>
 
         {/* VEHICLE 2: Mobil Dinas Patroli Dishub (Biru Dongker + Sirine Kuning Berkedip) */}
-        <g transform="translate(0, 73)">
+        <g transform="translate(0, 74)">
           <g className="animate-sijalan-vehicle-2">
             <g className="animate-sijalan-bounce">
               <ellipse cx="36" cy="39" rx="34" ry="3.5" fill="#0F172A" opacity="0.35" />
@@ -277,7 +267,7 @@ export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className 
         </g>
 
         {/* VEHICLE 3: Mobil Operasional TSPK / Keselamatan (Putih + Toska + Strip Kuning) */}
-        <g transform="translate(0, 71)">
+        <g transform="translate(0, 72)">
           <g className="animate-sijalan-vehicle-3">
             <g className="animate-sijalan-bounce">
               <ellipse cx="38" cy="41" rx="35" ry="3.5" fill="#0F172A" opacity="0.35" />
@@ -308,7 +298,7 @@ export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className 
         </g>
 
         {/* VEHICLE 4: Mobil Dinas SPPD / Sekretariat (Biru Langit Cerah + Putih) */}
-        <g transform="translate(0, 73)">
+        <g transform="translate(0, 74)">
           <g className="animate-sijalan-vehicle-4">
             <g className="animate-sijalan-bounce">
               <ellipse cx="36" cy="39" rx="34" ry="3.5" fill="#0F172A" opacity="0.35" />

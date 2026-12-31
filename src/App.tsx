@@ -35,7 +35,12 @@ import type {
   SpjRecord,
   UserSession,
 } from './types';
-import { api } from './utils/api';
+import {
+  api,
+  getCachedBootstrap,
+  getCachedUserSession,
+  getStoredToken,
+} from './utils/api';
 import {
   formatHariTanggalID,
   formatRupiah,
@@ -109,15 +114,24 @@ type MainView =
 type StatusFilter = 'all' | 'proses' | 'terverifikasi' | 'srikandi';
 
 export default function App() {
-  const [user, setUser] = useState<UserSession | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-  const [master, setMaster] = useState<MasterData | null>(null);
-  const [spjList, setSpjList] = useState<SpjRecord[]>([]);
-  const [lemburList, setLemburList] = useState<LemburRecord[]>([]);
-  const [notaDinasList, setNotaDinasList] = useState<NotaDinasRecord[]>([]);
+  const initialCachedUser = getCachedUserSession();
+  const initialCachedData = initialCachedUser ? getCachedBootstrap() : null;
+
+  const [user, setUser] = useState<UserSession | null>(initialCachedUser);
+  const [checkingAuth, setCheckingAuth] = useState<boolean>(
+    Boolean(getStoredToken() && !initialCachedUser)
+  );
+  const [master, setMaster] = useState<MasterData | null>(initialCachedData?.master || null);
+  const [spjList, setSpjList] = useState<SpjRecord[]>(initialCachedData?.spjList || []);
+  const [lemburList, setLemburList] = useState<LemburRecord[]>(initialCachedData?.lemburList || []);
+  const [notaDinasList, setNotaDinasList] = useState<NotaDinasRecord[]>(
+    initialCachedData?.notaDinasList || []
+  );
   const [loadingData, setLoadingData] = useState(false);
 
-  const [view, setView] = useState<MainView>('beranda');
+  const [view, setView] = useState<MainView>(
+    initialCachedUser?.role === 'super_admin' ? 'master' : 'beranda'
+  );
   const [selectedSpj, setSelectedSpj] = useState<SpjRecord | null>(null);
   const [editingSpj, setEditingSpj] = useState<SpjRecord | null>(null);
   const [selectedLembur, setSelectedLembur] = useState<LemburRecord | null>(null);
@@ -161,26 +175,33 @@ export default function App() {
   }, []);
 
   const loadAppData = useCallback(async (silent = false) => {
-    if (!silent) setLoadingData(true);
+    const cached = getCachedBootstrap();
+    if (cached) {
+      setMaster(cached.master);
+      setSpjList(cached.spjList);
+      setLemburList(cached.lemburList);
+      setNotaDinasList(cached.notaDinasList);
+    } else if (!silent) {
+      setLoadingData(true);
+    }
     try {
-      const [mRes, sRes, lRes, nRes] = await Promise.all([
-        api.getMaster(),
-        api.getSpjList('all'),
-        api.getLemburList('all').catch(() => ({ lemburList: [] })),
-        api.getNotaDinasList('all').catch(() => ({ notaDinasList: [] })),
-      ]);
-      setMaster(mRes);
-      setSpjList(sRes.spjList);
-      setLemburList(lRes.lemburList);
-      setNotaDinasList(nRes.notaDinasList);
+      const boot = await api.getBootstrap();
+      setMaster(boot.master);
+      setSpjList(boot.spjList);
+      setLemburList(boot.lemburList);
+      setNotaDinasList(boot.notaDinasList);
     } catch (err) {
       console.error(err);
     } finally {
-      if (!silent) setLoadingData(false);
+      setLoadingData(false);
     }
   }, []);
 
   useEffect(() => {
+    if (!getStoredToken()) {
+      setCheckingAuth(false);
+      return;
+    }
     api
       .me()
       .then((res) => setUser(res.user))
@@ -190,7 +211,29 @@ export default function App() {
 
   useEffect(() => {
     if (user) {
-      loadAppData();
+      // Jika data baru saja dikirim langsung dalam respons login, tampil instan lalu refresh senyap
+      const cached = getCachedBootstrap();
+      if (cached) {
+        setMaster(cached.master);
+        setSpjList(cached.spjList);
+        setLemburList(cached.lemburList);
+        setNotaDinasList(cached.notaDinasList);
+        setLoadingData(false);
+        // Tetap sinkronkan data terbaru di latar belakang tanpa memblokir layar
+        api
+          .getBootstrap()
+          .then((boot) => {
+            setMaster(boot.master);
+            setSpjList(boot.spjList);
+            setLemburList(boot.lemburList);
+            setNotaDinasList(boot.notaDinasList);
+          })
+          .catch(() => {
+            // keep cached data
+          });
+      } else {
+        loadAppData();
+      }
     }
   }, [user, loadAppData]);
 
@@ -574,6 +617,13 @@ export default function App() {
       <LoginScreen
         onLoginSuccess={(u, selectedYr) => {
           handleChangeActiveYear(selectedYr);
+          const freshBoot = getCachedBootstrap();
+          if (freshBoot) {
+            setMaster(freshBoot.master);
+            setSpjList(freshBoot.spjList);
+            setLemburList(freshBoot.lemburList);
+            setNotaDinasList(freshBoot.notaDinasList);
+          }
           setUser(u);
           setView(u.role === 'super_admin' ? 'master' : 'beranda');
         }}
@@ -780,7 +830,7 @@ export default function App() {
               >
                 {availableYears.map((yr) => (
                   <option key={yr} value={yr} className="text-[#0F172A] font-bold">
-                    TA {yr} {yr === realtimeNow.getFullYear() ? '(Sekarang)' : '(Arsip)'}
+                    Tahun Anggaran {yr}
                   </option>
                 ))}
               </select>

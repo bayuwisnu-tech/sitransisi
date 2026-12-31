@@ -902,60 +902,112 @@ function normalizePangkatServer(raw) {
   return s.replace(/\bTk\.I\b/g, 'Tk. I');
 }
 
+let hydrateInFlight = null;
+
 async function ensureHydratedFromGoogle(req, db, force = false) {
   const cfg = getCloudConfig(req, db);
   if (!cfg.scriptUrl) return false;
   const now = Date.now();
-  if (!force && now - lastGoogleHydrateMs < 60000) return false;
-  try {
-    const res = await callGoogleAppsScript(cfg, 'load_all');
-    const g = res.db || {};
-    if (Array.isArray(g.spjList) && g.spjList.length > 0) db.spjList = g.spjList;
-    if (Array.isArray(g.lemburList) && g.lemburList.length > 0) db.lemburList = g.lemburList;
-    if (Array.isArray(g.notaDinasList) && g.notaDinasList.length > 0) db.notaDinasList = g.notaDinasList;
-    if (Array.isArray(g.pegawai) && g.pegawai.length > 0) {
-      db.pegawai = g.pegawai.map((p) => ({
-        ...p,
-        pangkat: normalizePangkatServer(p.pangkat),
-      }));
-    }
-    if (Array.isArray(g.dpaBelanja) && g.dpaBelanja.length > 0) db.dpaBelanja = g.dpaBelanja;
-    if (Array.isArray(g.users) && g.users.length > 0) {
-      db.users = g.users.map((u) => {
-        const cleanPass = String(u.password || '').trim();
-        const existingLocal = (db.users || []).find((x) => x.id === u.id || x.username === u.username);
-        return {
-          id: String(u.id || existingLocal?.id || `u-${crypto.randomUUID().slice(0, 6)}`),
-          nama: String(u.nama || existingLocal?.nama || u.username).trim(),
-          bidangId: u.bidangId || existingLocal?.bidangId || 'sekretariat',
-          role: u.role || existingLocal?.role || 'bidang',
-          username: String(u.username || '').trim(),
-          password: cleanPass || existingLocal?.password || (u.role === 'super_admin' ? 'admin123' : 'dishub123'),
-          passwordHash: cleanPass
-            ? hashPassword(cleanPass)
-            : existingLocal?.passwordHash || hashPassword(u.role === 'super_admin' ? 'admin123' : 'dishub123'),
-          status: String(u.status || 'Aktif').trim() || 'Aktif',
-          updatedAt: u.updatedAt || existingLocal?.updatedAt || '',
-        };
-      });
-    }
-    if (g.instansi && typeof g.instansi === 'object' && g.instansi.dinas) {
-      db.instansi = { ...db.instansi, ...g.instansi };
-    }
-    if (Array.isArray(g.pejabatPenandatangan) && g.pejabatPenandatangan.length > 0) {
-      db.pejabatPenandatangan = g.pejabatPenandatangan;
-    }
-    if (g.dasarSuratPerBidang && typeof g.dasarSuratPerBidang === 'object') {
-      db.dasarSuratPerBidang = { ...db.dasarSuratPerBidang, ...g.dasarSuratPerBidang };
-    }
-    saveDb(db);
-    lastGoogleHydrateMs = now;
-    cloudMetaCache.lastSyncError = '';
-    return true;
-  } catch (err) {
-    cloudMetaCache.lastSyncError = String(err?.message || err);
-    return false;
+  if (!force && now - lastGoogleHydrateMs < 300000) return false;
+  if (!force && hydrateInFlight) {
+    return hydrateInFlight;
   }
+  const run = (async () => {
+    try {
+      const res = await callGoogleAppsScript(cfg, 'load_all');
+      const g = res.db || {};
+      if (Array.isArray(g.spjList) && g.spjList.length > 0) db.spjList = g.spjList;
+      if (Array.isArray(g.lemburList) && g.lemburList.length > 0) db.lemburList = g.lemburList;
+      if (Array.isArray(g.notaDinasList) && g.notaDinasList.length > 0) db.notaDinasList = g.notaDinasList;
+      if (Array.isArray(g.pegawai) && g.pegawai.length > 0) {
+        db.pegawai = g.pegawai.map((p) => ({
+          ...p,
+          pangkat: normalizePangkatServer(p.pangkat),
+        }));
+      }
+      if (Array.isArray(g.dpaBelanja) && g.dpaBelanja.length > 0) db.dpaBelanja = g.dpaBelanja;
+      if (Array.isArray(g.users) && g.users.length > 0) {
+        db.users = g.users.map((u) => {
+          const cleanPass = String(u.password || '').trim();
+          const existingLocal = (db.users || []).find((x) => x.id === u.id || x.username === u.username);
+          return {
+            id: String(u.id || existingLocal?.id || `u-${crypto.randomUUID().slice(0, 6)}`),
+            nama: String(u.nama || existingLocal?.nama || u.username).trim(),
+            bidangId: u.bidangId || existingLocal?.bidangId || 'sekretariat',
+            role: u.role || existingLocal?.role || 'bidang',
+            username: String(u.username || '').trim(),
+            password: cleanPass || existingLocal?.password || (u.role === 'super_admin' ? 'admin123' : 'dishub123'),
+            passwordHash: cleanPass
+              ? hashPassword(cleanPass)
+              : existingLocal?.passwordHash || hashPassword(u.role === 'super_admin' ? 'admin123' : 'dishub123'),
+            status: String(u.status || 'Aktif').trim() || 'Aktif',
+            updatedAt: u.updatedAt || existingLocal?.updatedAt || '',
+          };
+        });
+      }
+      if (g.instansi && typeof g.instansi === 'object' && g.instansi.dinas) {
+        db.instansi = { ...db.instansi, ...g.instansi };
+      }
+      if (Array.isArray(g.pejabatPenandatangan) && g.pejabatPenandatangan.length > 0) {
+        db.pejabatPenandatangan = g.pejabatPenandatangan;
+      }
+      if (g.dasarSuratPerBidang && typeof g.dasarSuratPerBidang === 'object') {
+        db.dasarSuratPerBidang = { ...db.dasarSuratPerBidang, ...g.dasarSuratPerBidang };
+      }
+      saveDb(db);
+      lastGoogleHydrateMs = Date.now();
+      cloudMetaCache.lastSyncError = '';
+      return true;
+    } catch (err) {
+      cloudMetaCache.lastSyncError = String(err?.message || err);
+      return false;
+    } finally {
+      hydrateInFlight = null;
+    }
+  })();
+  hydrateInFlight = run;
+  return run;
+}
+
+function buildBootstrapPayload(db, sessionUser) {
+  const isElevated =
+    sessionUser.role === 'super_admin' || sessionUser.role === 'admin_sekretariat';
+  const allDpa =
+    Array.isArray(db.dpaBelanja) && db.dpaBelanja.length > 0
+      ? db.dpaBelanja
+      : DEFAULT_DPA_BELANJA;
+  const visibleDpa =
+    sessionUser.role === 'super_admin'
+      ? allDpa
+      : allDpa.filter(
+          (d) => d.bidangId === sessionUser.bidangId || !d.bidangId || d.bidangId === 'all'
+        );
+  const pegawai = (db.pegawai || []).map((p) => ({
+    ...p,
+    pangkat: normalizePangkatServer(p.pangkat),
+  }));
+  const master = {
+    bidangList: BIDANG_LIST,
+    instansi: db.instansi,
+    pejabatPenandatangan: db.pejabatPenandatangan,
+    pegawai,
+    dpaBelanja: visibleDpa,
+    dasarSuratPerBidang: db.dasarSuratPerBidang,
+    allPegawaiCount: pegawai.length,
+  };
+  const scopeList = (arr) => {
+    const raw = Array.isArray(arr) ? arr : [];
+    const filtered = isElevated ? raw : raw.filter((x) => x.bidangId === sessionUser.bidangId);
+    return [...filtered].sort(
+      (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+    );
+  };
+  return {
+    master,
+    spjList: scopeList(db.spjList),
+    lemburList: scopeList(db.lemburList),
+    notaDinasList: scopeList(db.notaDinasList),
+  };
 }
 
 async function syncDbToGoogle(req, db) {
@@ -1185,10 +1237,11 @@ export async function handleApiRequest(req, res) {
         role: user.role,
         color: isSuper ? '#4FB6F8' : bidang.color,
       };
+      const bootstrap = buildBootstrapPayload(db, sessionUser);
       sendJson(
         res,
         200,
-        { user: sessionUser, token },
+        { user: sessionUser, token, bootstrap },
         {
           'Set-Cookie': `sitrans_token=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 3600}`,
         }
@@ -1229,6 +1282,12 @@ export async function handleApiRequest(req, res) {
   // Hydrate from Google Sheets automatically on cold start (if configured)
   if (!pathname.startsWith('/api/cloud/')) {
     await ensureHydratedFromGoogle(req, db, false);
+  }
+
+  // Combined 1-shot bootstrap endpoint (replaces 4 parallel serverless calls with 1 fast call!)
+  if (pathname === '/api/bootstrap' && method === 'GET') {
+    sendJson(res, 200, buildBootstrapPayload(db, sessionUser));
+    return true;
   }
 
   // ==================== CLOUD BACKUP (GOOGLE SHEETS & GOOGLE DRIVE) ENDPOINTS ====================

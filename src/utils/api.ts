@@ -32,6 +32,14 @@ const DELETED_DPA_KEY = 'sijalan_dpa_deleted_v1';
 const LOCAL_PEJABAT_KEY = 'sitransisi_pejabat_cache_v1';
 const LOCAL_INSTANSI_KEY = 'sitransisi_instansi_cache_v1';
 const LOCAL_CLOUD_CONFIG_KEY = 'sijalan_cloud_google_config_v1';
+const BOOTSTRAP_CACHE_KEY = 'sijalan_bootstrap_cache_v1';
+
+export interface BootstrapPayload {
+  master: MasterData;
+  spjList: SpjRecord[];
+  lemburList: LemburRecord[];
+  notaDinasList: NotaDinasRecord[];
+}
 
 interface StoredCloudConfig {
   scriptUrl: string;
@@ -72,6 +80,26 @@ function getCachedUser(): UserSession | null {
     return raw ? (JSON.parse(raw) as UserSession) : null;
   } catch {
     return null;
+  }
+}
+
+export function getCachedUserSession(): UserSession | null {
+  if (!getStoredToken()) return null;
+  return getCachedUser();
+}
+
+export function getCachedBootstrap(): BootstrapPayload | null {
+  if (!getStoredToken()) return null;
+  const cached = readJsonStorage<BootstrapPayload | null>(BOOTSTRAP_CACHE_KEY, null);
+  return cached && cached.master ? cached : null;
+}
+
+function saveCachedBootstrap(data: BootstrapPayload | null) {
+  try {
+    if (data) localStorage.setItem(BOOTSTRAP_CACHE_KEY, JSON.stringify(data));
+    else localStorage.removeItem(BOOTSTRAP_CACHE_KEY);
+  } catch {
+    // ignore quota errors
   }
 }
 
@@ -513,16 +541,121 @@ function mergeDpaLists(
   return out;
 }
 
+function mergeMasterPayload(res: MasterData): MasterData {
+  const localDasar = readJsonStorage<Record<string, string[]>>(LOCAL_DASAR_KEY, {});
+  const mergedDasar = { ...(res.dasarSuratPerBidang || {}) } as Record<string, string[]>;
+  for (const [bidangId, items] of Object.entries(localDasar)) {
+    if (Array.isArray(items) && items.length > 0) mergedDasar[bidangId] = items;
+  }
+
+  const cachedPegawai = readJsonStorage<Pegawai[] | null>(LOCAL_PEGAWAI_KEY, null);
+  const cachedDpa = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null);
+  const cachedPejabat = readJsonStorage<PejabatPenandatangan[] | null>(LOCAL_PEJABAT_KEY, null);
+  const cachedInstansi = readJsonStorage<InstansiConfig | null>(LOCAL_INSTANSI_KEY, null);
+
+  let pegawai = res.pegawai;
+  if (cachedPegawai && cachedPegawai.length > 0) {
+    pegawai = cachedPegawai;
+  }
+  const activeUser = getCachedUser();
+  const deletedDpaIds = new Set(readJsonStorage<string[]>(DELETED_DPA_KEY, []));
+  const mergedAllDpa = mergeDpaLists(res.dpaBelanja || [], cachedDpa || [], deletedDpaIds);
+  const dpaBelanja =
+    activeUser && activeUser.role !== 'super_admin'
+      ? mergedAllDpa.filter(
+          (d) => d.bidangId === activeUser.bidangId || !d.bidangId || d.bidangId === 'all'
+        )
+      : mergedAllDpa;
+
+  const mergedInstansi: InstansiConfig = cachedInstansi
+    ? { ...res.instansi, ...cachedInstansi }
+    : res.instansi;
+  if (mergedInstansi?.pptk?.sekretariat?.jabatan === 'Kasubag Perencanaan dan Keuangan') {
+    mergedInstansi.pptk = {
+      ...mergedInstansi.pptk,
+      sekretariat: {
+        ...mergedInstansi.pptk.sekretariat,
+        jabatan: 'Sekretaris',
+        ...(mergedInstansi.pptk.sekretariat.nama === 'BAYU WISNU SETIAWAN, S.Tr.Tra., M.M'
+          ? { nama: 'Sekretaris Dinas Perhubungan', nip: '-' }
+          : {}),
+      },
+    };
+  }
+
+  return {
+    ...res,
+    pegawai,
+    dpaBelanja,
+    allPegawaiCount: pegawai.length,
+    pejabatPenandatangan: cachedPejabat || res.pejabatPenandatangan,
+    instansi: mergedInstansi,
+    dasarSuratPerBidang: mergedDasar as MasterData['dasarSuratPerBidang'],
+  };
+}
+
+function mergeScopedRecords<T extends { id: string; bidangId: string; createdAt: string; updatedAt: string }>(
+  serverList: T[],
+  localKey: string,
+  deletedKey: string,
+  bidangId?: string
+): T[] {
+  const user = getCachedUser();
+  const localMap = readJsonStorage<Record<string, T>>(localKey, {});
+  const deletedSet = new Set(readJsonStorage<string[]>(deletedKey, []));
+  const merged = new Map<string, T>();
+  const isElevated = user?.role === 'super_admin' || user?.role === 'admin_sekretariat';
+
+  for (const item of serverList || []) {
+    if (!deletedSet.has(item.id)) merged.set(item.id, item);
+  }
+  for (const local of Object.values(localMap)) {
+    if (deletedSet.has(local.id)) continue;
+    if (user) {
+      if (!isElevated && local.bidangId !== user.bidangId) continue;
+      if (isElevated && bidangId && bidangId !== 'all' && local.bidangId !== bidangId) continue;
+    }
+    const existing = merged.get(local.id);
+    if (!existing || new Date(local.updatedAt).getTime() >= new Date(existing.updatedAt).getTime()) {
+      merged.set(local.id, local);
+    }
+  }
+  return [...merged.values()].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+}
+
+function mergeBootstrapPayload(raw: BootstrapPayload): BootstrapPayload {
+  const merged: BootstrapPayload = {
+    master: mergeMasterPayload(raw.master),
+    spjList: mergeScopedRecords(raw.spjList || [], LOCAL_SPJ_KEY, DELETED_SPJ_KEY),
+    lemburList: mergeScopedRecords(raw.lemburList || [], LOCAL_LEMBUR_KEY, DELETED_LEMBUR_KEY),
+    notaDinasList: mergeScopedRecords(
+      raw.notaDinasList || [],
+      LOCAL_NOTADINAS_KEY,
+      DELETED_NOTADINAS_KEY
+    ),
+  };
+  saveCachedBootstrap(merged);
+  return merged;
+}
+
 export const api = {
   getBidangInfo: () => request<{ bidangList: BidangInfo[] }>('/api/auth/bidang-info'),
 
   login: async (username: string, password: string) => {
-    const res = await request<{ user: UserSession; token: string }>('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ username, password }),
-    });
+    const res = await request<{ user: UserSession; token: string; bootstrap?: BootstrapPayload }>(
+      '/api/auth/login',
+      {
+        method: 'POST',
+        body: JSON.stringify({ username, password }),
+      }
+    );
     setStoredToken(res.token);
     setCachedUser(res.user);
+    if (res.bootstrap && res.bootstrap.master) {
+      mergeBootstrapPayload(res.bootstrap);
+    }
     return res.user;
   },
 
@@ -532,6 +665,7 @@ export const api = {
     } finally {
       setStoredToken(null);
       setCachedUser(null);
+      saveCachedBootstrap(null);
     }
   },
 
@@ -541,63 +675,14 @@ export const api = {
     return res;
   },
 
+  getBootstrap: async (): Promise<BootstrapPayload> => {
+    const res = await request<BootstrapPayload>('/api/bootstrap');
+    return mergeBootstrapPayload(res);
+  },
+
   getMaster: async (): Promise<MasterData> => {
     const res = await request<MasterData>('/api/master');
-    const localDasar = readJsonStorage<Record<string, string[]>>(LOCAL_DASAR_KEY, {});
-    const mergedDasar = { ...(res.dasarSuratPerBidang || {}) } as Record<string, string[]>;
-    for (const [bidangId, items] of Object.entries(localDasar)) {
-      if (Array.isArray(items) && items.length > 0) mergedDasar[bidangId] = items;
-    }
-
-    const cachedPegawai = readJsonStorage<Pegawai[] | null>(LOCAL_PEGAWAI_KEY, null);
-    const cachedDpa = readJsonStorage<DpaBelanjaItem[] | null>(LOCAL_DPA_KEY, null);
-    const cachedPejabat = readJsonStorage<PejabatPenandatangan[] | null>(LOCAL_PEJABAT_KEY, null);
-    const cachedInstansi = readJsonStorage<InstansiConfig | null>(LOCAL_INSTANSI_KEY, null);
-
-    // Merge server & locally persisted updates seamlessly while respecting per-bidang DPA isolation
-    let pegawai = res.pegawai;
-    if (cachedPegawai && cachedPegawai.length > 0) {
-      pegawai = cachedPegawai;
-    }
-    const activeUser = getCachedUser();
-    const deletedDpaIds = new Set(readJsonStorage<string[]>(DELETED_DPA_KEY, []));
-    const mergedAllDpa = mergeDpaLists(
-      res.dpaBelanja || [],
-      cachedDpa || [],
-      deletedDpaIds
-    );
-    const dpaBelanja =
-      activeUser && activeUser.role !== 'super_admin'
-        ? mergedAllDpa.filter(
-            (d) => d.bidangId === activeUser.bidangId || !d.bidangId || d.bidangId === 'all'
-          )
-        : mergedAllDpa;
-
-    const mergedInstansi: InstansiConfig = cachedInstansi
-      ? { ...res.instansi, ...cachedInstansi }
-      : res.instansi;
-    if (mergedInstansi?.pptk?.sekretariat?.jabatan === 'Kasubag Perencanaan dan Keuangan') {
-      mergedInstansi.pptk = {
-        ...mergedInstansi.pptk,
-        sekretariat: {
-          ...mergedInstansi.pptk.sekretariat,
-          jabatan: 'Sekretaris',
-          ...(mergedInstansi.pptk.sekretariat.nama === 'BAYU WISNU SETIAWAN, S.Tr.Tra., M.M'
-            ? { nama: 'Sekretaris Dinas Perhubungan', nip: '-' }
-            : {}),
-        },
-      };
-    }
-
-    return {
-      ...res,
-      pegawai,
-      dpaBelanja,
-      allPegawaiCount: pegawai.length,
-      pejabatPenandatangan: cachedPejabat || res.pejabatPenandatangan,
-      instansi: mergedInstansi,
-      dasarSuratPerBidang: mergedDasar as MasterData['dasarSuratPerBidang'],
-    };
+    return mergeMasterPayload(res);
   },
 
   saveDasarSurat: async (bidangId: string, items: string[]) => {

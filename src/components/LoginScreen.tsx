@@ -229,7 +229,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   >
                     {availableYears.map((yr) => (
                       <option key={yr} value={yr} className="font-bold text-[#0F172A]">
-                        TA {yr} {yr === currentYear ? '(Tahun Berjalan / Terbaru)' : '(Arsip)'}
+                        Tahun Anggaran {yr}
                       </option>
                     ))}
                   </select>

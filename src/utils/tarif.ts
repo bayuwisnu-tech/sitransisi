@@ -1,4 +1,11 @@
-export type KategoriTarif = 'ibu_kota' | 'zona_1' | 'zona_2' | 'zona_3' | 'bandar_lampung' | 'menginap_luar_daerah';
+export type KategoriTarif =
+  | 'ibu_kota'
+  | 'zona_1'
+  | 'zona_2'
+  | 'zona_3'
+  | 'bandar_lampung'
+  | 'menginap_luar_daerah'
+  | 'custom';
 
 export interface TarifTujuanItem {
   id: string;
@@ -8,6 +15,51 @@ export interface TarifTujuanItem {
   kategori: KategoriTarif;
   keterangan: string;
   aliases: string[];
+  isCustom?: boolean;
+}
+
+export const CUSTOM_TARIF_STORAGE_KEY = 'sijalan_custom_tarif_tujuan_v1';
+
+export function loadCustomTarifTujuan(): TarifTujuanItem[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_TARIF_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((x) => x && typeof x.nama === 'string' && x.nama.trim())
+      .map((x) => {
+        const nama = String(x.nama).trim();
+        const tarif = Math.max(0, Number(x.tarif) || 0);
+        return {
+          id: String(x.id || `custom-${nama.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`),
+          nama,
+          label: String(x.label || nama),
+          tarif,
+          kategori: 'custom' as const,
+          keterangan:
+            String(x.keterangan || '') ||
+            `Tujuan Tambahan — Rp${tarif.toLocaleString('id-ID')}/hari`,
+          aliases:
+            Array.isArray(x.aliases) && x.aliases.length > 0
+              ? x.aliases.map((a: unknown) => String(a).toLowerCase())
+              : [nama.toLowerCase()],
+          isCustom: true,
+        };
+      });
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomTarifTujuan(items: TarifTujuanItem[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CUSTOM_TARIF_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // ignore quota error
+  }
 }
 
 export const TARIF_UANG_HARIAN_MENGINAP_LUAR_DAERAH = 130_000;
@@ -216,7 +268,8 @@ export interface HasilDeteksiTarif {
  */
 export function deteksiTarifTujuan(
   tempatTujuan: string,
-  menginapLuarDaerah = false
+  menginapLuarDaerah = false,
+  customList: TarifTujuanItem[] = []
 ): HasilDeteksiTarif {
   const raw = String(tempatTujuan || '').trim();
   const text = raw.toLowerCase().replace(/\s+/g, ' ');
@@ -240,6 +293,29 @@ export function deteksiTarifTujuan(
       label: '',
       keterangan: '',
     };
+  }
+
+  // 0. Cek daftar tujuan tambahan (custom) terlebih dahulu (prioritas nama paling spesifik/panjang)
+  if (customList.length > 0) {
+    const sortedCustom = [...customList].sort((a, b) => b.nama.length - a.nama.length);
+    for (const item of sortedCustom) {
+      const targetLower = item.nama.toLowerCase();
+      if (
+        text === targetLower ||
+        item.aliases.some((alias) => {
+          const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          return new RegExp(`\\b${escaped}\\b`, 'i').test(text);
+        })
+      ) {
+        return {
+          matched: true,
+          item,
+          tarif: item.tarif,
+          label: item.label,
+          keterangan: item.keterangan,
+        };
+      }
+    }
   }
 
   // 1. Cek indikasi menginap luar daerah di teks

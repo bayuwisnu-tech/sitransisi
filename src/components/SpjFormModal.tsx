@@ -53,6 +53,8 @@ import {
   DAFTAR_TARIF_TUJUAN,
   TARIF_UANG_HARIAN_MENGINAP_LUAR_DAERAH,
   deteksiTarifTujuan,
+  loadCustomTarifTujuan,
+  saveCustomTarifTujuan,
   type TarifTujuanItem,
 } from '../utils/tarif';
 
@@ -193,9 +195,16 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
 
   // Rincian Biaya States
   const lamaHari = hitungLamaHari(tanggalBerangkat, tanggalKembali);
+  const [customTarifList, setCustomTarifList] = useState<TarifTujuanItem[]>(() =>
+    loadCustomTarifTujuan()
+  );
+  const [showAddCustomTujuan, setShowAddCustomTujuan] = useState(false);
+  const [customTujuanNama, setCustomTujuanNama] = useState('');
+  const [customTujuanTarif, setCustomTujuanTarif] = useState<string>('');
+
   const [menginapLuarDaerah, setMenginapLuarDaerah] = useState<boolean>(() => {
     if (!initialSpj) return false;
-    const det = deteksiTarifTujuan(initialSpj.tempatTujuan || '', false);
+    const det = deteksiTarifTujuan(initialSpj.tempatTujuan || '', false, loadCustomTarifTujuan());
     if (det.item?.id === 'menginap-luar-daerah') return true;
     return (
       initialSpj.rincianBiaya?.uangHarianPerOrang === TARIF_UANG_HARIAN_MENGINAP_LUAR_DAERAH &&
@@ -203,7 +212,6 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
       det.matched
     );
   });
-  const [tarifManualOverride, setTarifManualOverride] = useState<boolean>(Boolean(initialSpj));
   const [tujuanDropdownOpen, setTujuanDropdownOpen] = useState(false);
   const tujuanDropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -211,7 +219,7 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
     if (initialSpj?.rincianBiaya?.uangHarianPerOrang !== undefined) {
       return initialSpj.rincianBiaya.uangHarianPerOrang;
     }
-    const det = deteksiTarifTujuan(initialSpj?.tempatTujuan || '', false);
+    const det = deteksiTarifTujuan(initialSpj?.tempatTujuan || '', false, loadCustomTarifTujuan());
     return det.matched ? det.tarif : 0;
   });
   const [transportTotal, setTransportTotal] = useState(
@@ -282,29 +290,33 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const allTarifTujuan = useMemo(
+    () => [...DAFTAR_TARIF_TUJUAN, ...customTarifList],
+    [customTarifList]
+  );
+
   const hasilDeteksiTarif = useMemo(
-    () => deteksiTarifTujuan(tempatTujuan, menginapLuarDaerah),
-    [tempatTujuan, menginapLuarDaerah]
+    () => deteksiTarifTujuan(tempatTujuan, menginapLuarDaerah, customTarifList),
+    [tempatTujuan, menginapLuarDaerah, customTarifList]
   );
 
   const filteredTarifTujuan = useMemo(() => {
     const q = tempatTujuan.trim().toLowerCase();
-    if (!q) return DAFTAR_TARIF_TUJUAN;
-    const matches = DAFTAR_TARIF_TUJUAN.filter(
+    if (!q) return allTarifTujuan;
+    const matches = allTarifTujuan.filter(
       (t) =>
         t.nama.toLowerCase().includes(q) ||
         t.label.toLowerCase().includes(q) ||
         t.aliases.some((a) => a.includes(q))
     );
-    return matches.length > 0 ? matches : DAFTAR_TARIF_TUJUAN;
-  }, [tempatTujuan]);
+    return matches.length > 0 ? matches : allTarifTujuan;
+  }, [tempatTujuan, allTarifTujuan]);
 
   const handleTempatTujuanInput = (val: string) => {
     setTempatTujuan(val);
-    const det = deteksiTarifTujuan(val, menginapLuarDaerah);
+    const det = deteksiTarifTujuan(val, menginapLuarDaerah, customTarifList);
     if (det.matched) {
       setUangHarianPerOrang(det.tarif);
-      setTarifManualOverride(false);
     }
   };
 
@@ -312,7 +324,6 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
     if (item.id === 'menginap-luar-daerah') {
       setMenginapLuarDaerah(true);
       setUangHarianPerOrang(TARIF_UANG_HARIAN_MENGINAP_LUAR_DAERAH);
-      setTarifManualOverride(false);
       if (!tempatTujuan.trim()) {
         setTempatTujuan('Luar Daerah (Menginap)');
       }
@@ -322,21 +333,54 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
         setTempatTujuan(item.nama);
       }
       setUangHarianPerOrang(item.tarif);
-      setTarifManualOverride(false);
     }
+    setShowAddCustomTujuan(false);
     setTujuanDropdownOpen(false);
+  };
+
+  const handleAddCustomTujuan = () => {
+    const nama = customTujuanNama.trim();
+    if (!nama) return;
+    const tarifNum = Math.max(0, Number(String(customTujuanTarif).replace(/[^0-9]/g, '')) || 0);
+    const newItem: TarifTujuanItem = {
+      id: `custom-${Date.now()}-${nama.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      nama,
+      label: nama,
+      tarif: tarifNum,
+      kategori: 'custom',
+      keterangan: `Tujuan Tambahan — ${formatRupiah(tarifNum)}/hari`,
+      aliases: [nama.toLowerCase()],
+      isCustom: true,
+    };
+    const nextList = [
+      ...customTarifList.filter((x) => x.nama.toLowerCase() !== nama.toLowerCase()),
+      newItem,
+    ];
+    setCustomTarifList(nextList);
+    saveCustomTarifTujuan(nextList);
+    setMenginapLuarDaerah(false);
+    setTempatTujuan(newItem.nama);
+    setUangHarianPerOrang(newItem.tarif);
+    setCustomTujuanNama('');
+    setCustomTujuanTarif('');
+    setShowAddCustomTujuan(false);
+    setTujuanDropdownOpen(false);
+  };
+
+  const handleRemoveCustomTujuan = (id: string) => {
+    const nextList = customTarifList.filter((x) => x.id !== id);
+    setCustomTarifList(nextList);
+    saveCustomTarifTujuan(nextList);
   };
 
   const handleToggleMenginapLuarDaerah = (checked: boolean) => {
     setMenginapLuarDaerah(checked);
     if (checked) {
       setUangHarianPerOrang(TARIF_UANG_HARIAN_MENGINAP_LUAR_DAERAH);
-      setTarifManualOverride(false);
     } else {
-      const det = deteksiTarifTujuan(tempatTujuan, false);
+      const det = deteksiTarifTujuan(tempatTujuan, false, customTarifList);
       if (det.matched) {
         setUangHarianPerOrang(det.tarif);
-        setTarifManualOverride(false);
       }
     }
   };
@@ -1679,38 +1723,138 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                               (item.id === 'menginap-luar-daerah' && menginapLuarDaerah) ||
                               (!menginapLuarDaerah && hasilDeteksiTarif.item?.id === item.id);
                             return (
-                              <button
+                              <div
                                 key={item.id}
-                                type="button"
-                                onClick={() => handleSelectTarifTujuan(item)}
-                                className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 transition cursor-pointer ${
+                                className={`w-full flex items-center justify-between gap-1 transition ${
                                   active ? 'bg-[#EAF6FF]' : 'hover:bg-[#F8FBFF]'
                                 }`}
                               >
-                                <div className="min-w-0">
-                                  <div className="text-xs font-bold text-[#1E293B] truncate">
-                                    {item.label}
-                                  </div>
-                                  <div className="text-[11px] text-slate-400 truncate">
-                                    {item.keterangan}
-                                  </div>
-                                </div>
-                                <span
-                                  className={`shrink-0 text-xs font-extrabold px-2.5 py-1 rounded-full ${
-                                    item.tarif === 0
-                                      ? 'bg-slate-100 text-slate-500'
-                                      : item.kategori === 'bandar_lampung'
-                                        ? 'bg-[#FFF7E6] text-[#B4690E]'
-                                        : item.kategori === 'menginap_luar_daerah'
-                                          ? 'bg-[#F0F2FD] text-[#5562B8]'
-                                          : 'bg-[#EBFBF9] text-[#0F8B8D]'
-                                  }`}
+                                <button
+                                  type="button"
+                                  onClick={() => handleSelectTarifTujuan(item)}
+                                  className="flex-1 min-w-0 text-left px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
                                 >
-                                  {formatRupiah(item.tarif)}
-                                </span>
-                              </button>
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-bold text-[#1E293B] truncate flex items-center gap-1.5">
+                                      <span className="truncate">{item.label}</span>
+                                      {item.isCustom && (
+                                        <span className="shrink-0 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-[#EAF6FF] text-[#1C7ED6]">
+                                          Tambahan
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="text-[11px] text-slate-400 truncate">
+                                      {item.keterangan}
+                                    </div>
+                                  </div>
+                                  <span
+                                    className={`shrink-0 text-xs font-extrabold px-2.5 py-1 rounded-full ${
+                                      item.tarif === 0
+                                        ? 'bg-slate-100 text-slate-500'
+                                        : item.kategori === 'bandar_lampung'
+                                          ? 'bg-[#FFF7E6] text-[#B4690E]'
+                                          : item.kategori === 'menginap_luar_daerah'
+                                            ? 'bg-[#F0F2FD] text-[#5562B8]'
+                                            : item.kategori === 'custom'
+                                              ? 'bg-[#EAF6FF] text-[#1C7ED6]'
+                                              : 'bg-[#EBFBF9] text-[#0F8B8D]'
+                                    }`}
+                                  >
+                                    {formatRupiah(item.tarif)}
+                                  </span>
+                                </button>
+                                {item.isCustom && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleRemoveCustomTujuan(item.id);
+                                    }}
+                                    title="Hapus tujuan tambahan ini"
+                                    className="mr-2 p-1.5 rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-500 cursor-pointer shrink-0"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
                             );
                           })}
+                        </div>
+
+                        {/* Tambah Tujuan & Besaran Uang Baru */}
+                        <div className="border-t border-slate-200 bg-[#F8FBFF] p-3">
+                          {!showAddCustomTujuan ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const alreadyMatched = allTarifTujuan.some(
+                                  (t) => t.nama.toLowerCase() === tempatTujuan.trim().toLowerCase()
+                                );
+                                if (!alreadyMatched && tempatTujuan.trim()) {
+                                  setCustomTujuanNama(tempatTujuan.trim());
+                                }
+                                setShowAddCustomTujuan(true);
+                              }}
+                              className="w-full py-2.5 px-3.5 rounded-xl bg-[#4FB6F8] hover:bg-[#38A7F2] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition"
+                            >
+                              <Plus className="w-4 h-4" /> Tambah Tujuan &amp; Besaran Uang
+                            </button>
+                          ) : (
+                            <div className="space-y-2.5">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[11px] font-extrabold text-[#0B2A4A]">
+                                  Tambah Tujuan &amp; Besaran Uang Baru
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setShowAddCustomTujuan(false)}
+                                  className="text-[11px] font-bold text-slate-400 hover:text-slate-600 cursor-pointer"
+                                >
+                                  Batal
+                                </button>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <input
+                                  type="text"
+                                  value={customTujuanNama}
+                                  onChange={(e) => setCustomTujuanNama(e.target.value)}
+                                  placeholder="Nama Tujuan (cth: Kota Metro / Jakarta)"
+                                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#B8CFE7] focus:border-[#4FB6F8] focus:outline-none text-xs font-bold text-[#1E293B]"
+                                />
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step={1000}
+                                  value={customTujuanTarif}
+                                  onChange={(e) => setCustomTujuanTarif(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      handleAddCustomTujuan();
+                                    }
+                                  }}
+                                  placeholder="Besaran Uang (Rp / hari)"
+                                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#B8CFE7] focus:border-[#4FB6F8] focus:outline-none text-xs font-bold text-[#1E293B]"
+                                />
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-semibold text-slate-500">
+                                  Tarif:{' '}
+                                  <strong className="text-[#1C7ED6]">
+                                    {formatRupiah(Number(customTujuanTarif) || 0)}/hari
+                                  </strong>
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={!customTujuanNama.trim()}
+                                  onClick={handleAddCustomTujuan}
+                                  className="px-4 py-2 rounded-full bg-[#53D3D1] hover:bg-[#36C2BF] text-white font-extrabold text-xs disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                                >
+                                  <Save className="w-3.5 h-3.5" /> Simpan &amp; Pilih
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     )}
@@ -1877,112 +2021,6 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
               </div>
             </div>
 
-            {/* Standar Uang Harian Lengkap — 17 Kecamatan Kab. Lampung Selatan & Luar Daerah */}
-            <div className="soft-card rounded-3xl p-5 space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h4 className="font-extrabold text-sm text-[#1E293B]">
-                    Standar Uang Harian Otomatis (per Orang / Hari)
-                  </h4>
-                  <p className="text-xs text-slate-400">
-                    Klik salah satu kecamatan atau kategori luar daerah untuk menerapkan besaran otomatis.
-                  </p>
-                </div>
-                {hasilDeteksiTarif.matched && (
-                  <span className="px-3 py-1 rounded-full bg-[#EAF6FF] text-[#1C7ED6] text-xs font-bold">
-                    {tarifManualOverride
-                      ? `Diubah manual (${formatRupiah(uangHarianPerOrang)})`
-                      : `Otomatis: ${hasilDeteksiTarif.label} — ${formatRupiah(hasilDeteksiTarif.tarif)}`}
-                  </span>
-                )}
-              </div>
-
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {[
-                  {
-                    title: 'Ibu Kota Kabupaten — Rp 0',
-                    subtitle: 'Tidak diberikan uang harian',
-                    badgeBg: '#F1F5F9',
-                    badgeText: '#475569',
-                    items: DAFTAR_TARIF_TUJUAN.filter((t) => t.kategori === 'ibu_kota'),
-                  },
-                  {
-                    title: 'Dalam Daerah — Rp 110.000',
-                    subtitle: '7 Kecamatan',
-                    badgeBg: '#EBFBF9',
-                    badgeText: '#0F8B8D',
-                    items: DAFTAR_TARIF_TUJUAN.filter((t) => t.kategori === 'zona_1'),
-                  },
-                  {
-                    title: 'Dalam Daerah — Rp 130.000',
-                    subtitle: '4 Kecamatan',
-                    badgeBg: '#EAF6FF',
-                    badgeText: '#1C7ED6',
-                    items: DAFTAR_TARIF_TUJUAN.filter((t) => t.kategori === 'zona_2'),
-                  },
-                  {
-                    title: 'Dalam Daerah — Rp 150.000',
-                    subtitle: '5 Kecamatan',
-                    badgeBg: '#F0F2FD',
-                    badgeText: '#5562B8',
-                    items: DAFTAR_TARIF_TUJUAN.filter((t) => t.kategori === 'zona_3'),
-                  },
-                  {
-                    title: 'Luar Daerah — Bandar Lampung & Menginap',
-                    subtitle: 'Rp 380.000 / Rp 130.000',
-                    badgeBg: '#FFF7E6',
-                    badgeText: '#B4690E',
-                    items: DAFTAR_TARIF_TUJUAN.filter(
-                      (t) => t.kategori === 'bandar_lampung' || t.kategori === 'menginap_luar_daerah'
-                    ),
-                  },
-                ].map((group) => (
-                  <div
-                    key={group.title}
-                    className="rounded-2xl bg-[#F8FBFF] border border-slate-100 p-3.5 space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full"
-                        style={{ backgroundColor: group.badgeBg, color: group.badgeText }}
-                      >
-                        {group.title}
-                      </span>
-                      <span className="text-[10px] font-semibold text-slate-400">
-                        {group.subtitle}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {group.items.map((item) => {
-                        const active =
-                          (item.id === 'menginap-luar-daerah' && menginapLuarDaerah) ||
-                          (!menginapLuarDaerah &&
-                            hasilDeteksiTarif.item?.id === item.id &&
-                            !tarifManualOverride);
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => handleSelectTarifTujuan(item)}
-                            className={`px-2.5 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
-                              active
-                                ? 'bg-[#4FB6F8] text-white shadow-sm'
-                                : 'bg-white border border-slate-200 text-slate-700 hover:border-[#4FB6F8] hover:text-[#1C7ED6]'
-                            }`}
-                          >
-                            {item.nama}
-                            {group.items.some((x) => x.tarif !== item.tarif)
-                              ? ` (${formatRupiah(item.tarif)})`
-                              : ''}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
             <div className="soft-card rounded-3xl p-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -1994,7 +2032,6 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                       type="button"
                       onClick={() => {
                         setUangHarianPerOrang(hasilDeteksiTarif.tarif);
-                        setTarifManualOverride(false);
                       }}
                       className="text-[11px] font-bold text-[#4FB6F8] hover:underline cursor-pointer"
                     >
@@ -2009,7 +2046,6 @@ export const SpjFormModal: React.FC<SpjFormPageProps> = ({
                   value={uangHarianPerOrang}
                   onChange={(e) => {
                     setUangHarianPerOrang(Number(e.target.value));
-                    setTarifManualOverride(true);
                   }}
                   className={inputCls}
                 />

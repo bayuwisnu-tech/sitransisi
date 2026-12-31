@@ -129,8 +129,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#DCE7F4] grid lg:grid-cols-12">
-      {/* Left Clean Onboarding Panel (Inspired by reference's airy white + blush illustration) */}
+    <div className="min-h-screen w-full bg-white grid lg:grid-cols-12">
+      {/* Left Clean Onboarding Panel */}
       <div className="lg:col-span-6 bg-white p-8 sm:p-12 lg:p-14 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-100">
         <div className="space-y-4">
           <div className="flex items-center gap-3">
@@ -150,7 +150,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           </div>
 
           {/* 3 Logo Resmi: Pemkab Lampung Selatan • City Branding • Dishub Lampung Selatan */}
-          <div className="rounded-2xl bg-[#F8FBFF] border border-[#D4E4F4] px-4 py-3">
+          <div className="rounded-2xl bg-white border border-[#D4E4F4] px-4 py-3">
             <OfficialLogoStrip compact />
           </div>
         </div>
@@ -182,7 +182,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       </div>
 
       {/* Right Clean Sign-In Form */}
-      <div className="lg:col-span-6 p-6 sm:p-12 lg:p-16 flex flex-col justify-center">
+      <div className="lg:col-span-6 bg-white p-6 sm:p-12 lg:p-16 flex flex-col justify-center">
         <div className="w-full max-w-md mx-auto">
           <div className="mb-7">
             <span className="inline-block px-3.5 py-1 rounded-full bg-[#EAF6FF] text-[#228BE6] text-xs font-bold mb-3">
@@ -241,10 +241,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     key={acc.username}
                     type="button"
                     onClick={() => quickFill(acc.username)}
-                    className={`soft-pill text-left p-3 rounded-2xl border flex items-center gap-2.5 cursor-pointer ${
+                    className={`soft-pill text-left p-3 rounded-2xl border-[1.5px] flex items-center gap-2.5 cursor-pointer ${
                       active
                         ? 'bg-[#4FB6F8] text-white border-[#4FB6F8] shadow-[0_8px_20px_rgba(79,182,248,0.3)]'
-                        : 'bg-white text-[#1E293B] border-slate-100 hover:border-[#4FB6F8]/50 shadow-[0_4px_14px_rgba(30,64,115,0.04)]'
+                        : 'bg-white text-[#1E293B] border-[#CFE0F2] hover:border-[#4FB6F8] shadow-[0_4px_14px_rgba(30,64,115,0.06)]'
                     }`}
                   >
                     <UserAvatar kode={acc.kode} size="sm" />

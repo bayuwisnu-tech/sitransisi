@@ -190,6 +190,84 @@
   animation: cute-float-badge 3.4s ease-in-out infinite;
 }
 
+/* SI-JALAN Scenic Looping Highway & Vehicles Animation */
+@keyframes sijalan-road-scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-64px);
+  }
+}
+
+@keyframes sijalan-cloud-drift {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-180px);
+  }
+}
+
+@keyframes sijalan-drive-across {
+  0% {
+    transform: translateX(-140px);
+  }
+  100% {
+    transform: translateX(460px);
+  }
+}
+
+@keyframes sijalan-vehicle-bounce {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-1.8px);
+  }
+}
+
+@keyframes sijalan-beacon-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.25);
+  }
+}
+
+.animate-sijalan-road {
+  animation: sijalan-road-scroll 0.9s linear infinite;
+}
+
+.animate-sijalan-clouds {
+  animation: sijalan-cloud-drift 18s linear infinite;
+}
+
+.animate-sijalan-vehicle-1 {
+  animation: sijalan-drive-across 8.5s linear infinite;
+}
+
+.animate-sijalan-vehicle-2 {
+  animation: sijalan-drive-across 8.5s linear -2.85s infinite;
+}
+
+.animate-sijalan-vehicle-3 {
+  animation: sijalan-drive-across 8.5s linear -5.7s infinite;
+}
+
+.animate-sijalan-bounce {
+  animation: sijalan-vehicle-bounce 0.55s ease-in-out infinite;
+}
+
+.animate-sijalan-beacon {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sijalan-beacon-pulse 0.7s ease-in-out infinite;
+}
+
 /* ====================================================================== */
 /* EXACT 1:1 A4 PAPER ENGINE (WYSIWYG Screen Preview = Exact A4 Print!)   */
 /* ====================================================================== */

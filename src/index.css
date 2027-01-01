@@ -211,10 +211,10 @@
 
 @keyframes sijalan-drive-across {
   0% {
-    transform: translateX(-160px);
+    transform: translateX(-180px);
   }
   100% {
-    transform: translateX(1560px);
+    transform: translateX(1580px);
   }
 }
 
@@ -247,19 +247,31 @@
 }
 
 .animate-sijalan-vehicle-1 {
-  animation: sijalan-drive-across 18s linear infinite;
+  animation: sijalan-drive-across 28s linear 0s infinite;
 }
 
 .animate-sijalan-vehicle-2 {
-  animation: sijalan-drive-across 18s linear -4.5s infinite;
+  animation: sijalan-drive-across 28s linear -4s infinite;
 }
 
 .animate-sijalan-vehicle-3 {
-  animation: sijalan-drive-across 18s linear -9s infinite;
+  animation: sijalan-drive-across 28s linear -8s infinite;
 }
 
 .animate-sijalan-vehicle-4 {
-  animation: sijalan-drive-across 18s linear -13.5s infinite;
+  animation: sijalan-drive-across 28s linear -12s infinite;
+}
+
+.animate-sijalan-vehicle-5 {
+  animation: sijalan-drive-across 28s linear -16s infinite;
+}
+
+.animate-sijalan-vehicle-6 {
+  animation: sijalan-drive-across 28s linear -20s infinite;
+}
+
+.animate-sijalan-vehicle-7 {
+  animation: sijalan-drive-across 28s linear -24s infinite;
 }
 
 .animate-sijalan-bounce {

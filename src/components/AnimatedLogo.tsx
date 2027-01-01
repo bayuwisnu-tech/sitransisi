@@ -112,7 +112,7 @@ export const AnimatedLogo: React.FC<AnimatedLogoProps> = ({
 export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className = '' }) => {
   return (
     <div
-      className={`relative w-full h-[116px] sm:h-[126px] overflow-hidden select-none pointer-events-none bg-white leading-none ${className}`}
+      className={`relative w-full h-[126px] sm:h-[138px] overflow-hidden select-none pointer-events-none bg-white leading-none ${className}`}
       aria-label="Animasi Kendaraan Jalan Terus SI-JALAN"
     >
       {/* Seamless full-width white-to-mist backdrop (100% edge-to-edge on any screen width) */}
@@ -120,7 +120,7 @@ export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className 
         className="absolute inset-x-0 top-0 bottom-[38px]"
         style={{
           background:
-            'linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 30%, #F1F8FF 78%, #E4F4EE 100%)',
+            'linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 28%, #F1F8FF 76%, #E4F4EE 100%)',
         }}
       />
 
@@ -142,9 +142,9 @@ export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className 
         />
       </div>
 
-      {/* Uncropped SVG Scene (Sun, Clouds, Hills, Trees, Traffic Lights & 4 Looping Vehicles) */}
+      {/* Uncropped SVG Scene (Sun, Clouds, Hills, Trees, Traffic Lights & 7 Looping Dishub Vehicles) */}
       <svg
-        viewBox="0 0 1440 132"
+        viewBox="0 0 1440 140"
         preserveAspectRatio="xMidYMax meet"
         className="relative z-10 w-full h-full block"
         style={{ overflow: 'visible' }}
@@ -174,12 +174,12 @@ export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className 
 
         {/* Soft Distant Lampung Selatan Hills spanning wide (extra bleed left/right for ultrawide monitors) */}
         <path
-          d="M-360 92 Q-120 48 60 80 Q210 42 380 78 Q540 38 720 78 Q900 44 1080 76 Q1260 40 1440 76 Q1620 48 1800 80 L1800 94 L-360 94 Z"
+          d="M-360 100 Q-120 56 60 88 Q210 50 380 86 Q540 46 720 86 Q900 52 1080 84 Q1260 48 1440 84 Q1620 56 1800 88 L1800 102 L-360 102 Z"
           fill="#BDE9D6"
           opacity="0.62"
         />
         <path
-          d="M-360 94 Q-100 64 120 84 Q320 58 520 86 Q740 58 960 86 Q1180 60 1440 84 Q1640 62 1800 84 L1800 94 L-360 94 Z"
+          d="M-360 102 Q-100 72 120 92 Q320 66 520 94 Q740 66 960 94 Q1180 68 1440 92 Q1640 70 1800 92 L1800 102 L-360 102 Z"
           fill="#8CE3C1"
           opacity="0.48"
         />
@@ -187,7 +187,7 @@ export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className 
         {/* Roadside Trees & Traffic Lights */}
         <g>
           {[68, 285, 575, 865, 1175, 1375].map((tx, idx) => (
-            <g key={tx} transform={`translate(${tx}, ${idx % 2 === 0 ? 70 : 73})`}>
+            <g key={tx} transform={`translate(${tx}, ${idx % 2 === 0 ? 78 : 81})`}>
               <rect x="-2" y="4" width="4" height="17" rx="1.5" fill="#92400E" opacity="0.85" />
               <circle cx="0" cy="-1" r={idx % 2 === 0 ? 9.5 : 8} fill="#10B981" />
               <circle cx="-4" cy="2" r="6" fill="#059669" />
@@ -195,7 +195,7 @@ export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className 
           ))}
 
           {[430, 1035].map((lx) => (
-            <g key={lx} transform={`translate(${lx}, 40)`}>
+            <g key={lx} transform={`translate(${lx}, 48)`}>
               <rect x="4.8" y="21" width="3.4" height="32" fill="#475569" />
               <rect
                 x="0"
@@ -214,9 +214,25 @@ export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className 
           ))}
         </g>
 
-        {/* VEHICLE 1: Bus Angkutan Umum Dishub (Indigo / Putih / Kuning) */}
+        {/* SLOT 1: DISHUB PATWAL (Custom Illustration) */}
         <g transform="translate(0, 68)">
           <g className="animate-sijalan-vehicle-1">
+            <g className="animate-sijalan-bounce">
+              <image
+                href="/vehicle-dishub-patwal.png"
+                x="0"
+                y="0"
+                width="98"
+                height="53.4"
+                preserveAspectRatio="xMidYMax meet"
+              />
+            </g>
+          </g>
+        </g>
+
+        {/* SLOT 2: Bus Angkutan Umum Dishub (Indigo / Putih / Kuning) */}
+        <g transform="translate(0, 75)">
+          <g className="animate-sijalan-vehicle-2">
             <g className="animate-sijalan-bounce">
               <ellipse cx="48" cy="45" rx="44" ry="4" fill="#0F172A" opacity="0.35" />
               <rect x="4" y="8" width="88" height="31" rx="7" fill="#5B6AC4" stroke="#0B2A4A" strokeWidth="2" />
@@ -237,38 +253,25 @@ export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className 
           </g>
         </g>
 
-        {/* VEHICLE 2: Mobil Dinas Patroli Dishub (Biru Dongker + Sirine Kuning Berkedip) */}
-        <g transform="translate(0, 74)">
-          <g className="animate-sijalan-vehicle-2">
+        {/* SLOT 3: DISHUB SKYLIFT — Truk Tangga PJU / Penerangan Jalan (Custom Illustration) */}
+        <g transform="translate(0, 39)">
+          <g className="animate-sijalan-vehicle-3">
             <g className="animate-sijalan-bounce">
-              <ellipse cx="36" cy="39" rx="34" ry="3.5" fill="#0F172A" opacity="0.35" />
-              <circle cx="34" cy="4" r="6" fill="#FBBF24" opacity="0.35" className="animate-sijalan-beacon" />
-              <rect x="30" y="2" width="8" height="4.5" rx="2" fill="#F59E0B" stroke="#0B2A4A" strokeWidth="1.2" />
-              <path
-                d="M16 17 L24 7 H46 L56 17 Z"
-                fill="#FFFFFF"
-                stroke="#0B2A4A"
-                strokeWidth="2"
-                strokeLinejoin="round"
+              <image
+                href="/vehicle-dishub-skylift.png"
+                x="0"
+                y="0"
+                width="113"
+                height="82"
+                preserveAspectRatio="xMidYMax meet"
               />
-              <path d="M25.5 9.5 H34 V16 H19.5 Z" fill="#BAE6FD" />
-              <path d="M36.5 9.5 H45 L52 16 H36.5 Z" fill="#7DD3FC" />
-              <rect x="5" y="16.5" width="64" height="16.5" rx="5.5" fill="#0B2A4A" stroke="#0B2A4A" strokeWidth="2" />
-              <rect x="7" y="22.5" width="60" height="4" fill="#4FB6F8" />
-              <rect x="26" y="22.5" width="18" height="4" fill="#FBBF24" />
-              <circle cx="68" cy="24" r="2.6" fill="#FEF08A" />
-              <polygon points="70,22 88,18 88,29 70,26" fill="#FEF08A" opacity="0.26" />
-              <circle cx="20" cy="33" r="6.5" fill="#0F172A" stroke="#E2E8F0" strokeWidth="1.5" />
-              <circle cx="20" cy="33" r="2.8" fill="#CBD5E1" />
-              <circle cx="54" cy="33" r="6.5" fill="#0F172A" stroke="#E2E8F0" strokeWidth="1.5" />
-              <circle cx="54" cy="33" r="2.8" fill="#CBD5E1" />
             </g>
           </g>
         </g>
 
-        {/* VEHICLE 3: Mobil Operasional TSPK / Keselamatan (Putih + Toska + Strip Kuning) */}
-        <g transform="translate(0, 72)">
-          <g className="animate-sijalan-vehicle-3">
+        {/* SLOT 4: Mobil Operasional TSPK / Keselamatan (Putih + Toska + Strip Kuning) */}
+        <g transform="translate(0, 80)">
+          <g className="animate-sijalan-vehicle-4">
             <g className="animate-sijalan-bounce">
               <ellipse cx="38" cy="41" rx="35" ry="3.5" fill="#0F172A" opacity="0.35" />
               <rect x="14" y="5" width="32" height="3" rx="1.5" fill="#0F766E" />
@@ -297,9 +300,25 @@ export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className 
           </g>
         </g>
 
-        {/* VEHICLE 4: Mobil Dinas SPPD / Sekretariat (Biru Langit Cerah + Putih) */}
-        <g transform="translate(0, 74)">
-          <g className="animate-sijalan-vehicle-4">
+        {/* SLOT 5: BUS SEKOLAH — Ayo Naik Bus Dinas Perhubungan (Custom Illustration) */}
+        <g transform="translate(0, 60)">
+          <g className="animate-sijalan-vehicle-5">
+            <g className="animate-sijalan-bounce">
+              <image
+                href="/vehicle-bus-sekolah.png"
+                x="0"
+                y="0"
+                width="128"
+                height="61"
+                preserveAspectRatio="xMidYMax meet"
+              />
+            </g>
+          </g>
+        </g>
+
+        {/* SLOT 6: Mobil Dinas SPPD / Sekretariat (Biru Langit Cerah + Putih) */}
+        <g transform="translate(0, 82)">
+          <g className="animate-sijalan-vehicle-6">
             <g className="animate-sijalan-bounce">
               <ellipse cx="36" cy="39" rx="34" ry="3.5" fill="#0F172A" opacity="0.35" />
               <path
@@ -320,6 +339,35 @@ export const SiJalanRoadBanner: React.FC<{ className?: string }> = ({ className 
               <circle cx="20" cy="33" r="2.8" fill="#CBD5E1" />
               <circle cx="53" cy="33" r="6.5" fill="#0F172A" stroke="#E2E8F0" strokeWidth="1.5" />
               <circle cx="53" cy="33" r="2.8" fill="#CBD5E1" />
+            </g>
+          </g>
+        </g>
+
+        {/* SLOT 7: Mobil Dinas Patroli Dishub (Biru Dongker + Sirine Kuning Berkedip) */}
+        <g transform="translate(0, 82)">
+          <g className="animate-sijalan-vehicle-7">
+            <g className="animate-sijalan-bounce">
+              <ellipse cx="36" cy="39" rx="34" ry="3.5" fill="#0F172A" opacity="0.35" />
+              <circle cx="34" cy="4" r="6" fill="#FBBF24" opacity="0.35" className="animate-sijalan-beacon" />
+              <rect x="30" y="2" width="8" height="4.5" rx="2" fill="#F59E0B" stroke="#0B2A4A" strokeWidth="1.2" />
+              <path
+                d="M16 17 L24 7 H46 L56 17 Z"
+                fill="#FFFFFF"
+                stroke="#0B2A4A"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+              <path d="M25.5 9.5 H34 V16 H19.5 Z" fill="#BAE6FD" />
+              <path d="M36.5 9.5 H45 L52 16 H36.5 Z" fill="#7DD3FC" />
+              <rect x="5" y="16.5" width="64" height="16.5" rx="5.5" fill="#0B2A4A" stroke="#0B2A4A" strokeWidth="2" />
+              <rect x="7" y="22.5" width="60" height="4" fill="#4FB6F8" />
+              <rect x="26" y="22.5" width="18" height="4" fill="#FBBF24" />
+              <circle cx="68" cy="24" r="2.6" fill="#FEF08A" />
+              <polygon points="70,22 88,18 88,29 70,26" fill="#FEF08A" opacity="0.26" />
+              <circle cx="20" cy="33" r="6.5" fill="#0F172A" stroke="#E2E8F0" strokeWidth="1.5" />
+              <circle cx="20" cy="33" r="2.8" fill="#CBD5E1" />
+              <circle cx="54" cy="33" r="6.5" fill="#0F172A" stroke="#E2E8F0" strokeWidth="1.5" />
+              <circle cx="54" cy="33" r="2.8" fill="#CBD5E1" />
             </g>
           </g>
         </g>

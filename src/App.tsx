@@ -64,6 +64,7 @@ import {
 } from './components/Mascot';
 import { AnimatedLogo } from './components/AnimatedLogo';
 import { OfficialLogoStrip } from './components/OfficialLogoStrip';
+import { TahunAnggaranDropdown } from './components/TahunAnggaranDropdown';
 import { DashboardCalendarClock } from './components/DashboardCalendarClock';
 import { SpjFormModal } from './components/SpjFormModal';
 import { SpjDocuments } from './components/SpjDocuments';
@@ -817,24 +818,12 @@ export default function App() {
 
           {/* Right Tahun Anggaran Switcher (ganti tahun tanpa logout) + Avatar + Logout */}
           <div className="flex items-center gap-2.5">
-            <div
-              title="Ganti Tahun Anggaran tanpa logout"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#EBFBF9] border-[1.5px] border-[#8EE6E4] text-[#0F8B8D] shadow-xs"
-            >
-              <Calendar className="w-4 h-4 shrink-0" />
-              <select
-                aria-label="Pilih Tahun Anggaran"
-                value={activeYear}
-                onChange={(e) => handleChangeActiveYear(Number(e.target.value))}
-                className="bg-transparent text-xs font-extrabold text-[#0F8B8D] focus:outline-none cursor-pointer pr-1"
-              >
-                {availableYears.map((yr) => (
-                  <option key={yr} value={yr} className="text-[#0F172A] font-bold">
-                    Tahun Anggaran {yr}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <TahunAnggaranDropdown
+              value={activeYear}
+              years={availableYears}
+              onChange={handleChangeActiveYear}
+              variant="header"
+            />
             <UserAvatar kode={user.bidangKode} color={avatarColor} />
             <button
               type="button"

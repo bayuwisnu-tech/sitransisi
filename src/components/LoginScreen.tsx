@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Lock, User, ShieldCheck, ArrowRight, Eye, EyeOff, CheckCircle2, Calendar } from 'lucide-react';
+import { Lock, User, ShieldCheck, ArrowRight, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
 import { api } from '../utils/api';
 import type { UserSession } from '../types';
 import { AnimatedLogo, SiJalanRoadBanner } from './AnimatedLogo';
 import { OfficialLogoStrip } from './OfficialLogoStrip';
 import { UserAvatar } from './Mascot';
+import { TahunAnggaranDropdown } from './TahunAnggaranDropdown';
 
 export const BASE_START_YEAR = 2026;
 export const SELECTED_YEAR_STORAGE_KEY = 'sijalan_active_year_v1';
@@ -206,35 +207,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             </div>
 
             <form onSubmit={handleSubmit} className="soft-card rounded-3xl p-6 space-y-4">
-              {/* Filter Tahun Anggaran (Sistem Dropdown List — Otomatis bertambah tiap ganti tahun) */}
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <label
-                    htmlFor="login-tahun-anggaran"
-                    className="text-xs font-bold text-slate-600 flex items-center gap-1.5"
-                  >
-                    <Calendar className="w-3.5 h-3.5 text-[#0F8B8D]" /> Tahun Anggaran
-                  </label>
-                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#EBFBF9] text-[#0F8B8D]">
-                    {selectedYear === currentYear ? 'Tahun Berjalan' : `Arsip TA ${selectedYear}`}
-                  </span>
-                </div>
-                <div className="relative">
-                  <Calendar className="w-4 h-4 text-[#0F8B8D] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <select
-                    id="login-tahun-anggaran"
-                    value={selectedYear}
-                    onChange={(e) => setSelectedYear(Number(e.target.value))}
-                    className="w-full pl-11 pr-4 py-3 rounded-2xl bg-[#EFF5FC] border-[1.5px] border-[#B4CCE6] focus:bg-white focus:border-[#0F8B8D] focus:ring-4 focus:ring-[#0F8B8D]/15 focus:outline-none text-sm font-extrabold text-[#0F172A] cursor-pointer transition"
-                  >
-                    {availableYears.map((yr) => (
-                      <option key={yr} value={yr} className="font-bold text-[#0F172A]">
-                        Tahun Anggaran {yr}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              {/* Filter Tahun Anggaran (Custom Rich Dropdown) */}
+              <TahunAnggaranDropdown
+                value={selectedYear}
+                years={availableYears}
+                onChange={setSelectedYear}
+                variant="full"
+              />
 
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1.5">Username</label>
